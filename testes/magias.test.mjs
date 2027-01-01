@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { criarClone } from '../js/magias.js'; import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
-import { MAGIAS } from '../js/dados/magias.js'; import { RUNAS } from '../js/dados/runas.js'; import { LIMITES } from '../js/config.js';
+import { MAGIAS } from '../js/dados/magias.js'; import { RUNAS } from '../js/dados/runas.js'; import { LIMITES } from '../js/config.js'; import { medir } from './bancada.mjs';
 
 // Jogo real, com a parte de inimigos/andares fora do laço: só magias agem sobre alvos colocados à mão.
 function preparar(id, slots = [], { n = 24, vida = 400, semente = 7 } = {}) {
@@ -21,26 +21,13 @@ function rodar(j, s, cada) {
     for (const k of ['inimigos', 'projeteis', 'zonas', 'efeitos', 'gemas', 'textos', 'particulas']) { if (k === 'efeitos') for (let i = 0; i < j.efeitos.n; i++) { const e = j.efeitos.itens[i]; if ((e.t += dt) > e.dur) e.vivo = false; } j[k].compactar(); }
   }
 }
-function assinatura(id, slots, op) { // o que aconteceu na luta, não a spec
-  const { j } = preparar(id, slots, op); j.jogador.vida = 20; let proj = 0, zon = 0, st = 0, ult = 0, dano = 0;
-  const ferir = j.ferir; j.ferir = function (e, d, o) { dano += d; return ferir.call(this, e, d, o); };
-  rodar(j, 5.5, () => { // alvos circulam o caçador: mirar onde estavam nem sempre acerta
-    for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; if (e.preso > 0) continue; const dx = e.x - 450, dy = e.y - 750, d = Math.hypot(dx, dy) || 1, v = (e.id % 2 ? 110 : -110) / 60; e.x -= dy / d * v; e.y += dx / d * v; }
-    proj += j.projeteis.n; zon += j.zonas.n; for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; st += e.preso + e.queima + e.lento + Math.abs(e.empX); } ult = Math.max(ult, j.projeteis.n); });
-  return [Math.round(dano), proj, zon, Math.round(st * 10), ult, j.abates, j.jogador.vida.toFixed(1)].join('|');
-}
 const IDS = Object.keys(RUNAS);
-const LUTAS = [{ vida: 55, n: 70 }, { vida: 200, n: 40, semente: 3 }, { vida: 25, n: 110, semente: 5 }], visto = new Map(); // basta uma luta diferente
-const lutar = (id, slots, i) => { const k = id + slots + i; if (!visto.has(k)) visto.set(k, assinatura(id, slots, LUTAS[i])); return visto.get(k); };
-const difere = (id, a, b) => LUTAS.some((_, i) => lutar(id, a, i) !== lutar(id, b, i));
-
-test('toda magia causa dano em toda forma', () => { for (const id of Object.keys(MAGIAS)) assert.notEqual(assinatura(id, []).split('|')[0], '0', id); });
-test('cada runa muda a luta em cada magia', () => {
-  for (const id of Object.keys(MAGIAS)) for (const r of IDS) assert.ok(difere(id, [r], []), `${id} + ${r}`);
-});
-test('trocar a ordem em torno de um evento muda a luta', () => {
-  for (const id of Object.keys(MAGIAS)) for (const r of ['dividir', 'perfurar', 'ampliar', 'queimadura']) for (const ev of IDS.filter((i) => RUNAS[i].evento))
-    assert.ok(difere(id, [ev, r], [r, ev]), `${id} ${ev} ${r}`);
+// Impressão digital da luta: mesmas runas e mesma semente, então só a ordem explica a diferença.
+const digital = (id, slots) => { const { j, m, ...M } = medir(id, slots, { seg: Math.min(4, 1 + MAGIAS[id].base.intervalo) }); return JSON.stringify(M); };
+test('toda magia causa dano em toda forma', () => { for (const id of Object.keys(MAGIAS)) assert.ok(medir(id).dano > 0, id); });
+test('trocar a ordem em torno de um evento muda a luta', () => { // (magia × runa: testes/matriz.test.mjs)
+  for (const id of Object.keys(MAGIAS)) for (const r of ['dividir', 'ampliar', 'queimadura', 'gravidade']) for (const ev of IDS.filter((i) => RUNAS[i].evento))
+    assert.notEqual(digital(id, [ev, r]), digital(id, [r, ev]), `${id} ${ev} ${r}`);
 });
 test('Ricochete+Dividir: 1 dardo vira 2 saltos para alvos diferentes; Dividir+Ricochete: 2 dardos, 1 salto cada', () => {
   const medir = (slots) => {

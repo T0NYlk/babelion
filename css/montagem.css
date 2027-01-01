@@ -19,6 +19,19 @@
 .mt-cartao h3{display:flex;align-items:center;gap:9px;font-size:18px;line-height:1.2;font-weight:700}
 .mt-cartao h3 .icone{color:var(--cm)}
 .mt-cartao h3 em{margin-left:auto;font-style:normal;font-weight:400;font-size:13px;color:var(--dourado,#E8B84B)}
+.mt-cartao h3 span{min-width:0}
+.mt-cartao h3 em{flex:none}
+.mt-cartao h3 small{display:flex;align-items:center;gap:4px;margin-top:1px;font-size:13px;font-weight:400;line-height:1.2;color:var(--cd)}
+.mt-cartao h3 small .emblema{width:14px;height:14px;flex:none}
+/* Magia temática: a moldura troca o dourado pela cor do deus. */
+.mt-cartao.divina{background:linear-gradient(135deg,var(--cd),color-mix(in srgb,var(--cd) 45%,#141033) 45%,var(--cd))}
+/* Selo do deus nas runas temáticas. */
+.mt-deus{position:absolute;top:3px;right:3px;width:18px;height:18px;padding:2px;border-radius:50%;color:var(--cd);background:#0e0a28}
+.mt-deus .emblema{width:100%;height:100%;display:block}
+/* Sinergias ativas: faixa com as cores das duas runas. */
+.mt-sin{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px}
+.mt-sin li{padding:5px 9px 6px 12px;font-size:13px;line-height:1.35;color:#e6dffa;background:linear-gradient(var(--a),var(--b)) 0 0/4px 100% no-repeat,#0e0a28}
+.mt-sin b{font-size:14px;color:var(--dourado,#E8B84B)}
 .mt-slots{display:flex;align-items:center;gap:3px;margin:10px 0 9px}
 .mt-seta{flex:none;width:18px;text-align:center;font-size:17px;line-height:1;color:#8f80c9}
 .mt-seta.depois{color:var(--dourado,#E8B84B)}
@@ -36,6 +49,7 @@
 /* Runa de evento: cantoneiras douradas em cima e embaixo. */
 .mt-slot.evento::after,.mt-runa.evento::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(var(--dourado,#E8B84B),var(--dourado,#E8B84B)) 50% 0/34px 4px no-repeat,linear-gradient(var(--dourado,#E8B84B),var(--dourado,#E8B84B)) 50% 100%/34px 4px no-repeat}
 .montagem .mt-slot.alvo{background:var(--dourado,#E8B84B);animation:mt-pulso 1s ease-in-out infinite alternate}
+.montagem .mt-slot.abre{background:var(--turquesa,#2EC4B6)}
 .montagem .mt-slot.mira{background:var(--turquesa,#2EC4B6);animation:none}
 .mt-slot.mira::before{filter:brightness(1.9)}
 .mt-slot.novo{animation:mt-encaixe .28s ease-out}
@@ -47,6 +61,7 @@
 .mt-info strong{font-weight:700}
 .mt-dica{font-size:13px;color:#c3b7e8}
 .mt-selo{display:inline-block;margin:0 4px;padding:1px 7px 2px;font-size:13px;line-height:1.3;color:#141033;background:var(--dourado,#E8B84B);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+.mt-selo.sin{background:var(--turquesa,#2EC4B6)}
 .mt-dica .mt-selo{margin-left:0}
 .mt-inv{display:flex;gap:8px;height:70px;margin:6px -12px 10px;padding:2px 12px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
 .mt-inv::-webkit-scrollbar{display:none}

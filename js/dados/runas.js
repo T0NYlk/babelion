@@ -22,4 +22,20 @@ export const RUNAS = {
   drenar: { id: 'drenar', nome: 'Drenar', cor: '#E0526B', raridade: 'rara', tematica: null, evento: false, nivelExp: 3, desc: 'Cada morte cura um pouco.' },
   crescer: { id: 'crescer', nome: 'Crescer', cor: '#B6E36B', raridade: 'comum', tematica: null, evento: false, nivelExp: 3, desc: 'Cresce e ganha dano com a distância ou o tempo.' },
   // <<< NÍVEL 3
+  // --- Rodada 2: gerais ---
+  orbitar: { id: 'orbitar', nome: 'Orbitar', cor: '#6BE0FF', raridade: 'comum', tematica: null, evento: false, desc: 'Cada disparo deixa satélites girando que ferem ao contato.' },
+  retornar: { id: 'retornar', nome: 'Retornar', cor: '#FFB98A', raridade: 'comum', tematica: null, evento: false, desc: 'O golpe volta para você e fere o que cruzar.' },
+  congelar: { id: 'congelar', nome: 'Congelar', cor: '#BFF3FF', raridade: 'rara', tematica: null, evento: false, desc: 'Chance de congelar: o alvo para e não ataca.' },
+  vampirismo: { id: 'vampirismo', nome: 'Vampirismo', cor: '#FF5C8A', raridade: 'rara', tematica: null, evento: false, desc: 'Parte do dano vira vida. De vida cheia, o excesso fortalece o próximo disparo.' },
+  sobrecarga: { id: 'sobrecarga', nome: 'Sobrecarga', cor: '#FFF27A', raridade: 'rara', tematica: null, evento: false, desc: 'De tempos em tempos, um disparo sai enorme e muito mais forte.' },
+  espelho: { id: 'espelho', nome: 'Espelho', cor: '#E3E9FF', raridade: 'comum', tematica: null, evento: false, desc: 'O disparo sai também na direção oposta.' },
+  gravidade: { id: 'gravidade', nome: 'Gravidade', cor: '#8F7BFF', raridade: 'comum', tematica: null, evento: false, desc: 'O impacto abre um poço que puxa os inimigos em volta.' },
+  execucao: { id: 'execucao', nome: 'Execução', cor: '#FF7A7A', raridade: 'rara', tematica: null, evento: false, desc: 'Inimigos com pouca vida morrem na hora. Chefes feridos sofrem mais.' },
+  // --- Rodada 2: temáticas ---
+  reflexo: { id: 'reflexo', nome: 'Reflexo', cor: '#FFD97A', raridade: 'rara', tematica: 'bastet', evento: false, desc: 'O impacto rebate projéteis inimigos próximos e solta uma garra espelhada.' },
+  cinzas: { id: 'cinzas', nome: 'Cinzas', cor: '#FFB067', raridade: 'rara', tematica: 'shiva', evento: false, desc: 'Cada morte deixa brasas que ferem inimigos e curam você de perto.' },
+  caos: { id: 'caos', nome: 'Caos', cor: '#F2CF6B', raridade: 'rara', tematica: 'eris', evento: false, desc: 'Chance de discórdia: o alvo briga com os outros.' },
+  pesadelo: { id: 'pesadelo', nome: 'Pesadelo', cor: '#A994FF', raridade: 'rara', tematica: 'morfeu', evento: false, desc: 'Chance de fazer o alvo dormir em pé.' },
+  forja: { id: 'forja', nome: 'Forja', cor: '#FF9A4D', raridade: 'rara', tematica: 'hefesto', evento: false, desc: 'A cada poucos acertos, a magia fica mais forte até o fim do andar.' },
+  mare: { id: 'mare', nome: 'Maré', cor: '#4FD8E0', raridade: 'rara', tematica: 'iara', evento: false, desc: 'O impacto solta uma onda que arrasta e pode encantar.' },
 };
