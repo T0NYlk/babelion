@@ -54,7 +54,7 @@ function aplicarArea(j, px, py, r, tipo, dur, origem) {
 function rumo(z, tx, ty, v) { const dx = tx - z.x, dy = ty - z.y, d = Math.hypot(dx, dy); if (d > 1) { const q = Math.min(d, v); z.x += dx / d * q; z.y += dy / d * q; } return d; }
 function deslizar(j, z, f, alcance, vel, dt) { if (!f.persegue) return; const a = j.maisProximo(z.x, z.y, alcance); if (a) rumo(z, a.x, a.y, vel * f.persegue * f.velMult * dt); }
 const passou = (z, dt) => { z.tiqueT -= dt; if (z.tiqueT > 0) return false; z.tiqueT = Math.max(z.tiqueT + z.tique, 0.02); return true; };
-const ligado = (z) => !!z.ref && z.ref.vivo && z.ref.id === z.alvo;
+const ligado = (z) => !!z.ref && z.ref.vivo && !(z.ref.fora && !(z.ref.encanto > 0)) && z.ref.id === z.alvo; // alvo que saiu da tela está perdido; aliado, não
 const ligar = (z, e) => { z.ref = e; z.alvo = e ? e.id : 0; };
 function maisForte(j, px, py, alcance, ignorar, comChefe = true) {
   let b = null; const P = j.inimigos;

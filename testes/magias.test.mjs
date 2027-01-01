@@ -1,12 +1,12 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { criarClone } from '../js/magias.js'; import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
+import { criarClone } from '../js/magias.js'; import { definirJanela } from '../js/camera.js'; import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
 import { MAGIAS } from '../js/dados/magias.js'; import { RUNAS } from '../js/dados/runas.js'; import { LIMITES } from '../js/config.js'; import { medir } from './bancada.mjs';
 
 // Jogo real, com a parte de inimigos/andares fora do laço: só magias agem sobre alvos colocados à mão.
 function preparar(id, slots = [], { n = 24, vida = 400, semente = 7 } = {}) {
   const j = new Jogo({ patronoId: 'amaterasu', save: savePadrao(), semente });
   j.telas.length = 0; j.magias.length = 0; for (const P of [j.inimigos, j.zonas, j.projeteis, j.efeitos]) P.limpar();
-  j.pedirTela = () => {}; j.jogador.x = 450; j.jogador.y = 750; j.jogador.parado = 1;
+  definirJanela(j, 1000, 1800); j.pedirTela = () => {}; j.jogador.x = 450; j.jogador.y = 750; j.jogador.parado = 1;
   j.aprender(id); const m = j.magias[0]; slots.forEach((r, s) => { if (r) { j.ganharRuna(r); j.encaixar(0, s, 0); } });
   for (let i = 0; i < n; i++) { const a = i * 2.399, d = 60 + i * Math.min(9, 260 / n); alvo(j, 450 + Math.cos(a) * d, 750 + Math.sin(a) * d, i % 3 ? vida : Math.ceil(vida * 0.3)); }
   return { j, m };

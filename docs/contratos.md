@@ -122,3 +122,10 @@ js/arte/magias_novas.js e js/arte/magias_deuses.js exportam `CARIMBOS, PX, ZONAS
 - `registrarProjetil(forma, fn)`, `registrarZona(tipo, fn, {guiada})`; campos `faz` e `continua` nas magias orientam a descrição gerada.
 - Escudo frontal: projétil de frente some sem dano nem eventos; a runa Perfurar ignora (a perfuração nativa não); feixe, órbita, explosão e zona causam 30% de frente.
 - `testes/bancada.mjs` é o auxiliar da matriz; runas de chance garantem ativação após 2,6 s sem agir.
+
+## Câmera e regra do visível (2.1)
+- `js/camera.js` é lógica pura. `j.vista = {x,y,w,h}` é o retângulo visível; `render.js` só informa o tamanho (`definirJanela`) e desenha a partir dele.
+- Nada do caçador alcança quem está fora da tela: `j.maisProximo` só devolve quem está bem dentro dela, `tocavel(e)` recusa `e.fora`, e `j.ferir`/`j.aplicar` recusam golpes com `origem` fora dela. Forma nova de magia que use essas funções já obedece.
+- Projétil some ao sair da tela (bumerangue e Retornar voltam da beira). Zona com `magia` ou `origem` é presa à tela por `prenderNaTela`; rastro que sai, some.
+- Inimigo com `e.fora` só se aproxima (`aproximar`). Única exceção: quem já pulou termina o pulo, porque a queda está marcada na tela.
+- Em teste com cena montada à mão, chame `definirJanela(j, 1000, 1800)` para a arena inteira valer. A regra é vigiada por `testes/camera.test.mjs`.

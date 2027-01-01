@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Jogo } from '../js/jogo.js';
+import { definirJanela } from '../js/camera.js'; import { Jogo } from '../js/jogo.js';
 import { savePadrao } from '../js/save.js';
 import { criarInimigo, fatorVelocidade, bloqueia, COMPORTAMENTOS } from '../js/inimigos.js';
 import { INIMIGOS } from '../js/dados/inimigos.js';
@@ -9,7 +9,7 @@ import { auditar } from './auditor.mjs';
 const DT = 1 / 60, PARADO = { x: 0, y: 0 };
 function vazio(semente = 1) { // arena sem ondas nem magias
   const j = new Jogo({ patronoId: 'anansi', save: savePadrao(), semente });
-  j.magias.length = 0; j.andar.fila.length = 0; j.andar.escadaAberta = true; j.jogador.x = 450; j.jogador.y = 700; j.jogador.invT = 0; return j;
+  j.magias.length = 0; j.andar.fila.length = 0; j.andar.escadaAberta = true; j.jogador.x = 450; j.jogador.y = 700; j.jogador.invT = 0; definirJanela(j, 1000, 1800); return j; // a cena inteira aparece
 }
 const passo = (j) => { j.telas.length = 0; j.atualizar(DT, PARADO); };
 

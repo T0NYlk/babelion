@@ -1,6 +1,7 @@
 // Magias gerais da rodada 2. Registram formas e zonas em js/magias.js; runas de impacto, espelho, satélites e retorno vêm de lá.
 import { ARENA } from './config.js';
 import { TAU, limitar } from './util.js';
+import { pontoNaTela } from './camera.js';
 import { registrarForma, registrarZona, registrarProjetil, danoDe, areaDe, intervaloDe, tocavel, cresce, cresceLonge, golpear, golpearArea, largarRastro, novoProjetil, zonaDe, reagir, melhorAglomerado, somAcerto, somExplosao, contarPersistentes } from './magias.js';
 
 const noX = (x) => limitar(x, ARENA.x0 + 16, ARENA.x1 - 16), noY = (y) => limitar(y, ARENA.y0 + 16, ARENA.y1 - 16);
@@ -87,7 +88,8 @@ registrarForma('bumerangue', { lancar(j, x, m, f) {
 } });
 registrarProjetil('bumerangue', (j, x, p, dt, m, f) => {
   const q = j.jogador;
-  if (!p.b) { const v = p.c * Math.max(0.12, 1.5 * (1 - p.t / p.dur)); p.vx = Math.cos(p.ang) * v; p.vy = Math.sin(p.ang) * v; if (p.t >= p.dur - 0.02) { p.b = 1; if (p.resta > 0) p.resta = 0; p.t = 0; p.dur = 1.6; p.perfura = f.perfura; p.acertados.length = 0; } return; }
+  if (!p.b) { const v = p.c * Math.max(0.12, 1.5 * (1 - p.t / p.dur)); p.vx = Math.cos(p.ang) * v; p.vy = Math.sin(p.ang) * v; if (p.t >= p.dur - 0.02 || !pontoNaTela(j, p.x + p.vx * dt, p.y + p.vy * dt, -p.r)) { p.b = 1; // na beira da tela, volta
+ if (p.resta > 0) p.resta = 0; p.t = 0; p.dur = 1.6; p.perfura = f.perfura; p.acertados.length = 0; } return; }
   const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy), v = Math.min(1, 0.25 + p.t * 2.2) * p.c * 1.15;
   if (d < 20) { // com a runa Retornar, sai de novo para o outro lado
     if (f.retornar && p.resta !== -1) { p.b = 0; p.resta = -1; p.t = 0; p.dur = m.def.base.dur; p.dano *= 0.6 + 0.2 * f.retornar; p.acertados.length = 0; p.perfura = f.perfura; return; }

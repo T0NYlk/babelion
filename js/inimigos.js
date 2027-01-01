@@ -1,6 +1,7 @@
 // Criaturas: criação, status, movimento, contato, projéteis inimigos e telegraphs.
 // Para criar um tipo novo: dados em js/dados/inimigos.js + uma função em COMPORTAMENTOS.
 import { INIMIGOS, ELITE } from './dados/inimigos.js';
+import { naTela, pontoNaTela, prenderNaTela } from './camera.js';
 import { ARENA } from './config.js';
 import { limitar, TAU } from './util.js';
 import { ferirJogador } from './jogador.js';
@@ -371,7 +372,7 @@ function briguento(j, e, dt) {
   e.escudoAng = null; e.buscaT -= dt; let o = e.presa; if (o && (!o.vivo || o.id !== e.presaId || o.encanto > 0)) o = e.presa = null;
   if (e.buscaT <= 0) {
     e.buscaT = 0.35; o = null; let md = (aliado ? 2 : 1) * ALCANCE_BRIGA; md *= md; const P = j.inimigos;
-    for (let i = 0; i < P.n; i++) { const q = P.itens[i]; if (q === e || !q.vivo || q.nasce > 0 || q.encanto > 0) continue; const d = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (d < md) { md = d; o = q; } }
+    for (let i = 0; i < P.n; i++) { const q = P.itens[i]; if (q === e || !q.vivo || q.nasce > 0 || q.encanto > 0 || q.fora) continue; const d = (q.x - e.x) ** 2 + (q.y - e.y) ** 2; if (d < md) { md = d; o = q; } }
     e.presa = o; e.presaId = o ? o.id : 0;
   }
   if (!o) { if (!aliado) seguirAlvo(j, e, dt); else if (distAlvo(e) > 90) rumar(e, anguloAlvo(e), e.vel, dt); else e.vx = e.vy = 0; return; }
@@ -379,6 +380,11 @@ function briguento(j, e, dt) {
   if (e.brigaT > 0 || Math.hypot(dx, dy) > e.r + o.r + 8) return;
   e.brigaT = 0.5; const k = 2.2 * j.escalaNivel(); j.efeito('impacto', o.x, o.y, 14, 0.2, '#FFD3DA'); j.ferir(o, e.dano * k, e.brigaO);
   if (!aliado && o.vivo && !o.chefe && o.brigaT <= 0) { o.brigaT = 0.5; j.ferir(e, o.dano * k, e.brigaO); }
+}
+// Fora da tela ninguém atira nem usa habilidade: larga o que fazia e vem até o caçador.
+function aproximar(j, e, dt) {
+  if (e.estado !== 'anda') { interromper(j, e); e.repete = 0; e.oculto = 0; e.estT = Math.max(e.estT, 0.6); }
+  e.escudoAng = null; seguirAlvo(j, e, dt); e.vx *= 1 + 0.25 * Math.min(1, dt * 8); e.vy *= 1 + 0.25 * Math.min(1, dt * 8);
 }
 function vaguear(j, e, dt) { // cego: sem rumo, sem mira
   e.buscaT -= dt; if (e.buscaT <= 0) { e.buscaT = j.rng.entre(0.5, 1.1); e.ang = j.rng() * TAU; } rumar(e, e.ang, e.vel * 0.6, dt);
@@ -405,7 +411,9 @@ export function atualizarInimigos(j, dt) {
     if (e.nasce > 0) { e.nasce = baixar(e.nasce, dt); continue; }
     decairStatus(j, e, dt); if (!e.vivo) continue;
     escolherAlvo(j, e, dt); const inerte = e.gelo > 0 || e.sono > 0;
-    if (e.chefe) atualizarChefe(j, e, dt);
+    e.fora = !naTela(j, e);
+    if (e.fora && !inerte && !(e.encanto > 0) && e.estado !== 'salto') aproximar(j, e, dt); // quem já pulou termina o pulo: a queda está marcada na tela
+    else if (e.chefe) atualizarChefe(j, e, dt);
     else if (inerte || e.encanto > 0 || e.discordia > 0 || e.cego > 0) { interromper(j, e); if (inerte) e.vx = e.vy = 0; else if (e.cego > 0) vaguear(j, e, dt); else briguento(j, e, dt); }
     else COMPORTAMENTOS[e.tipo]?.(j, e, dt);
     if (j.fim) return; if (!e.vivo) continue; // quem briga pode cair no troco
@@ -415,6 +423,7 @@ export function atualizarInimigos(j, dt) {
     if (firme) e.empX = e.empY = 0; else if (f > 0) separar(j, e, dt);
     e.x = limitar(e.x + (e.vx * f + e.empX) * dt, ARENA.x0 + e.r, ARENA.x1 - e.r);
     e.y = limitar(e.y + (e.vy * f + e.empY) * dt, ARENA.y0 + e.r, ARENA.y1 - e.r);
+    if (e.encanto > 0) prenderNaTela(j, e, e.r); // aliado não fica para trás
     if (Math.abs(e.vx) > 8) e.olhar = e.vx > 0 ? 1 : -1;
     if (inerte || e.encanto > 0 || e.alt > ALTO || e.oculto > 0.5) continue; // nada de dano invisível
     if (e.contatoT <= 0 && p.invT <= 0 && p.invisivel <= 0 && alcanca(j, e.x, e.y, e.r)) {
@@ -452,7 +461,7 @@ export function atualizarProjInimigos(j, dt) {
     }
     q.t += dt; q.x += q.vx * q.lentoF * dt; q.y += q.vy * q.lentoF * dt;
     q.lentoF = 1; // zonas que desaceleram reaplicam a cada quadro (rodam antes, em atualizarMagias)
-    if (q.t >= q.dur || q.x < ARENA.x0 - q.r || q.x > ARENA.x1 + q.r || q.y < ARENA.y0 - q.r || q.y > ARENA.y1 + q.r) { q.vivo = false; continue; }
+    if (q.t >= q.dur || q.x < ARENA.x0 - q.r || q.x > ARENA.x1 + q.r || q.y < ARENA.y0 - q.r || q.y > ARENA.y1 + q.r || !pontoNaTela(j, q.x, q.y, q.r + 20)) { q.vivo = false; continue; }
     if (p.invT <= 0 && alcanca(j, q.x, q.y, q.r)) { q.vivo = false; ferirJogador(j, q.dano, q.fonte || 'Projétil'); if (j.fim) return; }
   }
 }

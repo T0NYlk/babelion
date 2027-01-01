@@ -1,5 +1,5 @@
 // Bancada das magias: jogo real, sem andares nem IA. Só as magias agem, sobre alvos fixos que giram devagar e renascem ao cair.
-import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
+import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js'; import { centrarCamera } from '../js/camera.js';
 export const DE_RUNA = new Set(['rastro', 'satelite', 'pocoRunico', 'mareRunica', 'cinza']);
 const ZERAR = { nasce: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, gelo: 0, sono: 0, cego: 0, marca: 0, marcaMult: 1, encanto: 0, discordia: 0, empX: 0, empY: 0, danoAcum: 0, escudoAng: null, oculto: 0, alt: 0, xp: 0, essencia: 0, contado: '', flash: 0 };
 const STATUS = ['teia', 'preso', 'lento', 'queima', 'gelo', 'sono', 'cego', 'marca', 'encanto', 'discordia'];
@@ -8,7 +8,7 @@ export function alvo(j, x, y, vida = 400, atual = vida) { const e = j.inimigos.c
 export function montar(id, slots = [], semente = 7) {
   const j = new Jogo({ patronoId: 'amaterasu', save: savePadrao(), semente }); j.telas.length = 0; j.magias.length = 0;
   for (const P of [j.inimigos, j.zonas, j.projeteis, j.efeitos, j.projInimigos]) P.limpar(); j.pedirTela = () => {}; j.soltar = () => {};
-  Object.assign(j.jogador, { x: 450, y: 750, parado: 1, vida: 50 }); j.aprender(id); const m = j.magias[0];
+  Object.assign(j.jogador, { x: 450, y: 750, parado: 1, vida: 50 }); centrarCamera(j); j.aprender(id); const m = j.magias[0];
   for (let s = 0; s < 3; s++) m.slots[s] = slots[s] ?? null; j.trocarSlots(0, 0, 0); return { j, m };
 }
 export const duracao = (def) => Math.max(4, def.base.intervalo * 1.5); // dá para contar um disparo a mais com Acelerar

@@ -1,6 +1,7 @@
 // Execução das magias do caçador: disparo por forma, projéteis, anéis, zonas, explosões e status.
 // Tudo lê a spec genérica de js/runas.js; nenhuma combinação de runas tem código próprio.
 import { MAGIAS } from './dados/magias.js';
+import { marcarVisiveis, pontoNaTela, prenderNaTela } from './camera.js';
 import { ARENA } from './config.js';
 import { TAU, Pool, dist2, limitar } from './util.js';
 import { compilar, CONTINUAS, LIMIAR_EXECUCAO, ROUBO, disparosAteSobrecarga, acertosPorForja, degrausForja, satelites } from './runas.js';
@@ -60,7 +61,7 @@ const danoDe = (j, m, f) => (SOLTAS.has(f.forma) ? Math.max(DANO_MIN_EVENTO, m.d
 const areaDe = (j, m, f) => f.areaMult * m.spec.areaNivel * j.mods.area * (f.sobre ? 1.45 : 1) * (f.forja ? 1 + 0.015 * m.estado.forja : 1);
 const forcaArea = () => 1; // o golpe mais fundo de Perfurar em formas de área agora é aplicado em golpear (f.fundo)
 const intervaloDe = (j, m) => m.def.base.intervalo * m.spec.intervaloMult / j.mods.cadencia;
-const tocavel = (e) => e.vivo && e.vida > 0 && !(e.nasce > 0) && !(e.encanto > 0);
+const tocavel = (e) => e.vivo && !e.fora && e.vida > 0 && !(e.nasce > 0) && !(e.encanto > 0);
 // Runa Crescer: `p` = 0..1 (fração de distância ou de tempo). Sem a runa vale 1.
 const cresce = (f, p, k = 0.7) => (f.crescer ? 1 + f.crescer * k * limitar(p, 0, 1) : 1);
 const cresceLonge = (j, f, x, y) => (f.crescer ? cresce(f, Math.hypot(x - j.jogador.x, y - j.jogador.y) / 300) : 1);
@@ -317,11 +318,11 @@ Object.assign(LANCAR, {
     return true;
   },
   chuva(j, x, m, f) { // cada estilhaço já sai com velocidade para cair no ponto em b.dur
-    const b = m.def.base, p = j.jogador, L = j.inimigosEm(p.x, p.y, b.alcance, x.b1); if (!L.length) return false;
+    const b = m.def.base, p = j.jogador, L = j.inimigosEm(p.x, p.y, b.alcance, x.b1).filter(tocavel); if (!L.length) return false; const v = j.vista;
     const gira = j.rng() * TAU, dur = b.dur / f.velMult;
     for (let k = 0; k < f.qtd; k++) {
       const e = k % 2 ? null : L[Math.floor(j.rng() * L.length)], a = gira + k * TAU / f.qtd, d = b.alcance * (0.35 + 0.5 * j.rng());
-      const tx = limitar(e ? e.x : p.x + Math.cos(a) * d, ARENA.x0, ARENA.x1), ty = limitar(e ? e.y : p.y + Math.sin(a) * d, ARENA.y0, ARENA.y1);
+      const tx = limitar(e ? e.x : p.x + Math.cos(a) * d, Math.max(ARENA.x0, v.x + 20), Math.min(ARENA.x1, v.x + v.w - 20)), ty = limitar(e ? e.y : p.y + Math.sin(a) * d, Math.max(ARENA.y0, v.y + 20), Math.min(ARENA.y1, v.y + v.h - 20));
       novoProjetil(j, m, f, 'estilhaco', p.x, p.y, Math.atan2(ty - p.y, tx - p.x), Math.hypot(tx - p.x, ty - p.y) / dur, 8 * areaDe(j, m, f), dur);
     }
     return true;
@@ -532,7 +533,8 @@ function atualizarProjeteis(j, x, dt) {
     if (f && p.forma === 'estilhaco') { voarEstilhaco(j, x, m, f, p, dt); continue; } // N3
     const extra = PROJ_EXTRA.get(p.forma); if (extra && f && !p.volta) { extra(j, x, p, dt, m, f); if (!p.vivo) continue; }
     if (f && p.volta) { retornando(j, p); if (!p.vivo) continue; }
-    if (!f || p.t >= p.dur || p.x < ARENA.x0 - M || p.x > ARENA.x1 + M || p.y < ARENA.y0 - M || p.y > ARENA.y1 + M) { if (!(f && f.retornar && !p.volta && virar(j, p, f))) p.vivo = false; continue; }
+    if (p.volta || p.b) prenderNaTela(j, p, 2); // quem está voltando não se perde quando a câmera anda
+    if (!f || p.t >= p.dur || !pontoNaTela(j, p.x, p.y, p.r) || p.x < ARENA.x0 - M || p.x > ARENA.x1 + M || p.y < ARENA.y0 - M || p.y > ARENA.y1 + M) { if (!(f && f.retornar && !p.volta && virar(j, p, f))) p.vivo = false; continue; }
     if (f.crescer && !p.volta) { const v = Math.hypot(p.vx, p.vy) / 300, g = cresce(f, p.t * v) / cresce(f, (p.t - dt) * v); p.r *= g; p.dano *= g; }
     if (f.persegue && !p.volta) {
       const a = j.maisProximo(p.x, p.y, 260, p.acertados);
@@ -574,7 +576,7 @@ function voarEstilhaco(j, x, m, f, p, dt) {
     const a = j.maisProximo(p.x + p.vx * falta, p.y + p.vy * falta, 120 + 50 * f.persegue);
     if (a) { const k = Math.min(1, dt * 9 * f.persegue); p.vx += ((a.x - p.x) / falta - p.vx) * k; p.vy += ((a.y - p.y) / falta - p.vy) * k; p.ang = Math.atan2(p.vy, p.vx); }
   }
-  p.x += p.vx * dt; p.y += p.vy * dt; p.b = Math.sin(Math.min(1, p.t / p.dur) * Math.PI) * 80;
+  p.x += p.vx * dt; p.y += p.vy * dt; prenderNaTela(j, p, 2); p.b = Math.sin(Math.min(1, p.t / p.dur) * Math.PI) * 80;
   if (p.t < p.dur) return;
   p.vivo = false; p.b = 0; const g = cresceLonge(j, f, p.x, p.y), r = m.def.base.raio * areaDe(j, m, f) * Math.sqrt(g);
   j.efeito('explosao', p.x, p.y, r, 0.22, p.cor); if (f.rastro) largarRastro(j, x, m, f, p.x, p.y, r * 0.8);
@@ -602,6 +604,7 @@ function atualizarZonas(j, x, dt) {
   x.clones = clones; x.satelites = sats; x.cinzas = cinzas; x.pocos = pocos; x.ondas = ondas;
   for (let i = 0; i < Z.n; i++) {
     const z = Z.itens[i], T = z.tipo; if (!z.vivo) continue;
+    if (T === 'rastro') { if (!pontoNaTela(j, z.x, z.y, z.r)) { z.vivo = false; continue; } } else if (z.magia || z.origem) prenderNaTela(j, z); // pegada some; o resto acompanha a tela
     const extra = ZONAS_EXTRA.get(T); if (extra) { z.t += dt; const m = z.magia, f = m ? m.spec.fases[z.fase] ?? m.spec.fases[0] : SEM_RUNAS, ox = z.x, oy = z.y; extra(j, x, z, dt, m, f);
       if (f.persegue && z.vivo && z.x === ox && z.y === oy && !GUIADAS.has(T)) deslizar(j, z, 320, 70 * f.persegue * f.velMult, dt); // zona parada segue devagar quem estiver mais perto
       continue; }
@@ -753,7 +756,7 @@ function rebater(j, m, f, px, py, r) {
 }
 
 export function atualizarMagias(j, dt) {
-  const x = execucao(j); x.acertoT -= dt; x.explosaoT -= dt;
+  marcarVisiveis(j); const x = execucao(j); x.acertoT -= dt; x.explosaoT -= dt;
   x.cura = Math.min(CURA_TETO, x.cura + CURA_TETO * dt); // N3
   x.sangue = Math.min(2 * CURA_TETO, x.sangue + 2 * CURA_TETO * dt); // Vampirismo: metade, ou tudo com Banquete
   for (let i = 0; i < j.magias.length; i++) {

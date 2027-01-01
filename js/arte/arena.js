@@ -1,12 +1,11 @@
 // Cenário: a arena inteira é desenhada uma única vez por área; por quadro só copiamos a fatia visível. O que muda de área para área está em arena_temas.js.
-import { ARENA, ESCADA } from '../config.js';
+import { ARENA, ESCADA, CAMERA_TOPO } from '../config.js';
 import { criarRng, TAU } from '../util.js';
 import { criarTela, poli, losango, circulo } from './formas.js';
 import { TEMAS } from './arena_temas.js';
 import { Pincel, TINTA } from './criaturas_base.js';
 
-export const TOPO = 220, BASE = 210; // margens além da arena: o topo dá espaço para o HUD; a base some no escuro
-export const FOLGA_BASE = 215;      // quanto a câmera pode descer além da arena, para o polegar não cobrir o caçador
+export const TOPO = CAMERA_TOPO, BASE = 210; // margens além da arena: o topo dá espaço para o HUD; a base some no escuro
 export const VITRAL = ['#3E28A0', '#17706F', '#5B2EE5', '#1E5C7A']; // mandala da tela de título
 
 // Voltas completas da torre (intensidade 1+) deixam as mesmas cores mais saturadas; o piso não clareia, para o jogo seguir legível.

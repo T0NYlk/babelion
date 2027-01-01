@@ -12,6 +12,7 @@ import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js
 import './magias_novas.js'; // registram formas e zonas em js/magias.js
 import './magias_deuses.js';
 import { sortearRuna } from './escolhas.js';
+import { criarVista, centrarCamera, atualizarCamera, naTela, naMira } from './camera.js';
 
 export const MANTIDO_NA_MORTE = 0.5; // fração da essência em risco que volta para casa quando o caçador cai
 const RESISTE = new Set(['sono', 'encanto', 'discordia', 'gelo', 'preso']); // em chefes viram só lentidão curta
@@ -24,9 +25,9 @@ export class Jogo {
   constructor({ patronoId, save, semente, som = () => {}, avisar = () => {}, mods = {} }) {
     this.rng = criarRng(semente); this.save = save; this.som = som; this.avisar = avisar;
     this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, ima: JOGADOR.ima, tremor: save.config.tremor, ...mods }; aplicarMelhorias(save, this.mods);
-    this.jogador = criarJogador(); this.jogador.vida = this.jogador.vidaMax = this.mods.vidaMax;
+    this.vista = criarVista(); this.jogador = criarJogador(); this.jogador.vida = this.jogador.vidaMax = this.mods.vidaMax;
     this.patrono = criarPatrono(patronoId, nivelFavor(save, patronoId)); this.missao = null;
-    this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, t: 0, flash: 0, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, queimaO: null, gelo: 0, sono: 0, cego: 0, marca: 0, marcaMult: 1, encanto: 0, encantoO: null, discordia: 0, discordiaO: null, contado: '', empX: 0, empY: 0, danoAcum: 0, danoT: 0, alt: 0, oculto: 0, escudoAng: null, fase2: false, nasce: 0, xp: 1, essencia: 0 }));
+    this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, t: 0, flash: 0, fora: false, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, queimaO: null, gelo: 0, sono: 0, cego: 0, marca: 0, marcaMult: 1, encanto: 0, encantoO: null, discordia: 0, discordiaO: null, contado: '', empX: 0, empY: 0, danoAcum: 0, danoT: 0, alt: 0, oculto: 0, escudoAng: null, fase2: false, nasce: 0, xp: 1, essencia: 0 }));
     this.projeteis = new Pool(LIMITES.projeteis, () => ({ id: 0, x: 0, y: 0, vx: 0, vy: 0, r: 6, t: 0, dur: 1, forma: 'dardo', cor: '#fff', ang: 0, magia: null, fase: 0, dano: 0, perfura: 0, acertados: [], rastroT: 0, a: 0, b: 0, c: 0 }));
     this.projInimigos = new Pool(LIMITES.projInimigos, obj({ x: 0, y: 0, vx: 0, vy: 0, r: 7, t: 0, dur: 5, dano: 8, cor: '#FF6B5E', lentoF: 1, guia: 0, bomba: 0, alt: 0, fonte: '' }));
     this.zonas = new Pool(LIMITES.zonas, obj({ id: 0, tipo: '', x: 0, y: 0, r: 0, t: 0, dur: 1, cor: '#fff', dano: 0, tique: 0.5, tiqueT: 0, empurra: 0, magia: null, fase: 0, origem: null, ang: 0, a: 0, b: 0, c: 0, alvo: 0 }));
@@ -57,7 +58,7 @@ export class Jogo {
   irParaAndar(n) {
     const p = this.jogador; p.x = ARENA.w / 2; p.y = ARENA.y1 - 90; p.vx = p.vy = p.empX = p.empY = 0; p.invT = Math.max(p.invT, 1); p.preso = 0;
     for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].limpar();
-    this.grade.montar(this.inimigos); this.chefe = null; this.subindo = false; this.transicao = 0.45; // 0.45→0: clareia ao chegar
+    centrarCamera(this); this.grade.montar(this.inimigos); this.chefe = null; this.subindo = false; this.transicao = 0.45; // 0.45→0: clareia ao chegar
     iniciarAndar(this, n); // preenche this.andar
     ganchoReliquias(this, 'inicioAndar'); this.patrono.inicioAndar?.(this);
     if (n >= 2 && !this.missao && !this.missaoOferecida) { this.missaoOferecida = true; this.pedirTela('missao'); } else ganchoMissao(this, 'inicioAndar'); // a tela chama aceitarMissao(j, dificuldade)
@@ -71,7 +72,7 @@ export class Jogo {
     if (this.subindo) { if (this.transicao <= 0) this.irParaAndar(this.andar.n + 1); return; } // escurecendo para subir
     const dtJogador = dt * Math.max(this.escalaTempo, 0.75); // no tempo lento, o caçador é quem menos sente
     dt *= this.escalaTempo; this.tempo += dt;
-    atualizarJogador(this, dtJogador, entrada);
+    atualizarJogador(this, dtJogador, entrada); atualizarCamera(this, dtJogador);
     this.grade.montar(this.inimigos);
     this.patrono.atualizar?.(this, dt);
     atualizarInimigos(this, dt); if (this.fim) return;
@@ -140,7 +141,7 @@ export class Jogo {
   // origem = {magia, fase, aura?, clone?} | {passiva:true} | {reliquia:id} | null (ambiente); entreInimigos:true quando quem bate é criatura
   // encantada ou em discórdia. SEMPRE passe a origem: é ela que credita o placar de dano e a missão. Devolve true se matou.
   ferir(e, dano, origem = null) {
-    if (!e.vivo || e.vida <= 0 || e.nasce > 0) return false;
+    if (!e.vivo || e.vida <= 0 || e.nasce > 0 || (origem && !naTela(this, e))) return false; // fora da tela ninguém apanha do caçador
     let d = dano * this.mods.dano * multReliquias(this); if (this.patrono.multDano) d *= this.patrono.multDano(this, e, origem);
     if (e.marca > 0) d *= e.marcaMult; if (origem?.magia) d *= origem.magia.bonus;
     const real = Math.min(d, e.vida), l = linhaDaOrigem(this, origem); l.dano += real; this.placar.total += real; if (real > l.maior) l.maior = real;
@@ -161,7 +162,7 @@ export class Jogo {
   // Único jeito de pôr status em inimigos (segundos; o tempo não acumula, vale o maior). Conta para missões e guarda quem causou.
   // tipos: teia preso gelo lento(f) sono cego marca(mult) queima(dps) encanto discordia
   aplicar(e, tipo, dur, { f = 0.5, dps = 0, mult = 1.3, origem = null } = {}) {
-    if (!e.vivo || e.nasce > 0) return false;
+    if (!e.vivo || e.nasce > 0 || (origem && !naTela(this, e))) return false;
     const novo = !(e[tipo] > 0), antes = tipo;
     if (e.chefe && RESISTE.has(tipo)) { e.lentoF = Math.min(e.lento > 0 ? e.lentoF : 1, 0.7); e.lento = Math.max(e.lento, dur * 0.4); }
     else {
@@ -177,12 +178,12 @@ export class Jogo {
   }
   empurrar(e, dx, dy, forca) { const m = Math.hypot(dx, dy) || 1, f = forca / e.massa; e.empX += dx / m * f; e.empY += dy / m * f; const v = Math.hypot(e.empX, e.empY); if (v > 420) { e.empX *= 420 / v; e.empY *= 420 / v; } }
   inimigosEm(x, y, r, saida = this._b) { return this.grade.consultar(x, y, r, saida); }
-  // Inimigo vivo mais próximo; `ignorar` = array de ids.
+  // Inimigo mais próximo entre os que aparecem na tela (é a mira das magias); `ignorar` = array de ids.
   maisProximo(x, y, alcance, ignorar = null) {
     let m = null, md = alcance * alcance; const P = this.inimigos;
     for (let i = 0; i < P.n; i++) {
       const e = P.itens[i]; if (!e.vivo || e.nasce > 0 || e.encanto > 0) continue; const d = dist2(x, y, e.x, e.y);
-      if (d < md && !(ignorar && ignorar.includes(e.id))) { md = d; m = e; }
+      if (d < md && naMira(this, e) && !(ignorar && ignorar.includes(e.id))) { md = d; m = e; }
     }
     return m;
   }
