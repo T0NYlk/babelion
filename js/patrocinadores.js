@@ -3,6 +3,7 @@ import { PATROCINADORES } from './dados/patrocinadores.js';
 import { limitar } from './util.js';
 import { criarClone } from './magias.js';
 
+const RAIO_LUGAR = 80; // px que Amaterasu aceita como "o mesmo lugar" na missão
 const TOLERANCIA_PARADO = 0.22; // s de toque acidental que não conta como "mover-se" para Amaterasu
 
 // Ganchos opcionais: iniciarRun(j), atualizar(j,dt), multDano(j,e,origem), aoDash(j), aoReceberDano(j,d), aoMatar(j,e,origem),
@@ -26,13 +27,14 @@ const REGRAS = {
       else if (p.movendo > TOLERANCIA_PARADO) p.escudoCarga = 0;
     },
     missao: {
-      iniciar(j, m) { m.marca = 1; m.movT = 0; },
-      atualizar(j, m, dt) {
-        const p = j.jogador; m.movT = p.parado > 0 ? 0 : m.movT + dt;
-        if (m.movT > TOLERANCIA_PARADO && m.prog > 0) { m.prog = 0; m.marca++; }
+      iniciar(j, m) { m.marca = 1; m.x = j.jogador.x; m.y = j.jogador.y; },
+      // "Lugar" é um raio em volta do ponto onde a contagem começou: passos curtos para desviar não zeram.
+      atualizar(j, m) {
+        const p = j.jogador; if (Math.hypot(p.x - m.x, p.y - m.y) <= RAIO_LUGAR) return;
+        m.x = p.x; m.y = p.y; if (m.prog > 0) { m.prog = 0; m.marca++; }
       },
       // Cada inimigo conta uma vez por permanência no mesmo lugar.
-      aoAcertar(j, m, e, o) { if (o?.magia?.id === 'circulo' && o.aura && m.movT <= TOLERANCIA_PARADO && e.marcaMissao !== m.marca) { e.marcaMissao = m.marca; m.prog++; } },
+      aoAcertar(j, m, e, o) { if (o?.magia?.id === 'circulo' && o.aura && e.marcaMissao !== m.marca) { e.marcaMissao = m.marca; m.prog++; } },
     },
   },
   quetzalcoatl: {

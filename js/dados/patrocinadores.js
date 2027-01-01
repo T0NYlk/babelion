@@ -20,7 +20,7 @@ export const PATROCINADORES = {
     cor: '#E8B84B', corClara: '#FFE3A0', retrato: 'assets/retratos/amaterasu.webp', foco: '50% 30%',
     magia: 'circulo', runa: 'queimadura', desbloqueio: null, estilo: 'Posicionamento',
     passiva: 'Ficar parado por 2,5 s forma um escudo de luz que absorve um golpe.',
-    missaoTexto: 'Queime 100 inimigos sem sair do lugar.', missaoAlvo: 100,
+    missaoTexto: 'Queime 100 inimigos no mesmo lugar. Passos curtos não zeram a conta.', missaoAlvo: 100,
     falas: {
       pacto: 'O sol não persegue a noite. Ele permanece, e a noite recua.',
       missao: 'Cem sombras devem arder diante de você. Não dê um passo. A aurora não dá.',

@@ -29,26 +29,26 @@ export const MAGIAS = {
     id: 'teia', nome: 'Teia Viva', forma: 'zona', cor: '#C9A6FF', inicial: 'anansi',
     sing: 'teia', plur: 'teias', g: 'f',
     desc: 'Teias no chão que prendem e desaceleram inimigos.',
-    base: { dano: 6, intervalo: 1.7, vel: 1, raio: 96, qtd: 1, perfura: 0, dur: 6, alcance: 330 },
+    base: { dano: 5, intervalo: 1.9, vel: 1, raio: 88, qtd: 1, perfura: 0, dur: 5, alcance: 330 },
   },
   circulo: {
     id: 'circulo', nome: 'Círculo Solar', forma: 'aura', cor: '#FFC74A', inicial: 'amaterasu',
     sing: 'círculo de luz', plur: 'círculos de luz', g: 'm',
     desc: 'Luz ao seu redor queima inimigos. Parado, o dano cresce; mover-se zera.',
-    base: { dano: 9.5, intervalo: 0.4, vel: 1, raio: 122, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
+    base: { dano: 10.5, intervalo: 0.4, vel: 1, raio: 126, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
   },
   laminas: {
     id: 'laminas', nome: 'Lâminas de Vento', forma: 'projetil', cor: '#5FF0DC', inicial: 'quetzalcoatl',
     sing: 'lâmina de vento', plur: 'lâminas de vento', g: 'f',
     desc: 'Lâminas que atravessam inimigos e os empurram.',
-    base: { dano: 15, intervalo: 0.95, vel: 380, raio: 17, qtd: 1, perfura: 4, dur: 1.05, alcance: 420, empurra: 150 },
+    base: { dano: 17, intervalo: 0.9, vel: 380, raio: 17, qtd: 1, perfura: 4, dur: 1.05, alcance: 420, empurra: 150 },
   },
   // --- Nível 2 da expansão: magias iniciais dos deuses novos ---
   espelhos: {
     id: 'espelhos', nome: 'Espelhos', forma: 'clone', cor: '#8EE06B', inicial: 'loki', nivelExp: 2,
     sing: 'clone ilusório', plur: 'clones ilusórios', g: 'm', verbo: 'Conjura',
     desc: 'Clones ilusórios atraem inimigos e explodem ao toque ou quando somem.',
-    base: { dano: 34, intervalo: 1.9, vel: 60, raio: 78, qtd: 1, perfura: 0, dur: 2.8, alcance: 105 },
+    base: { dano: 38, intervalo: 1.8, vel: 60, raio: 78, qtd: 1, perfura: 0, dur: 2.8, alcance: 105 },
   },
   tempestade: {
     id: 'tempestade', nome: 'Tempestade', forma: 'tempestade', cor: '#FFD76B', inicial: 'iansa', nivelExp: 2,
@@ -60,7 +60,7 @@ export const MAGIAS = {
     id: 'ampulheta', nome: 'Ampulheta', forma: 'zona', zona: 'ampulheta', cor: '#7FB2FF', inicial: 'cronos', nivelExp: 2,
     sing: 'campo de tempo', plur: 'campos de tempo', g: 'm', verbo: 'Abre',
     desc: 'Um campo amplo onde inimigos e projéteis quase param.',
-    base: { dano: 6, intervalo: 3.2, vel: 1, raio: 185, qtd: 1, perfura: 0, dur: 8, alcance: 300 },
+    base: { dano: 6, intervalo: 3.2, vel: 1, raio: 170, qtd: 1, perfura: 0, dur: 7.5, alcance: 300 },
   },
   // >>> NÍVEL 3
   meteoro: {

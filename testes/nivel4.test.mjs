@@ -18,3 +18,8 @@ test('desbloqueio sobrevive a exportar e importar', () => {
   const s = savePadrao(); verificarDeuses(s, { andar: 10, chefe: true }); const v = importarSave(exportarSave(s)); assert.ok(deusLiberado(v, 'cronos') && deusLiberado(v, 'iansa')); assert.ok(!deusLiberado(v, 'loki'));
 });
 test('rotação de chefes até o andar 60', () => { const c = ['guardiao', 'tecela', 'sino']; for (let n = 1; n <= 60; n++) assert.equal(planoAndar(n).chefe || null, n % 5 ? null : c[(n / 5 - 1) % 3], `andar ${n}`); });
+test('missão da Amaterasu: passo curto mantém a conta, sair do lugar zera', () => {
+  const j = new Jogo({ patronoId: 'amaterasu', save: savePadrao(), semente: 5 }); j.irParaAndar(2); while (j.telas.length) j.concluirTela();
+  const p = j.jogador, q = { x: 0, y: 0 }; j.atualizar(1 / 60, q); j.missao.x = p.x; j.missao.y = p.y; j.missao.prog = 30;
+  p.x += 50; j.atualizar(1 / 60, q); assert.ok(j.missao.prog >= 30); p.x += 60; j.atualizar(1 / 60, q); assert.ok(j.missao.prog < 30);
+});
