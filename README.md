@@ -17,8 +17,11 @@ Uma torre é assistida por 12 deuses de várias mitologias. A cada run, um caça
 
 - As magias disparam sozinhas. O dash tem 2 cargas e um instante de invencibilidade.
 - **A ordem das runas importa.** Elas são lidas do slot 1 ao 3. Runas de *evento* (Ricochete, Explodir, Eco, Fragmentar) abrem uma nova fase, e o que vem depois vale só dela em diante. *Dividir → Ricochete* dispara dois projéteis que ricocheteiam; *Ricochete → Dividir* dispara um, que se divide ao ricochetear.
-- Há um chefe a cada 5 andares, próprio de cada uma das 8 áreas. Ao vencê-lo, saia com toda a essência ou continue com +50% de ganho. Se cair, metade da essência em risco volta com você; a de missões e chefes é garantida na hora.
+- Há um chefe a cada 5 andares, próprio de cada uma das 12 áreas: três fases, golpes avisados e entrada com nome e título. Ao vencê-lo, saia com toda a essência ou continue com +50% de ganho. Se cair, metade da essência em risco volta com você; a de missões e chefes é garantida na hora.
 - No andar 2 o deus oferece uma missão fácil ou difícil. Mesmo incompleta, ela vira favor, que nunca se perde e libera runa, magias, passiva melhor e retrato dourado (10, 30, 60, 100 e 150 pontos).
+- A partir do andar 3 pode surgir um evento (altar, mercador, fonte, desafio, tempestade, chuva de essência ou portal), no máximo um por andar. O raro **Mensageiro da Torre** aparece no máximo uma vez por run: derrote-o antes que escape para ganhar uma runa rara.
+- Runas de um deus só vêm do favor com ele. A loja vende runas gerais, melhorias com teto e cosméticos.
+- Nos menus, deslize para os lados para trocar de página.
 - A pausa e o fim da run mostram quanto dano cada magia causou.
 
 ## Estrutura do código
@@ -36,6 +39,10 @@ js/magias.js                execução das magias
 js/magias_novas.js, magias_deuses.js   magias gerais novas e temáticas dos deuses
 js/sinergias.js             pares de runas com efeito extra
 js/perigos.js               perigos de cenário de cada área
+js/chefes/                  roteiros (fases e `peso`), golpes e entrada dos chefes
+js/criaturas3.js            criaturas mesopotâmicas, celtas, polinésias e eslavas
+js/mensageiro.js            o Mensageiro da Torre
+js/desbloqueios.js          o que está aberto para jogar (separado do save)
 js/patrocinadores.js        passivas e missões dos deuses
 js/placar.js                dano por magia, passiva e relíquia
 js/falas.js                 escolhe a fala do deus pelo contexto
@@ -55,6 +62,7 @@ python3 -m http.server 8000           # abra http://localhost:8000
 npm test                              # lógica (Node 20 ou mais novo, sem instalar nada)
 node testes/simulador.mjs 6 20        # bot joga 6 runs por deus, até o andar 20
 node testes/navegador.cjs -           # ponta a ponta no Chromium (precisa de Playwright)
+node testes/telas.cjs                 # gestos e telas; testes/codex.cjs faz o mesmo no códex
 ```
 
 Modo de depuração: acrescente `?debug=1` ao endereço. Mostra FPS e entidades, e permite pular para uma área, ganhar qualquer magia ou runa, abrir a arena com bonecos de treino (dano por segundo) e mais.

@@ -205,7 +205,7 @@ export class UI {
   // --- Conquistas (fila) e dica do tutorial ----------------------------------------
   proximoFeito() {
     this.feitoT = 0; this.caixaFeito.replaceChildren(); if (!this.feitos.length) return;
-    const ocupado = this.avisos.firstChild || (this.nome && this.nome !== 'fim' && !this.casca); // nunca por cima de uma escolha
+    const ocupado = this.avisos.firstChild || this.app.jogo?.cena || (this.nome && this.nome !== 'fim' && !this.casca); // nunca por cima de uma escolha
     if (ocupado) { this.feitoT = setTimeout(() => this.proximoFeito(), 400); return; }
     const c = this.feitoAtual = this.feitos.shift(), e = document.createElement('div'); e.className = 'feito moldura'; if (c.cor) e.style.setProperty('--cf', c.cor); e.innerHTML = `${c.icone || IC.feitos}<p><small>${c.rotulo || 'Conquista'}</small><strong></strong><span></span></p>`; e.querySelector('strong').textContent = c.nome; e.querySelector('span').textContent = c.desc;
     this.caixaFeito.classList.toggle('alto', !!this.nome); this.caixaFeito.append(e); this.som('feito'); this.feitoT = setTimeout(() => this.proximoFeito(), 3000);
@@ -235,7 +235,7 @@ export class UI {
   hud(j) {
     if (j.fim) { this.hudEl.mostrar(false); return; }
     this.hudEl.mostrar(true); this.hudEl.atualizar(j);
-    this.dicar(j.rodando && !this.app.pausado ? j.tutorial?.texto || '' : '', j.tutorial?.passo);
+    this.dicar(j.rodando && !this.app.pausado && j.cena?.tipo !== 'entrada' ? j.tutorial?.texto || '' : '', j.tutorial?.passo);
     const a = j.andar, c = !!j.chefe, area = a.area?.id || ''; if (area !== this.areaSom) { this.areaSom = area; this.app.som.definirArea?.(area); }
     if (c !== this.temChefe) { this.temChefe = c; this.app.som.musica(c ? 'chefe' : 'andar'); }
     if (j.rodando && a !== this.andarVisto) { this.andarVisto = a; if (a.area && (a.areaNova || a.n === 1)) this.transicaoDeArea(a); } // espera telas modais saírem da frente
@@ -256,7 +256,7 @@ export class UI {
   aoEvento(ev, d) {
     if (ev === 'andar') {
       const j = this.app.jogo, a = j?.andar, chefe = CHEFES[a?.area?.chefe]?.nome; if (d === 1 || a?.areaNova) return;
-      if (ehAndarDeChefe(d)) this.avisar('Andar ' + d, `${chefe || 'Um guardião'} tranca a escada`); else { this.avisar('Andar ' + d); const ev2 = j?.evento; if (ev2) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.evento === ev2 && !j.fim) this.anunciar(ev2); }, 950); }
+      if (ehAndarDeChefe(d)) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.chefe && !j.fim) this.avisar('Andar ' + d, `${chefe || 'Um guardião'} tranca a escada`); }, 2300); // depois da cena de entrada, que já dá nome e título else { this.avisar('Andar ' + d); const ev2 = j?.evento; if (ev2) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.evento === ev2 && !j.fim) this.anunciar(ev2); }, 950); }
     }
     else if (ev === 'evento') {
       const o = { ic: iconeEvento(d.tipo), cor: d.cor };
