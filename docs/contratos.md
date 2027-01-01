@@ -64,3 +64,61 @@ Sons (`j.som`): disparo, acerto, morteInimigo, nivel, dash, dano, escudo, xp, es
 - Biomas: `j.andar.bioma` = `salao | jardim | forja | observatorio`, `j.andar.intensidade` = 0,1,2... a cada volta completa (andar 20+).
 - Eventos (js/eventos.js): `j.evento = null | {tipo:'altar'|'bau'|'desafio', x, y, r, estado:'espera'|'ativo'|'feito', t}`. Opcional: o caçador ativa ficando sobre ele ~0,8 s (`progresso` 0..1). Altar pede a tela `altar` com `dados.ops` (3 cartões no formato de escolhas.js; `aplicarAltar(j,op)`; a última opção é sempre "Recusar").
 - Relíquias (js/reliquias.js, dados/reliquias.js): `j.reliquias=[ids]`; `RELIQUIAS[id]={id,nome,desc,cor}`; aparecem no HUD, no fim da run (`resumo.reliquias`) e no códex. `avisar('reliquia',id)`.
+
+# RODADA 2 (vale sobre tudo o que estiver acima)
+Números, nomes e textos fechados do pedido do usuário são lei.
+
+## Posse de arquivos (ninguém edita arquivo alheio; precisou? peça ao orquestrador na entrega)
+| Dono | Arquivos |
+|---|---|
+| orquestrador | js/jogo.js, jogador.js, patrocinadores.js, progresso.js, save.js, escolhas.js, placar.js, falas.js, main.js, config.js, depuracao.js, conquistas.js, tutorial.js, reliquias.js, dados/{patrocinadores,falas,loja,conquistas,reliquias}.js, testes/simulador.mjs, docs, README |
+| RUNAS | js/runas.js, js/magias.js, js/magias_novas.js, js/sinergias.js, js/dados/{magias,runas,sinergias}.js, js/ui/montagem.js, css/montagem.css, js/arte/magias_novas.js, testes/{runas,magias,matriz}.test.mjs |
+| DEUSES (magias temáticas) | js/magias_deuses.js, js/dados/magias_deuses.js, js/arte/magias_deuses.js, testes/magias_deuses.test.mjs |
+| GAMEPLAY | js/inimigos.js, js/chefes.js, js/andares.js, js/perigos.js, js/eventos.js, js/dados/{inimigos,areas}.js, testes/{andares,inimigos,eventos,chefes}.test.mjs |
+| MUNDO (arte) | js/arte/{arena,inimigos,cacador,render,efeitos,formas,nivel3,titulo}.js, js/arte/criaturas*.js |
+| UI | js/ui/* (menos montagem.js), js/arte/retrato.js, css/{estilo,telas}.css, index.html, js/audio.js, js/compartilhar.js |
+
+## Dano, status e placar (js/jogo.js, pronto)
+- `j.ferir(e, dano, origem)`; `origem` SEMPRE preenchida: `{magia, fase}`, `{magia:null, passiva:true}`, `{magia:null, reliquia:id}`; `null` só para ambiente. Extras: `clone:true` (explosão de clone), `raio:true` (raio que conta para Iansã), `entreInimigos:true` (quem bate é criatura encantada ou em discórdia; conta para Éris), `aura`.
+- `j.aplicar(e, tipo, dur, {f, dps, mult, origem})` é o ÚNICO jeito de pôr status: `teia preso gelo lento sono cego marca queima encanto discordia`. Campos homônimos em `e` = segundos restantes. Chefes resistem sozinhos (viram lentidão curta). `e.encantoO`/`e.discordiaO`/`e.queimaO` = origem de quem causou.
+- Comportamento por status (GAMEPLAY implementa): `gelo` parado e não ataca; `sono` idem, mas acorda ao receber dano de golpe direto (não de queima), depois de pelo menos 0,6 s; `cego` erra: anda sem rumo e não mira; `encanto` é ALIADO: não fere o caçador, persegue e fere outros inimigos com `{...e.encantoO, entreInimigos:true}` (objeto reaproveitado), não conta como vivo para abrir a escada e morre quando a sala acaba; `discordia` ataca inimigos próximos e é atacado, mas ainda pode ferir o caçador. Dano entre inimigos usa `e.dano * 2.2 * j.escalaNivel()`, com intervalo de 0,5 s.
+- `j.zona(..., {origem})`: zonas sem magia dona carregam `z.origem`. Campos livres: `z.a, z.b, z.c, z.alvo`.
+- `j.placar`/`tabelaDano(j)` (js/placar.js) → `[{tipo:'magia'|'passiva'|'reliquia'|'ambiente', id, nome, cor, nivel, runas:[ids], dano, pct, abates, maior, mvp}]`, já ordenada.
+
+## Magias: 20 gerais/iniciais antigas + 6 novas + 30 temáticas novas
+- ids gerais novas: `singularidade, serpenteArcana, totem, minas, bumerangue, familiar`. Temáticas: `PATROCINADORES[id].magias` = [inicial, favor 2, favor 4].
+- `js/dados/magias_deuses.js` exporta `MAGIAS_DEUSES` (mesmo formato de MAGIAS); `js/dados/magias.js` o espalha em `MAGIAS`. Campo novo em toda magia: `arq` = `projetil | zona | orbita | feixe | invocacao | explosao`. `inicial` = id do deus dono para TODAS as temáticas (não só a inicial), null nas gerais.
+- Formas e zonas novas: `registrarForma(nome,{lancar,manter})` e `registrarZona(tipo, atualizar)` de js/magias.js (RUNAS pode evoluir essas funções; a assinatura fica).
+- Fase (`f`, saída de `compilar`): `qtd, danoMult, areaMult, velMult, perfura` e contadores `persegue rastro prisao queimadura vendaval ilusao tormenta atraso drenar crescer orbitar retornar congelar vampirismo sobrecarga espelho gravidade execucao reflexo cinzas caos pesadelo forja mare`; gatilhos `aoAcertar aoMatar aoDisparar`.
+- Toda forma nova deve: ferir só por `golpear/golpearArea` (é lá que RUNAS aplica as runas de impacto), respeitar `f.qtd`, `areaDe`, `danoDe`, `f.velMult`, chamar `reagir` quando acertar por projétil e ler `f.persegue/perfura/crescer/rastro` no que fizer sentido. Runas que mudam geometria (orbitar, retornar, espelho, gravidade...) são resolvidas por RUNAS em pontos comuns (`golpear`, `lancar`, `mantido`): não precisam de código por magia, mas a matriz (testes/matriz.test.mjs) inclui todas e acusa no-op.
+- ids de runas novas: `orbitar retornar congelar vampirismo sobrecarga espelho gravidade execucao` e temáticas `reflexo`(bastet) `cinzas`(shiva) `caos`(eris) `pesadelo`(morfeu) `forja`(hefesto) `mare`(iara).
+- `js/sinergias.js`: `sinergiasDe(slots)` → `[{id,nome,desc,runas:[a,b]}]` (puro), com efeito mecânico real além das duas runas somadas.
+
+## Áreas e inimigos (js/dados/areas.js pronto; ids de inimigos e chefes estão lá)
+- `j.ordemAreas` = sorteio da run; `j.andar.area = {...AREAS[id], numero, romano}`; `j.andar.areaNova` true no 1º andar de cada área. Andares 1–5 = área I, 6–10 = II... chefe da área no 5º, 10º...
+- Perigos: js/perigos.js exporta `iniciarPerigos(j)`, `atualizarPerigos(j,dt)` (chamados por andares.js) e usa `telegraphs` e zonas hostis `poca`(akan), `geloLiso`(nordica), `areiaMovedica`(egipcia), `ventania`(brasileira: z.ang direção), efeito `pilar`(xintoista), `mandala`(hindu, anel), linhas telegrafadas para `obsidiana`(mexica) e `colunas`(grega). Perigos nunca ferem sem aviso.
+- Para o caçador: `j.perigoVel` (multiplicador), `j.perigoAtrito` (0..1, gelo), `j.perigoEmpX/Y` (px/s). O jogador já os lê; perigos.js define a cada quadro.
+- Para o desenho: `e.alt` (altura de voo, px), `e.oculto` 0..1 (enterrado/invisível), `e.escudoAng` (rad do escudo frontal ou null), `e.fase2` (nagual transformado, fúria), `e.estado`. Chefe em fúria: `e.fase2=true` abaixo de 30%.
+
+## Missão, favor, essência (pronto)
+- Tela `missao`: `opcoesMissao(j)`, `SE_FALHAR`, `aceitarMissao(j,'facil'|'dificil')` e `concluirTela()`. HUD: `j.missao {prog, alvo, texto, dificil, cumprida}`, `textoMissao(j)`. Eventos `progresso`, `missao`, `garantida`.
+- Tela `recompensa` recebe `{dificil, runa}`: difícil já foi creditada, só celebrar; fácil oferece `gerarRecompensas(j)`.
+- `j.essencia` em risco, `j.garantida`, `j.essenciaSeTerminar('morte')` = quanto fica se morrer agora.
+- Favor: `nivelFavor, proximoFavor, desbloqueiosFavor, NIVEIS_FAVOR` (progresso.js). `resumo.favor={progresso,cumpriu,chefes,mult,total}`; a tela `fim` recebe também `recorde, favorNovos:[{nivel,texto}]`.
+- Falas: `falaDePacto(save,id)`, `falaDe(save,id,contexto)`, `falaDeFim(save,id,resumo)`.
+- Escolhas: cartão `{tipo,nome,desc,muda,cor,raridade,deus,tag}`.
+
+## Registros de desenho
+js/arte/magias_novas.js e js/arte/magias_deuses.js exportam `CARIMBOS, PX, ZONAS, EFEITOS` no formato de js/arte/nivel3.js; js/arte/efeitos.js (MUNDO) os junta. Assinaturas: `ZONAS[tipo](fx,g,z,t,fim)`, `EFEITOS[tipo](fx,g,e,k,s,sai)`.
+
+## Estados para o desenho (entregue por GAMEPLAY)
+- Inimigos: `e.alt, e.oculto, e.escudoAng, e.fase2, e.ang`, `e.filho` (cria/ressurgido), `e.animo>0` (apressado pelo Curupira). `e.estado`: `anda mira investida carga pausa salto some sob vira`; chefes também `invoca sopro`. Saci em `investida` = redemoinho. `bloqueia(e,dx,dy)` (js/inimigos.js): projétil viajando em (dx,dy) bate no escudo.
+- `e.ataque` dos chefes: `investida rastejo pisao estilhacos invocacao leque ondas chuva salto ganchos porrete fogos bote mergulho espiral cerco succao`.
+- Projéteis inimigos: `q.cor`, `q.guia>0` (fogo-fátuo), `q.bomba>0` com `q.alt` (arco; sombra no chão).
+- Efeito `golpeLinha` (x,y → x2,y2; r = meia largura). Zona `brasaInimiga`: `z.a` 0..1 aviso, acesa em 1.
+- Perigos `poca geloLiso areiaMovedica ventania mandala`: `z.a<1` é aviso, ainda não age; `ventania` usa `z.ang`; `mandala`: `z.r` raio de fora, `z.b` largura do anel, `z.fase=1` aceso. `j.andar.lentoT>0` = caçador enfaixado.
+
+## Magias: registros e escudo (entregue por RUNAS)
+- `registrarProjetil(forma, fn)`, `registrarZona(tipo, fn, {guiada})`; campos `faz` e `continua` nas magias orientam a descrição gerada.
+- Escudo frontal: projétil de frente some sem dano nem eventos; a runa Perfurar ignora (a perfuração nativa não); feixe, órbita, explosão e zona causam 30% de frente.
+- `testes/bancada.mjs` é o auxiliar da matriz; runas de chance garantem ativação após 2,6 s sem agir.

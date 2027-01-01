@@ -1,6 +1,8 @@
 // Magias, zonas, avisos de perigo, gemas e partículas. Formas repetidas vêm de carimbos em cache por cor.
 import { TAU, limitar } from '../util.js';
-import { CARIMBOS3, PX3, ZONAS3, EFEITOS3 } from './nivel3.js'; // >>> NÍVEL 3 <<<
+import { CARIMBOS3, PX3, ZONAS3, EFEITOS3, HOSTIS } from './nivel3.js'; // >>> NÍVEL 3 <<<
+import * as NOVAS from './magias_novas.js';
+import * as DEUSES from './magias_deuses.js';
 import { fantasma } from './cacador.js';
 import { criarTela, poli, losango, circulo, estrela, teia, sol } from './formas.js';
 
@@ -13,6 +15,7 @@ const DESENHOS = { // cada carimbo ocupa um quadrado de -1.5..1.5 raios; ponta p
   salto(g, c) { estrela(g, 0, 0, 1.3, 0.5, 4); g.fillStyle = '#1A0F45'; g.fill(); estrela(g, 0, 0, 1.08, 0.4, 4); g.fillStyle = c; g.fill(); circulo(g, 0, 0, 0.36); g.fillStyle = '#FFFFFF'; g.fill(); },
   fragmento(g, c) { poli(g, [1.3, 0, -0.9, -0.85, -0.5, 0, -0.9, 0.85], '#1A0F45'); poli(g, [1.05, 0, -0.68, -0.6, -0.34, 0, -0.68, 0.6], c); poli(g, [0.85, 0, -0.4, -0.12, -0.25, 0.12], '#FFFFFF'); },
   inimigo(g) { estrela(g, 0, 0, 1.45, 0.98, 8); g.fillStyle = '#3A0610'; g.fill(); estrela(g, 0, 0, 1.24, 0.86, 8); g.fillStyle = '#E3323A'; g.fill(); circulo(g, 0, 0, 0.62); g.fillStyle = '#FFB3A0'; g.fill(); circulo(g, 0, 0, 0.4); g.fillStyle = '#FFFFFF'; g.fill(); },
+  inimigoAlt(g) { estrela(g, 0, 0, 1.45, 0.98, 8); g.fillStyle = '#06123F'; g.fill(); estrela(g, 0, 0, 1.2, 0.8, 8); g.fillStyle = '#FFE23D'; g.fill(); circulo(g, 0, 0, 0.55); g.fillStyle = '#06123F'; g.fill(); circulo(g, 0, 0, 0.3); g.fillStyle = '#FFFFFF'; g.fill(); },
   xp(g, c) { losango(g, 0, 0, 1, 1.35); g.fillStyle = '#07222E'; g.fill(); losango(g, 0, 0, 0.78, 1.1); g.fillStyle = c; g.fill(); poli(g, [0, -1.1, 0.78, 0, 0, 1.1], 'rgba(5,50,70,.4)'); poli(g, [0, -0.8, -0.5, 0, 0, -0.1], '#E9FFFB'); },
   essencia(g, c) { circulo(g, 0, 0, 1.3); g.fillStyle = '#4A2E08'; g.fill(); circulo(g, 0, 0, 1.1); g.fillStyle = c; g.fill(); estrela(g, 0, 0, 0.95, 0.36, 4); g.fillStyle = '#FFF6DC'; g.fill(); },
   teia(g, c) { circulo(g, 0, 0, 1); g.fillStyle = c; g.globalAlpha = 0.17; g.fill(); g.globalAlpha = 0.95; g.strokeStyle = c; g.lineWidth = 0.028; teia(g, 0, 0, 1, 11, 5); g.stroke(); g.globalAlpha = 1; for (let i = 0; i < 11; i++) { losango(g, Math.cos(i * TAU / 11), Math.sin(i * TAU / 11), 0.05); g.fillStyle = '#FFF0C4'; g.fill(); } },
@@ -33,9 +36,11 @@ DESENHOS.ampulheta = (g, c) => {
   g.globalAlpha = 0.5; g.lineWidth = 0.014; g.beginPath(); g.moveTo(-0.16, -0.24); g.lineTo(0.16, -0.24); g.lineTo(-0.16, 0.24); g.lineTo(0.16, 0.24); g.closePath(); g.stroke(); poli(g, [-0.1, 0.24, 0.1, 0.24, 0, 0.1], '#FFE0A0'); g.globalAlpha = 1;
 };
 DESENHOS.ponteiro = (g, c) => { poli(g, [0, -0.045, 0.62, -0.02, 0.8, 0, 0.62, 0.02, 0, 0.045], c); losango(g, 0.6, 0, 0.07); g.fill(); };
-Object.assign(DESENHOS, CARIMBOS3); // >>> NÍVEL 3 <<<
-const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, xp: 16, essencia: 18, lamina: 36 };
-const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, teiaInimiga: 1.06, nivel: 1.03, faisca: 1 };
+Object.assign(DESENHOS, CARIMBOS3, NOVAS.CARIMBOS, DEUSES.CARIMBOS); // >>> NÍVEL 3 <<<
+const EM_PE = new Set(['torreta', 'automato', 'gato', 'mascaras', 'sonho', 'martelo', 'familiar', 'totem']);
+const ZONAS_R2 = { ...NOVAS.ZONAS, ...DEUSES.ZONAS }, EFEITOS_R2 = { ...NOVAS.EFEITOS, ...DEUSES.EFEITOS };
+const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, ...NOVAS.PX, ...DEUSES.PX, xp: 16, essencia: 18, lamina: 36 };
+const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, poca: 1.02, geloLiso: 1.02, areiaMovedica: 1.02, brasaChao: 1.02, nivel: 1.03, faisca: 1 };
 
 export class ArteEfeitos {
   constructor() { this.reduzido = false; this.daltonico = false; this.cache = new Map(); this.esc = 1; }
@@ -50,14 +55,15 @@ export class ArteEfeitos {
     const c = this.carimbo(nome, cor), R = r * c.q; g.globalAlpha = alfa;
     if (ang) { g.save(); g.translate(x, y); g.rotate(ang); g.drawImage(c, -R, -R, R * 2, R * 2); g.restore(); } else g.drawImage(c, x - R, y - R, R * 2, R * 2);
   }
-  zonas(g, P, t) {
+  zonas(g, P, t, camada = 0) { // 0: magias no chão; 1: perigos, por cima delas; 2: aliados em pé, na altura das criaturas
     for (let i = 0; i < P.n; i++) {
-      const z = P.itens[i]; if (!z.vivo) continue;
+      const z = P.itens[i]; if (!z.vivo || (HOSTIS.has(z.tipo) ? 1 : EM_PE.has(z.tipo) ? 2 : 0) !== camada) continue;
       const abre = Math.min(1, z.t / 0.16), fim = z.dur > 0 && z.dur < 900 ? limitar((z.dur - z.t) / 0.45, 0, 1) : 1, r = z.r * (0.55 + 0.45 * abre);
       if (z.tipo === 'teia') this.por(g, 'teia', z.cor, z.x, z.y, r, z.ang, 0.85 * fim);
       else if (z.tipo === 'sol') { this.por(g, 'sol', z.cor, z.x, z.y, r, t * 0.35, 0.95 * fim); if (z.a > 0.02) this.por(g, 'solForte', z.cor, z.x, z.y, r * (0.72 + 0.28 * z.a), -t * 0.5, z.a * 0.75 * fim); }
       else if (z.tipo === 'ampulheta') { this.por(g, 'ampulheta', z.cor, z.x, z.y, r, 0, 0.8 * fim); this.por(g, 'ponteiro', z.cor, z.x, z.y, r, t * 0.5 + z.ang, 0.4 * fim); this.por(g, 'ponteiro', z.cor, z.x, z.y, r * 0.66, t * 0.07 + z.ang, 0.4 * fim); for (let q = 0; q < 6; q++) { const k = (t * 0.22 + q / 6) % 1, a = q * 2.4 + z.ang; this.por(g, 'faisca', '#FFE0A0', z.x + Math.cos(a) * r * 0.6, z.y + Math.sin(a) * r * 0.5 + (k - 0.5) * 60, 2.6, 0, Math.sin(k * Math.PI) * 0.55 * fim); } }
       else if (z.tipo === 'clone' || z.tipo === 'onda' || z.tipo === 'feixe') continue; // desenhados em outra camada
+      else if (ZONAS_R2[z.tipo]) ZONAS_R2[z.tipo](this, g, z, t, fim);
       else if (ZONAS3[z.tipo]) ZONAS3[z.tipo](this, g, z, t, fim); // >>> NÍVEL 3 <<<
       else if (z.tipo === 'tornado') this.por(g, 'tornado', z.cor, z.x, z.y, r, t * 9 + z.ang, 0.75 * fim);
       else this.por(g, 'rastro', z.cor, z.x, z.y, r, z.ang, 0.8 * fim);
@@ -123,7 +129,22 @@ export class ArteEfeitos {
     }
     g.globalAlpha = 1;
   }
-  projInimigos(g, P, t) { for (let i = 0; i < P.n; i++) { const p = P.itens[i]; if (p.vivo) this.por(g, 'inimigo', '#E3323A', p.x, p.y, p.r * (1.12 + Math.sin(t * 16 + i) * 0.1), t * 5); } }
+  // Segunda passada dos avisos, sobre criaturas e efeitos: só o traço, para o perigo nunca sumir no meio da luta.
+  contornos(g, P, t) {
+    const d = this.daltonico; if (d) { g.setLineDash([16, 9]); g.lineDashOffset = -t * 30; } g.lineWidth = 2.5; g.strokeStyle = d ? '#FFF27A' : '#FF8A80';
+    for (let i = 0; i < P.n; i++) { const q = P.itens[i]; if (!q.vivo) continue; g.globalAlpha = 0.45 + 0.5 * limitar(q.t / q.dur, 0, 1); if (q.tipo === 'linha') { const c = Math.cos(q.ang), s = Math.sin(q.ang), h = q.larg / 2, L = q.comp; g.beginPath(); g.moveTo(q.x - s * h, q.y + c * h); g.lineTo(q.x + c * L - s * h, q.y + s * L + c * h); g.lineTo(q.x + c * L + s * h, q.y + s * L - c * h); g.lineTo(q.x + s * h, q.y - c * h); g.closePath(); } else circulo(g, q.x, q.y, q.r); g.stroke(); }
+    g.setLineDash([]); g.globalAlpha = 1;
+  }
+  projInimigos(g, P, t) { // bomba: voa em arco (q.alt), com sombra onde cai; guiado (q.guia): fogo-fátuo
+    const nome = this.daltonico ? 'inimigoAlt' : 'inimigo';
+    for (let i = 0; i < P.n; i++) {
+      const p = P.itens[i]; if (!p.vivo) continue; const alt = p.bomba > 0 ? p.alt || 0 : 0, r = p.r * (1.12 + Math.sin(t * 16 + i) * 0.1) * (1 + alt * 0.003);
+      if (p.bomba > 0) { g.globalAlpha = 0.5; g.fillStyle = '#05020F'; g.beginPath(); g.ellipse(p.x, p.y, p.r * 1.2, p.r * 0.6, 0, 0, TAU); g.fill(); this.por(g, this.daltonico ? nome : 'bomba', p.cor, p.x, p.y - alt, r * 1.15, t * 6); }
+      else if (p.guia > 0) this.por(g, 'fogoFatuo', this.daltonico ? '#FFE23D' : p.cor, p.x, p.y, r * 1.35, Math.atan2(p.vy, p.vx) + Math.sin(t * 9 + i) * 0.18);
+      else this.por(g, nome, '#E3323A', p.x, p.y, r, t * 5);
+    }
+    g.globalAlpha = 1;
+  }
   efeitos(g, P) {
     for (let i = 0; i < P.n; i++) {
       const e = P.itens[i]; if (!e.vivo) continue; const k = limitar(e.t / e.dur, 0, 1), s = (1 - k) * (this.reduzido ? 0.5 : 1), sai = 1 - (1 - k) * (1 - k) * (1 - k);
@@ -140,23 +161,26 @@ export class ArteEfeitos {
           g.lineJoin = 'miter'; g.strokeStyle = e.cor; g.globalAlpha = s * 0.3; g.lineWidth = 15; g.stroke(); g.globalAlpha = s; g.lineWidth = 5.5; g.stroke(); g.strokeStyle = '#FFFFFF'; g.lineWidth = 2.2; g.stroke();
           g.strokeStyle = e.cor; g.lineWidth = 3 * s + 0.5; g.globalAlpha = s * 0.9; circulo(g, e.x, e.y, Math.max(1, e.r * (0.4 + 0.6 * sai))); g.stroke(); g.globalAlpha = s * 0.18; g.fillStyle = e.cor; g.fill(); this.por(g, 'clarao', e.cor, e.x, e.y, 17 * s + 2, e.semente, s); break;
         }
-        case 'pilar': case 'cura': case 'meteoro': EFEITOS3[e.tipo](this, g, e, k, s, sai); break; // >>> NÍVEL 3 <<<
+        case 'pilar': case 'golpeLinha': case 'cura': case 'meteoro': EFEITOS3[e.tipo](this, g, e, k, s, sai); break; // >>> NÍVEL 3 <<<
         case 'explosao': this.por(g, 'estouro', e.cor, e.x, e.y, Math.max(2, e.r * (0.35 + 0.65 * sai)), e.semente, 0.75 * s); circulo(g, e.x, e.y, Math.max(1, e.r * sai)); g.strokeStyle = e.cor; g.lineWidth = 4 * s + 0.5; g.globalAlpha = 0.85 * s; g.stroke(); break;
         case 'morte': { g.globalAlpha = s * 0.8; circulo(g, e.x, e.y, e.r * (0.6 + sai * 0.9)); g.strokeStyle = e.cor; g.lineWidth = 3.5 * s + 0.2; g.stroke(); for (let a = 0; a < 5; a++) { const c = a * TAU / 5 + e.semente, r = e.r * (0.3 + sai * 1.3); this.por(g, 'faisca', e.cor, e.x + Math.cos(c) * r, e.y + Math.sin(c) * r - sai * 8, e.r * 0.3 * s + 0.5, 0, s); } break; }
         case 'escudo': this.por(g, 'escudo', e.cor, e.x, e.y, e.r * (0.7 + sai * 0.6), e.t * 3, s); break;
         case 'nivel': this.por(g, 'nivel', e.cor, e.x, e.y, Math.max(2, e.r * sai), e.t * 2, 0.6 * s); break;
-        default: this.por(g, 'clarao', e.cor, e.x, e.y, Math.max(6, (e.r || 12) * 0.8) * (0.5 + s * 0.6), e.semente, Math.min(1, s * 1.4));
+        default: if (EFEITOS_R2[e.tipo]) { EFEITOS_R2[e.tipo](this, g, e, k, s, sai); break; }
+          this.por(g, 'clarao', e.cor, e.x, e.y, Math.max(6, (e.r || 12) * 0.8) * (0.5 + s * 0.6), e.semente, Math.min(1, s * 1.4));
       }
     }
     g.globalAlpha = 1;
   }
   particulas(g, P) { const passo = this.reduzido ? 4 : 1; for (let i = 0; i < P.n; i += passo) { const p = P.itens[i]; if (!p.vivo) continue; const s = 1 - p.t / p.dur; if (s > 0) this.por(g, 'faisca', p.cor, p.x, p.y, p.tam * (0.5 + s * 0.8), 0, Math.min(1, s * 2)); } g.globalAlpha = 1; }
-  textos(g, P) {
+  // Números de dano: nenhum sobre o caçador (px,py) e, em horda, só uma parte deles (sorteio fixo pelo x, para não piscar). O que não é dano (+cura, avisos) sempre aparece.
+  textos(g, P, px = -999, py = -999) {
+    const fatia = Math.ceil(P.n / (this.reduzido ? 8 : 14));
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(11,8,32,.85)'; let ult = -1;
     for (let i = 0; i < P.n; i++) {
-      const t = P.itens[i]; if (!t.vivo) continue; const k = t.t / t.dur, tam = Math.round(15 * (t.tam || 1) * (k < 0.15 ? 1.35 - k * 2.3 : 1));
+      const t = P.itens[i]; if (!t.vivo) continue; const c = t.txt.charCodeAt(0), dano = c > 47 && c < 58, d = dano ? Math.hypot(t.x - px, t.y - py) : 999; if (d < 48 || (dano && fatia > 1 && Math.floor(t.x * 7) % fatia)) continue; const k = t.t / t.dur, tam = Math.round(15 * (t.tam || 1) * (k < 0.15 ? 1.35 - k * 2.3 : 1));
       if (tam !== ult) { g.font = `700 ${tam}px Palatino,"Noto Serif",Georgia,serif`; ult = tam; }
-      g.globalAlpha = k > 0.6 ? (1 - k) / 0.4 : 1; g.strokeText(t.txt, t.x, t.y); g.fillStyle = t.cor; g.fillText(t.txt, t.x, t.y);
+      g.globalAlpha = (k > 0.6 ? (1 - k) / 0.4 : 1) * (d < 80 ? 0.55 : 1); g.strokeText(t.txt, t.x, t.y); g.fillStyle = t.cor; g.fillText(t.txt, t.x, t.y);
     }
     g.globalAlpha = 1;
   }

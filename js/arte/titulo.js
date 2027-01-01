@@ -1,7 +1,7 @@
 // Fundo animado do título: a torre em vitral sob uma mandala que gira devagar.
 import { TAU, criarRng } from '../util.js';
 import { criarTela, poli, losango, circulo, mandala, estrela } from './formas.js';
-import { PALETAS_ARENA } from './arena.js';
+import { VITRAL } from './arena.js';
 import { desenharCacador } from './cacador.js';
 
 const ANDARES = 8;
@@ -26,7 +26,7 @@ export class CenaTitulo {
     let gr = g.createLinearGradient(0, 0, 0, this.hz); gr.addColorStop(0, '#0B0820'); gr.addColorStop(0.55, '#1B1450'); gr.addColorStop(1, '#4326A0'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
     const r = criarRng(11); for (let i = 0; i < 70; i++) { g.globalAlpha = 0.25 + r() * 0.6; estrela(g, r() * w, r() * this.hz, w * (0.002 + r() * 0.005), w * 0.0012, 4); g.fillStyle = '#F5EFE0'; g.fill(); } g.globalAlpha = 1;
     const alto = Math.min(62 * d, Math.max(18 * d, h * 0.065)) + Math.min(w, 420 * d) * 0.2 + 52 * d, L = Math.max(90 * d, Math.min(w * 0.7, (this.hz - alto) / 1.42)); this.L = L; this.passo = Math.min(h * 0.06, 36 * d);
-    const R = this.raio = Math.min(w * 0.56, this.L * 0.95); this.disco = criarTela(R * 2.06, R * 2.06); const q = this.disco.getContext('2d'); q.translate(R * 1.03, R * 1.03); circulo(q, 0, 0, R); q.fillStyle = '#21175F'; q.fill(); mandala(q, R, '#E8B84B', PALETAS_ARENA.salao.vitral, 0.85);
+    const R = this.raio = Math.min(w * 0.56, this.L * 0.95); this.disco = criarTela(R * 2.06, R * 2.06); const q = this.disco.getContext('2d'); q.translate(R * 1.03, R * 1.03); circulo(q, 0, 0, R); q.fillStyle = '#21175F'; q.fill(); mandala(q, R, '#E8B84B', VITRAL, 0.85);
     const fr = this.frente = criarTela(w, h), f = fr.getContext('2d');
     for (const [s, cor, a] of [[1, '#2A1E73', 0.1], [-1, '#1C1456', 0.055]]) { f.beginPath(); f.moveTo(0, this.hz + h * 0.05); for (let i = 0; i <= 12; i++) f.lineTo(i * w / 12, this.hz - Math.abs(Math.sin(i * 1.3 + s)) * h * a + h * 0.02); f.lineTo(w, h); f.lineTo(0, h); f.closePath(); f.fillStyle = cor; f.fill(); }
     f.save(); f.translate(w / 2, this.hz + h * 0.02); torre(f, L); f.restore();

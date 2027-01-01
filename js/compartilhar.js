@@ -5,7 +5,8 @@ import { formatarTempo } from './util.js';
 export const LINK = 'https://t0nylk.github.io/babelion/';
 export function textoResultado(r) {
   const fim = r.motivo === 'saida' ? 'Saí da torre com a essência' : 'A torre venceu';
-  return [`BABELION: andar ${r.andar}`, `Pacto com ${PATROCINADORES[r.patrono].nome}${r.missao ? ', missão cumprida' : ''}`, `${fim} em ${formatarTempo(r.tempo)}, com ${r.abates} ${r.abates === 1 ? 'abate' : 'abates'}`, `Magias: ${r.magias.map((m) => MAGIAS[m.id].nome).join(', ')}`, LINK].join('\n');
+  const mvp = r.dano?.find((l) => l.mvp);
+  return [`BABELION: andar ${r.andar}${r.area ? `, ${r.area}` : ''}`, `Pacto com ${PATROCINADORES[r.patrono].nome}${r.missao ? ', missão cumprida' : ''}`, `${fim} em ${formatarTempo(r.tempo)}, com ${r.abates} ${r.abates === 1 ? 'abate' : 'abates'}`, `Magias: ${r.magias.map((m) => MAGIAS[m.id]?.nome ?? m.id).join(', ')}`, ...(mvp ? [`MVP: ${mvp.nome}, ${Math.round(mvp.pct)}% do dano`] : []), LINK].join('\n');
 }
 // 'compartilhado' | 'copiado' | 'cancelado' | 'falhou'
 export async function compartilhar(r) {
