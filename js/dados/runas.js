@@ -16,4 +16,10 @@ export const RUNAS = {
   ilusao: { id: 'ilusao', nome: 'Ilusão', cor: '#8EE06B', raridade: 'rara', tematica: 'loki', evento: false, nivelExp: 2, desc: 'Impactos podem deixar um clone que atrai e explode.' },
   tormenta: { id: 'tormenta', nome: 'Tempestade', cor: '#FFD76B', raridade: 'rara', tematica: 'iansa', evento: false, nivelExp: 2, desc: 'Impactos chamam um raio sobre o alvo.' },
   atraso: { id: 'atraso', nome: 'Atraso', cor: '#7FB2FF', raridade: 'rara', tematica: 'cronos', evento: false, nivelExp: 2, desc: 'Alvos atingidos ficam lentos.' },
+  // >>> NÍVEL 3
+  eco: { id: 'eco', nome: 'Eco', cor: '#C7D0FF', raridade: 'rara', tematica: null, evento: true, nivelExp: 3, desc: 'O efeito se repete meio segundo depois.' },
+  fragmentar: { id: 'fragmentar', nome: 'Fragmentar', cor: '#9FD0FF', raridade: 'comum', tematica: null, evento: true, nivelExp: 3, desc: 'Ao acertar, parte-se em 3 fragmentos.' },
+  drenar: { id: 'drenar', nome: 'Drenar', cor: '#E0526B', raridade: 'rara', tematica: null, evento: false, nivelExp: 3, desc: 'Cada morte cura um pouco.' },
+  crescer: { id: 'crescer', nome: 'Crescer', cor: '#B6E36B', raridade: 'comum', tematica: null, evento: false, nivelExp: 3, desc: 'Cresce e ganha dano com a distância ou o tempo.' },
+  // <<< NÍVEL 3
 };

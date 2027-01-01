@@ -60,6 +60,32 @@ export const MAGIAS = {
     id: 'ampulheta', nome: 'Ampulheta', forma: 'zona', zona: 'ampulheta', cor: '#7FB2FF', inicial: 'cronos', nivelExp: 2,
     sing: 'campo de tempo', plur: 'campos de tempo', g: 'm', verbo: 'Abre',
     desc: 'Um campo amplo onde inimigos e projéteis quase param.',
-    base: { dano: 6, intervalo: 3.2, vel: 1, raio: 165, qtd: 1, perfura: 0, dur: 7.5, alcance: 300 },
+    base: { dano: 6, intervalo: 3.2, vel: 1, raio: 185, qtd: 1, perfura: 0, dur: 8, alcance: 300 },
   },
+  // >>> NÍVEL 3
+  meteoro: {
+    id: 'meteoro', nome: 'Meteoro', forma: 'meteoro', cor: '#FF7A4D', inicial: null, nivelExp: 3,
+    sing: 'meteoro', plur: 'meteoros', g: 'm', verbo: 'Faz cair',
+    desc: 'Marca uma área cheia de inimigos e a esmaga do céu.',
+    base: { dano: 30, intervalo: 2.15, vel: 1, raio: 78, qtd: 1, perfura: 0, dur: 0.75, alcance: 340 },
+  },
+  espinhos: {
+    id: 'espinhos', nome: 'Espinhos', forma: 'espinhos', cor: '#FF8AD8', inicial: null, nivelExp: 3,
+    sing: 'espinho em cruz', plur: 'espinhos em cruz', g: 'm', verbo: 'Lança',
+    desc: 'Lâminas em cruz nas 4 direções, alternando entre reta e diagonal.',
+    base: { dano: 17, intervalo: 1.05, vel: 430, raio: 13, qtd: 4, perfura: 1, dur: 0.75, alcance: 320 },
+  },
+  dreno: {
+    id: 'dreno', nome: 'Dreno', forma: 'dreno', cor: '#E0526B', inicial: null, nivelExp: 3,
+    sing: 'feixe vital', plur: 'feixes vitais', g: 'm', verbo: 'Mantém',
+    desc: 'Feixe contínuo no inimigo mais próximo. Cura quando ele morre.',
+    base: { dano: 8.5, intervalo: 0.2, vel: 1, raio: 7, qtd: 1, perfura: 0, dur: 0, alcance: 260 },
+  },
+  chuva: {
+    id: 'chuva', nome: 'Chuva de Fragmentos', forma: 'chuva', cor: '#9FD0FF', inicial: null, nivelExp: 3,
+    sing: 'estilhaço', plur: 'estilhaços', g: 'm', verbo: 'Arremessa',
+    desc: 'Estilhaços voam em arco e caem ao redor do caçador.',
+    base: { dano: 15, intervalo: 1.5, vel: 1, raio: 40, qtd: 4, perfura: 0, dur: 0.7, alcance: 230 },
+  },
+  // <<< NÍVEL 3
 };

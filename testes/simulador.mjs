@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { Jogo } from '../js/jogo.js';
 import { savePadrao } from '../js/save.js';
 import { gerarEscolhas, aplicarEscolha, gerarRecompensas, aplicarRecompensa } from '../js/escolhas.js';
+import { aplicarAltar } from '../js/eventos.js';
 import { tentarDash } from '../js/jogador.js';
 import { ARENA, ESCADA } from '../js/config.js';
 import { ORDEM_PATROCINADORES } from '../js/dados/patrocinadores.js';
@@ -36,7 +37,7 @@ export function botTela(j, log) {
     for (let m = 0; m < j.magias.length && j.runas.length; m++) for (let s = 0; s < 3 && j.runas.length; s++) if (!j.magias[m].slots[s]) j.encaixar(m, s, 0);
   } else if (t.nome === 'recompensa') aplicarRecompensa(j, gerarRecompensas(j)[j.jogador.vida < 50 ? 1 : 0]);
   else if (t.nome === 'chefe') j.continuarSubindo();
-  else if (j.responderTelaAuto) j.responderTelaAuto(t);
+  else if (t.nome === 'altar') aplicarAltar(j, t.dados.ops[t.dados.ops.length - 1]);
   log.telas[t.nome] = (log.telas[t.nome] || 0) + 1; j.concluirTela();
 }
 export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar }) {

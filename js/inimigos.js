@@ -151,7 +151,7 @@ export const COMPORTAMENTOS = {
     e.estT -= dt;
     if (e.estado === 'cura') {
       e.vx = e.vy = 0; if (e.estT > 0) return;
-      const L = j.inimigosEm(e.x, e.y, RAIO_CURA, aliados); j.efeito('cura', e.x, e.y, RAIO_CURA, 0.5, '#7BE38B');
+      const L = j.inimigosEm(e.x, e.y, RAIO_CURA, aliados); j.efeito('cura', e.x, e.y, RAIO_CURA, 0.5, '#7BE38B'); j.som('cura');
       for (let i = 0; i < L.length; i++) { const o = L[i]; if (o.tipo !== 'curandeiro' && !o.chefe && o.nasce <= 0) o.vida = Math.min(o.vidaMax, o.vida + o.vidaMax * (o.elite ? 0.05 : 0.2)); }
       e.estado = 'anda'; e.estT = 3.2; return;
     }

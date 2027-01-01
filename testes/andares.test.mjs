@@ -54,3 +54,10 @@ test('andar 5: derrotar o chefe abre a escada e nada mais surge', () => {
   assert.ok(!j.andar.escadaAberta); j.matar(j.chefe); assert.ok(j.andar.escadaAberta);
   for (let t = 0; t < 120; t++) passo(j); assert.equal(vivos(j).length, 0);
 });
+test('rodízio de chefes, biomas e estreia dos especialistas', () => {
+  assert.deepEqual([5, 10, 15, 20, 25].map((n) => planoAndar(n).chefe), ['guardiao', 'tecela', 'sino', 'guardiao', 'tecela']);
+  assert.deepEqual([1, 4, 5, 9, 10, 14, 15, 19, 20, 40].map((n) => planoAndar(n).bioma + planoAndar(n).intensidade), ['salao0', 'salao0', 'jardim0', 'jardim0', 'forja0', 'forja0', 'observatorio0', 'observatorio0', 'salao1', 'salao2']);
+  const tem = (n, t) => planoAndar(n).ondas.some((o) => o.itens.some((i) => i.tipo === t));
+  assert.ok(!tem(4, 'atirador') && tem(6, 'atirador') && !tem(6, 'explosivo') && tem(7, 'explosivo') && !tem(7, 'curandeiro') && tem(8, 'curandeiro'));
+  const j = novo(); j.irParaAndar(10); assert.equal(j.andar.bioma, 'forja'); assert.equal(j.chefe.tipo, 'tecela');
+});

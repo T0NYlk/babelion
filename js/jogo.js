@@ -5,6 +5,7 @@ import { criarJogador, atualizarJogador, curar } from './jogador.js';
 import { criarPatrono, iniciarMissao, ganchoMissao } from './patrocinadores.js';
 import { ganharFavor, aplicarMelhorias } from './progresso.js';
 import { atualizarInimigos, atualizarProjInimigos, atualizarTelegraphs, inimigoMorreu } from './inimigos.js';
+import { ganchoReliquias, multReliquias, atualizarReliquias, ganharReliquia, sortearReliquia } from './reliquias.js';
 import { iniciarAndar, atualizarAndar } from './andares.js';
 import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js';
 
@@ -28,7 +29,7 @@ export class Jogo {
     this.textos = new Pool(LIMITES.textos, obj({ x: 0, y: 0, txt: '', cor: '#fff', t: 0, dur: 0.7, tam: 1 }));
     this.particulas = new Pool(LIMITES.particulas, obj({ x: 0, y: 0, vx: 0, vy: 0, t: 0, dur: 0.5, cor: '#fff', tam: 3, grav: 0 }));
     this.grade = new Grade(ARENA.w, ARENA.h, LIMITES.inimigos); this._b = [];
-    this.magias = []; this.runas = []; // runas = ids livres no inventário da run
+    this.reliquias = []; this.brasas = []; this.magias = []; this.runas = []; // runas = ids livres no inventário da run
     this.nivel = 1; this.xp = 0; this.xpProx = xpParaNivel(1);
     this.tempo = 0; this.abates = 0; this.essencia = 0; this.essenciaMissao = 0; this.multEssencia = 1; this.chefesMortos = 0; this.favorGanho = 0; this.runaLiberada = null;
     this.tremor = 0; this.escalaTempo = 1; this.hitstop = 0; this.fim = null; this.telas = []; this.transicao = 0; this.subindo = false; this.chefe = null; this.ultimoDano = '';
@@ -48,7 +49,7 @@ export class Jogo {
     for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].limpar();
     this.grade.montar(this.inimigos); this.chefe = null; this.subindo = false; this.transicao = 0.45; // 0.45→0: clareia ao chegar
     iniciarAndar(this, n); // preenche this.andar
-    this.patrono.inicioAndar?.(this);
+    ganchoReliquias(this, 'inicioAndar'); this.patrono.inicioAndar?.(this);
     if (n === 2 && !this.missao) { iniciarMissao(this); this.pedirTela('missao'); } else ganchoMissao(this, 'inicioAndar');
     this.avisar('andar', n);
   }
@@ -66,7 +67,7 @@ export class Jogo {
     atualizarInimigos(this, dt); if (this.fim) return;
     atualizarMagias(this, dt);
     atualizarProjInimigos(this, dt); atualizarTelegraphs(this, dt);
-    this._gemas(dt); this._visuais(dt);
+    atualizarReliquias(this, dt); this._gemas(dt); this._visuais(dt);
     atualizarAndar(this, dt); // ondas; define andar.escadaAberta
     ganchoMissao(this, 'atualizar', dt);
     for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].compactar();
@@ -88,7 +89,8 @@ export class Jogo {
     for (let i = 0; i < this.inimigos.n; i++) { const o = this.inimigos.itens[i]; if (o.vivo && o !== e) { o.vivo = false; this.explodirParticulas(o.x, o.y, '#E8B84B', 5); } }
     for (let i = 0; i < this.gemas.n; i++) { const g = this.gemas.itens[i]; if (g.vivo && g.tipo === 'essencia') { g.vivo = false; this.ganharEssencia(g.valor); } } // entra já na conta da decisão
     this.projInimigos.limpar(); this.telegraphs.limpar(); this.som('chefeMorre'); this.avisar('chefeMorreu', e.tipo);
-    this.abrirEscada(); this.pedirTela('chefe'); // decisão: sair ou continuar
+    const r = sortearReliquia(this); if (r) ganharReliquia(this, r);
+    this.abrirEscada(); this.pedirTela('chefe', { reliquia: r }); // decisão: sair ou continuar
   }
   continuarSubindo() { this.multEssencia += BONUS_ESSENCIA_POR_CHEFE; }
   sairDaTorre() { this.terminar('saida'); }
@@ -97,7 +99,7 @@ export class Jogo {
     return {
       motivo: this.fim, patrono: this.patrono.id, andar: this.andar.n, tempo: this.tempo, abates: this.abates, nivel: this.nivel, chefes: this.chefesMortos,
       missao: !!this.missao?.cumprida, essenciaRun: Math.floor(this.essencia), essenciaGanha: this.fim === 'saida' ? Math.floor(this.essencia) : 0,
-      essenciaMissao: this.essenciaMissao, favor: this.favorGanho, runaLiberada: this.runaLiberada, magias: this.magias.map((m) => ({ id: m.id, nivel: m.nivel, slots: [...m.slots] })),
+      essenciaMissao: this.essenciaMissao, favor: this.favorGanho, runaLiberada: this.runaLiberada, reliquias: [...this.reliquias], magias: this.magias.map((m) => ({ id: m.id, nivel: m.nivel, slots: [...m.slots] })),
     };
   }
   missaoCumprida() {
@@ -121,7 +123,7 @@ export class Jogo {
   // origem = {magia, fase, aura?, silencioso?} ou null. Devolve true se matou.
   ferir(e, dano, origem = null) {
     if (!e.vivo || e.vida <= 0 || e.nasce > 0) return false;
-    let d = dano * this.mods.dano; if (this.patrono.multDano) d *= this.patrono.multDano(this, e, origem);
+    let d = dano * this.mods.dano * multReliquias(this); if (this.patrono.multDano) d *= this.patrono.multDano(this, e, origem);
     e.vida -= d; e.flash = 0.09; e.danoAcum += d;
     ganchoMissao(this, 'aoAcertar', e, origem); this.patrono.aoAcertar?.(this, e, origem);
     if (e.vida <= 0) { this.matar(e, origem); return true; }
@@ -133,7 +135,7 @@ export class Jogo {
     this.soltar(e.x, e.y, 'xp', e.xp); if (e.essencia > 0) this.soltar(e.x + 8, e.y, 'essencia', e.essencia);
     this.explodirParticulas(e.x, e.y, e.elite ? '#E8B84B' : '#7A5CFF', e.chefe ? 40 : 7); this.efeito('morte', e.x, e.y, e.r, 0.28, '#B79CFF'); this.som('morteInimigo');
     inimigoMorreu(this, e); if (origem?.magia) magiaMatou(this, e, origem);
-    this.patrono.aoMatar?.(this, e, origem); ganchoMissao(this, 'aoMatar', e, origem); this.avisar('abate', e);
+    ganchoReliquias(this, 'aoMatar', e, origem); this.patrono.aoMatar?.(this, e, origem); ganchoMissao(this, 'aoMatar', e, origem); this.avisar('abate', e);
     if (e.chefe) this.chefeMorreu(e);
   }
   empurrar(e, dx, dy, forca) { const m = Math.hypot(dx, dy) || 1, f = forca / e.massa; e.empX += dx / m * f; e.empY += dy / m * f; const v = Math.hypot(e.empX, e.empY); if (v > 420) { e.empX *= 420 / v; e.empY *= 420 / v; } }
@@ -168,6 +170,7 @@ export class Jogo {
 
   // --- Progressão da run ------------------------------------------------------
   ganharXp(v) {
+    ganchoReliquias(this, 'aoXp', v);
     this.xp += v * this.mods.xp;
     while (this.xp >= this.xpProx) { this.xp -= this.xpProx; this.nivel++; this.xpProx = xpParaNivel(this.nivel); this.som('nivel'); this.efeito('nivel', this.jogador.x, this.jogador.y, 90, 0.6, '#E8B84B'); this.pedirTela('nivel'); }
   }

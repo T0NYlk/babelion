@@ -70,3 +70,44 @@ test('projétil inimigo fere, some e obedece lentoF', () => {
   assert.equal(j.jogador.vida, 92); assert.equal(j.projInimigos.n, 0);
   const q = j.projetilInimigo(100, 600, 60, 0, 8); q.lentoF = 0.5; passo(j); assert.ok(Math.abs(q.x - 100.5) < 1e-6);
 });
+
+// --- Nível 3 ---
+const avancar = (j, s) => { for (let i = 0; i < s * 60; i++) passo(j); };
+test('clone atrai quem está perto dele, não quem está mais perto do caçador', () => {
+  const j = vazio(), a = criarInimigo(j, 'perseguidor', 450, 400), b = criarInimigo(j, 'perseguidor', 450, 640); a.nasce = b.nasce = 0;
+  j.zona('clone', 600, 400, 16, 9, '#fff'); passo(j); assert.ok(a.isca && a.alvoX === 600 && !b.isca && b.alvoY === 700);
+});
+test('atirador: linha fina cobre o projétil do disparo ao fim', () => {
+  const j = vazio(), e = criarInimigo(j, 'atirador', 450, 450); let g = null, vistos = 0;
+  for (let i = 0; i < 900; i++) {
+    j.jogador.vida = 100; passo(j); const t = j.telegraphs.itens[0]; if (j.telegraphs.n) g = { ...t };
+    if (j.projInimigos.n) { assert.ok(g, 'telegraph antes do tiro'); const q = j.projInimigos.itens[0], dx = q.x - g.x, dy = q.y - g.y, c = Math.cos(g.ang), s = Math.sin(g.ang); vistos++; assert.ok(Math.abs(-dx * s + dy * c) + q.r <= g.larg / 2 && dx * c + dy * s + q.r <= g.comp + 1); }
+  }
+  assert.ok(vistos > 50); assert.ok(Math.hypot(e.x - 450, e.y - 700) > 150);
+});
+test('explosivo: fere quem fica, poupa quem sai, e não explode se cair antes', () => {
+  const montar = () => { const j = vazio(), e = criarInimigo(j, 'explosivo', 450, 600); e.nasce = 0; for (let i = 0; i < 300 && e.estado !== 'carga'; i++) passo(j); assert.equal(e.estado, 'carga'); return [j, e]; };
+  let [j, e] = montar(); const dano = e.dano, g = j.telegraphs.itens[0]; avancar(j, 1); assert.ok(!e.vivo); assert.equal(j.jogador.vida, 100 - dano);
+  [j, e] = montar(); j.jogador.x = j.telegraphs.itens[0].x + g.r + 1; j.jogador.y = j.telegraphs.itens[0].y; avancar(j, 1); assert.equal(j.jogador.vida, 100);
+  [j, e] = montar(); j.matar(e); avancar(j, 1); assert.equal(j.jogador.vida, 100);
+});
+test('curandeiro cura aliados feridos, foge e não cura a si', () => {
+  const j = vazio(), c = criarInimigo(j, 'curandeiro', 450, 500), a = criarInimigo(j, 'brutamontes', 450, 440); a.nasce = c.nasce = 0; c.estT = 0; a.estT = 99; a.vida = 20; c.vida = 5;
+  avancar(j, 0.7); assert.ok(a.vida > 20 && c.vida === 5); a.vivo = false; avancar(j, 3); assert.ok(Math.hypot(c.x - 450, c.y - 700) > 230);
+});
+test('teia inimiga prende uma vez; o dash atravessa', () => {
+  let j = vazio(); j.zona('teiaInimiga', 450, 700, 60, 5, '#fff'); passo(j); assert.ok(j.jogador.preso > 0.9); avancar(j, 1.2); assert.equal(j.jogador.preso, 0); assert.equal(j.zonas.n, 0);
+  j = vazio(); j.jogador.dashT = 0.1; j.zona('teiaInimiga', 450, 700, 60, 5, '#fff'); passo(j); assert.equal(j.jogador.preso, 0);
+});
+test('onda sonora: atinge uma vez e empurra; o vão poupa', () => {
+  const rodar = (ang) => { const j = vazio(), z = j.zona('onda', 450, 400, 50, 4, '#fff', { dano: 10, empurra: 420, tique: 170 }); z.a = 24; z.ang = ang; z.b = 0.5; avancar(j, 3.9); return j.jogador; };
+  const a = rodar(-Math.PI / 2), b = rodar(Math.PI / 2); assert.equal(a.vida, 90); assert.ok(a.y > 730); assert.equal(b.vida, 100); assert.equal(b.y, 700);
+});
+test('Tecelã e Sino usam o repertório, resistem a 90 s e limpam tudo ao cair', () => {
+  for (const [id, zona] of [['tecela', 'teiaInimiga'], ['sino', 'onda']]) {
+    const j = vazio(7), e = criarChefe(j, id, 10), ataques = new Set(); let viu = false;
+    for (let i = 0; i < 90 * 60; i++) { j.jogador.vida = 100; if (i === 2700) e.vida = e.vidaMax * 0.4; passo(j); ataques.add(e.ataque); for (let k = 0; k < j.zonas.n; k++) viu ||= j.zonas.itens[k].tipo === zona; }
+    assert.ok(viu && ataques.size >= 4, id); j.zona(zona, 450, 700, 50, 9, '#fff'); j.matar(e); assert.ok(!j.zonas.itens.slice(0, j.zonas.n).some((z) => z.vivo));
+  }
+  const v = (id) => criarChefe(vazio(), id, 15).vida; assert.ok(v('tecela') === v('guardiao') && v('sino') === v('guardiao'));
+});

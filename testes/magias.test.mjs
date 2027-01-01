@@ -102,6 +102,28 @@ test('Atraso deixa lento; Ilusão respeita o teto de clones', () => {
   const { j } = preparar('dardo', ['atraso'], { n: 0 }); const e = alvo(j, 450, 650); rodar(j, 0.5); assert.ok(e.lento > 0 && e.lentoF < 0.6);
   const k = preparar('nova', ['ilusao', 'ilusao', 'ilusao'], { n: 100, vida: 1e6 }).j; let pico = 0; rodar(k, 6, () => { let c = 0; for (let i = 0; i < k.zonas.n; i++) if (k.zonas.itens[i].vivo && k.zonas.itens[i].tipo === 'clone') c++; pico = Math.max(pico, c); }); assert.ok(pico > 0 && pico <= 8, String(pico));
 });
+// >>> NÍVEL 3
+test('Eco: a ordem decide o que se repete, e a repetição vem 0,5 s depois', () => {
+  const medir = (slots) => { const { j, m } = preparar('dardo', slots, { n: 0 }); alvo(j, 450, 500); alvo(j, 400, 500); const t = new Map(); let agora = 0; rodar(j, 1.2, () => { m.cd = 9; agora += 1 / 60; for (let i = 0; i < j.projeteis.n; i++) { const p = j.projeteis.itens[i]; if (!t.has(p.id)) t.set(p.id, agora); } }); const v = [...t.values()]; return [v.filter((x) => x < 0.1).length, v.filter((x) => x > 0.45 && x < 0.6).length, v.length]; };
+  assert.deepEqual(medir(['eco', 'dividir']), [1, 2, 3]); assert.deepEqual(medir(['dividir', 'eco']), [2, 2, 4]); assert.deepEqual(medir(['eco', 'eco']), [1, 1, 3]);
+});
+test('Fragmentar: 3 fragmentos por acerto; Dividir depois dá 4, antes dá 2 dardos', () => {
+  const medir = (slots) => { const { j, m } = preparar('dardo', slots, { n: 0 }); alvo(j, 450, 500); const d = new Set(), f = new Set(); rodar(j, 0.9, () => { m.cd = 9; for (let i = 0; i < j.projeteis.n; i++) { const p = j.projeteis.itens[i]; (p.forma === 'dardo' ? d : f).add(p.id); } }); return [d.size, f.size]; };
+  assert.deepEqual(medir(['fragmentar']), [1, 3]); assert.deepEqual(medir(['fragmentar', 'dividir']), [1, 4]); assert.equal(medir(['dividir', 'fragmentar'])[0], 2);
+});
+test('Crescer: o projétil chega maior e mais forte de longe', () => {
+  const medir = (d) => { const { j } = preparar('dardo', ['crescer'], { n: 0 }); const e = alvo(j, 450, 750 - d); while (e.vida === 400) rodar(j, 0.02); return 400 - e.vida; }; assert.ok(medir(300) > medir(60) * 1.3);
+});
+test('cura por mortes respeita o teto por segundo', () => {
+  const { j } = preparar('nova', ['drenar', 'drenar', 'drenar'], { n: 100, vida: 1 }); j.jogador.vida = 10; rodar(j, 1); assert.ok(j.jogador.vida > 11 && j.jogador.vida <= 10 + 3 + 3.1, String(j.jogador.vida));
+});
+test('Espinhos saem em cruz; Meteoro avisa antes de cair; Dreno liga e desliga; Chuva só fere ao pousar', () => {
+  const a = preparar('espinhos', [], { n: 0 }); alvo(a.j, 450, 600); rodar(a.j, 0.02); const ang = []; for (let i = 0; i < a.j.projeteis.n; i++) ang.push(Math.round(a.j.projeteis.itens[i].ang * 180 / Math.PI)); assert.deepEqual(ang.sort((x, y) => x - y), [0, 90, 180, 270]);
+  const b = preparar('meteoro', [], { n: 0 }); const e = alvo(b.j, 450, 600); rodar(b.j, 0.5); assert.equal(e.vida, 400); assert.equal(b.j.zonas.itens[0].tipo, 'marca'); rodar(b.j, 0.5); assert.ok(e.vida < 400);
+  const c = preparar('dreno', [], { n: 0 }); const g = alvo(c.j, 450, 600), z = () => { let n = 0; for (let i = 0; i < c.j.zonas.n; i++) if (c.j.zonas.itens[i].tipo === 'feixe') n++; return n; }; rodar(c.j, 0.3); assert.equal(z(), 1); g.y = 200; rodar(c.j, 0.1); assert.equal(z(), 0);
+  const d = preparar('chuva', [], { n: 0 }); const h = alvo(d.j, 450, 600); rodar(d.j, 0.5); assert.equal(h.vida, 400); rodar(d.j, 2.5); assert.ok(h.vida < 400);
+});
+// <<< NÍVEL 3
 test('todo par ordenado de runas, em 4 magias por vez: sem NaN e sem lotar os pools', () => {
   const M = Object.keys(MAGIAS); let g = 0, pico = 0, picoZ = 0;
   for (const a of IDS) for (const b of IDS) {

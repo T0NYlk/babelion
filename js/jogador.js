@@ -1,6 +1,7 @@
 // Movimento, dash, vida e escudo do caçador.
 import { JOGADOR, ARENA, ESCADA } from './config.js';
 import { limitar } from './util.js';
+import { ganchoReliquias, reliquiaSalva } from './reliquias.js';
 
 export function criarJogador() {
   return {
@@ -44,7 +45,7 @@ export function tentarDash(j, x, y) {
   const p = j.jogador; if (p.cargas < 1 || p.dashT > 0 || !j.rodando) return false;
   let m = Math.hypot(x, y); if (m < 0.01) { x = p.dirX; y = p.dirY; m = Math.hypot(x, y) || 1; }
   p.cargas--; p.dashX = x / m; p.dashY = y / m; p.dashT = JOGADOR.dashDur; p.preso = 0;
-  p.invT = Math.max(p.invT, JOGADOR.dashInv); j.som('dash'); j.patrono.aoDash?.(j);
+  p.invT = Math.max(p.invT, JOGADOR.dashInv); j.som('dash'); ganchoReliquias(j, 'aoDash'); j.patrono.aoDash?.(j);
   return true;
 }
 
@@ -54,8 +55,8 @@ export function ferirJogador(j, dano, fonte = '') {
     p.escudo = 0; p.escudoCarga = 0; p.parado = 0; p.invT = 0.6; j.efeito('escudo', p.x, p.y, 46, 0.4, '#FFE3A0'); j.som('escudo'); return false;
   }
   p.vida -= dano * j.mods.danoRecebido; p.invT = JOGADOR.invAposDano; p.flash = 0.25; j.tremor = Math.min(1, j.tremor + 0.55); j.ultimoDano = fonte;
-  j.som('dano'); j.avisar('dano', dano); j.patrono.aoReceberDano?.(j, dano);
-  if (p.vida <= 0) { p.vida = 0; j.terminar('morte'); }
+  j.som('dano'); j.avisar('dano', dano); ganchoReliquias(j, 'aoReceberDano', dano); j.patrono.aoReceberDano?.(j, dano);
+  if (p.vida <= 0 && !reliquiaSalva(j)) { p.vida = 0; j.terminar('morte'); }
   return true;
 }
 export function curar(j, v) {

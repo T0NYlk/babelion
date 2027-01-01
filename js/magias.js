@@ -4,12 +4,14 @@ import { MAGIAS } from './dados/magias.js';
 import { ARENA } from './config.js';
 import { TAU, Pool, dist2, limitar } from './util.js';
 import { compilar } from './runas.js';
+import { curar } from './jogador.js'; // N3
 
 const TETO = { reacoes: 3, reacoesExplosao: 2, rastros: 40, projeteisParaReagir: 330, clones: 8 };
 const SALTO = { alcance: 270, vel: 440, dur: 0.8, r: 7 };
 const EXPLOSAO_R = 64, CLONE_R = 16, DANO_MIN_EVENTO = 11;
 const CARGA_SOL = 4, TOLERANCIA_MOVER = 0.2; // segundos
 const LENTO_AMPULHETA = 0.35;
+const CURA_TETO = 3; // N3 — vida por segundo, somando todas as fontes de dreno
 
 export function criarMagia(id) { return { id, def: MAGIAS[id], nivel: 1, slots: [null, null, null], spec: null, cd: 0, estado: {} }; }
 
@@ -95,6 +97,7 @@ function reagir(j, x, m, f, e) {
 // Executa uma fase (disparo, evento ou repetição) e agenda o eco dela, se houver.
 function lancar(j, x, m, f, px, py, id = 0) {
   if (!LANCAR[f.forma](j, x, m, f, px, py, id)) return false;
+  if (f.aoDisparar) agendarEco(x, m, f, px, py, id); // N3
   return true;
 }
 
@@ -102,6 +105,7 @@ function lancar(j, x, m, f, px, py, id = 0) {
 export function magiaMatou(j, e, origem) {
   const m = origem.magia, f = m.spec?.fases[origem.fase]; if (!f) return;
   const g = f.aoMatar && m.spec.fases[f.aoMatar.fase]; if (g) lancar(j, execucao(j), m, g, e.x, e.y, e.id);
+  if (f.drenar || (f.i === 0 && f.forma === 'dreno')) curarPorMorte(j, (f.forma === 'dreno' && f.i === 0 ? 1.5 : 0) + 1.2 * f.drenar); // N3
 }
 
 // --- Clones e raios (magias, runas e passivas dos deuses do nível 2) -----------
@@ -127,7 +131,7 @@ function detonarClone(j, x, z) {
 // Runa Tempestade: raio extra sobre quem foi atingido. Dano simples (sem status), para não se realimentar.
 function raioNoAlvo(j, m, f, px, py) {
   const r = 36 * areaDe(j, m, f), dano = 5 + danoDe(j, m, f) * 0.5, L = j.inimigosEm(px, py, r, execucao(j).b3);
-  j.efeito('raioCeu', px, py, r, 0.3, '#FFD76B'); for (let i = 0; i < L.length; i++) if (tocavel(L[i])) j.ferir(L[i], dano, f.origem);
+  j.efeito('raioCeu', px, py, r, 0.3, '#FFD76B'); j.som('raio'); for (let i = 0; i < L.length; i++) if (tocavel(L[i])) j.ferir(L[i], dano, f.origem);
 }
 
 // --- Lançamentos: (j, x, m, f, px, py, id) → true se saiu algo -------------------
@@ -209,7 +213,7 @@ const LANCAR = {
         const q = f.persegue ? j.inimigosEm(o.x, o.y, r, x.b2).length : 0; if (q > nota) { nota = q; e = o; }
       }
       if (!e) break; saiu = true;
-      const px = e.x, py = e.y; j.efeito('raioCeu', px, py, r, b.dur, m.def.cor); if (f.rastro) largarRastro(j, x, m, f, px, py, r * 0.8);
+      const px = e.x, py = e.y; j.efeito('raioCeu', px, py, r, b.dur, m.def.cor); j.som('raio'); if (f.rastro) largarRastro(j, x, m, f, px, py, r * 0.8);
       golpearArea(j, x, m, f, px, py, r, dano * cresceLonge(j, f, px, py), 1); somAcerto(j, x);
     }
     return saiu;
@@ -235,6 +239,65 @@ const LANCAR = {
   },
 };
 
+// >>> NÍVEL 3 — magias meteoro, espinhos e chuva; eventos eco e fragmentar; cura por mortes
+Object.assign(LANCAR, {
+  meteoro(j, x, m, f) {
+    const b = m.def.base, r = b.raio * areaDe(j, m, f); let saiu = false;
+    for (let k = 0; k < f.qtd; k++) {
+      if (!melhorAglomerado(j, x, m, 'marca', b.alcance, r)) break;
+      if (!zonaDe(j, x, m, f, 'marca', x.alvo.x, x.alvo.y, r, (b.dur + k * 0.12) / f.velMult, danoDe(j, m, f) * forcaArea(f), 9)) break; saiu = true;
+    }
+    return saiu;
+  },
+  espinhos(j, x, m, f) {
+    const b = m.def.base, p = j.jogador; if (!j.maisProximo(p.x, p.y, b.alcance)) return false;
+    const giro = m.estado.vez++ % 2 ? Math.PI / f.qtd : 0, r = b.raio * areaDe(j, m, f);
+    for (let k = 0; k < f.qtd; k++) novoProjetil(j, m, f, 'espinho', p.x, p.y, giro + k * TAU / f.qtd, b.vel * f.velMult, r, b.dur);
+    return true;
+  },
+  chuva(j, x, m, f) { // cada estilhaço já sai com velocidade para cair no ponto em b.dur
+    const b = m.def.base, p = j.jogador, L = j.inimigosEm(p.x, p.y, b.alcance, x.b1); if (!L.length) return false;
+    const gira = j.rng() * TAU, dur = b.dur / f.velMult;
+    for (let k = 0; k < f.qtd; k++) {
+      const e = k % 2 ? null : L[Math.floor(j.rng() * L.length)], a = gira + k * TAU / f.qtd, d = b.alcance * (0.35 + 0.5 * j.rng());
+      const tx = limitar(e ? e.x : p.x + Math.cos(a) * d, ARENA.x0, ARENA.x1), ty = limitar(e ? e.y : p.y + Math.sin(a) * d, ARENA.y0, ARENA.y1);
+      novoProjetil(j, m, f, 'estilhaco', p.x, p.y, Math.atan2(ty - p.y, tx - p.x), Math.hypot(tx - p.x, ty - p.y) / dur, 8 * areaDe(j, m, f), dur);
+    }
+    return true;
+  },
+  fragmento(j, x, m, f, px, py, id) {
+    const gira = j.rng() * TAU, r = 6 * areaDe(j, m, f); let saiu = false;
+    for (let k = 0; k < f.qtd; k++) {
+      const p = novoProjetil(j, m, f, 'fragmento', px, py, gira + k * TAU / f.qtd, 380 * f.velMult, r, 0.42); if (!p) break;
+      p.acertados.push(id); saiu = true;
+    }
+    return saiu;
+  },
+  pulso(j, x, m, f, px, py) { // eco das magias contínuas: um anel no lugar onde elas estavam
+    for (let k = 0; k < f.qtd; k++) { const a = novoAnel(j, x, m, f, 85 * areaDe(j, m, f), 0.18 * k); if (!a) return k > 0; a.fixa = true; a.x = px; a.y = py; }
+    return true;
+  },
+});
+
+const ATRASO_ECO = 0.5;
+function agendarEco(x, m, f, px, py, id) {
+  const q = x.ecos.criar(); if (!q) return; q.x = px; q.y = py; q.id = id; q.t = ATRASO_ECO; q.magia = m; q.fase = f.aoDisparar.fase;
+}
+function atualizarEcos(j, x, dt) {
+  const Q = x.ecos, n = Q.n;
+  for (let i = 0; i < n; i++) {
+    const q = Q.itens[i]; if (!q.vivo) continue; q.t -= dt; if (q.t > 0) continue; q.vivo = false;
+    const f = q.magia.spec.fases[q.fase]; if (f && j.projeteis.n <= TETO.projeteisParaReagir) lancar(j, x, q.magia, f, q.x, q.y, q.id);
+  }
+  Q.compactar();
+}
+// Magias contínuas não disparam: o eco delas pulsa em intervalos.
+function ecoContinuo(j, x, m, f, dt, px, py) {
+  const E = m.estado; if (!f.aoDisparar || (E.ecoT -= dt) > 0 || !j.maisProximo(px, py, 130)) return;
+  E.ecoT = 1.1 * m.spec.intervaloMult / j.mods.cadencia; agendarEco(x, m, f, px, py, 0);
+}
+function curarPorMorte(j, v) { const x = execucao(j); v = Math.min(v, x.cura); if (v > 0) { x.cura -= v; curar(j, v); } }
+// <<< NÍVEL 3
 
 function explodir(j, x, q) {
   const m = q.magia, f = m.spec.fases[q.fase]; if (!f) return;
@@ -266,6 +329,7 @@ const MANTER = {
     const aberta = b.alcance * (0.6 + 0.4 * area) * cresce(f, auge, 0.3), colado = j.maisProximo(p.x, p.y, aberta * 0.5);
     E.px += ((colado ? Math.max(18, Math.hypot(colado.x - p.x, colado.y - p.y)) : aberta) - E.px) * Math.min(1, dt * 6);
     const R = E.px, dano = danoDe(j, m, f) * forcaArea(f) * cresce(f, auge); let k = 0;
+    if (f.aoDisparar) ecoContinuo(j, x, m, f, dt, p.x, p.y); // N3
     for (let i = 0; i < P.n; i++) {
       const q = P.itens[i]; if (!q.vivo || q.forma !== 'orbita' || q.magia !== m) continue;
       if (renova) q.acertados.length = 0;
@@ -292,6 +356,7 @@ const MANTER = {
     const s = Math.min(1, dt * 3.5); E.px += (ox - E.px) * s; E.py += (oy - E.py) * s;
     E.ang = (E.ang + 0.9 * f.velMult * dt) % TAU; E.evT -= dt;
     const cx = p.x + E.px, cy = p.y + E.py, tique = pronta(j, m, dt); if (tique) m.cd = intervaloDe(j, m);
+    if (f.aoDisparar) ecoContinuo(j, x, m, f, dt, cx, cy); // N3
     if (f.rastro) { E.rastroT -= dt * (p.movendo > 0 ? 4 : 1); if (E.rastroT <= 0) { E.rastroT = 1.2; largarRastro(j, x, m, f, cx, cy, R * 0.5, 1.8); } }
     const dano = danoDe(j, m, f) * forcaArea(f) * (1 + 2.5 * E.carga) * cresce(f, auge); let k = 0;
     for (let i = 0; i < Z.n; i++) {
@@ -308,7 +373,39 @@ const MANTER = {
     }
   },
 
+  // >>> NÍVEL 3
+  // Um feixe por alvo (zona 'feixe' de x,y até a,b). Crescer: fica mais forte enquanto segue ligado; zera quando perde o alvo.
+  dreno(j, x, m, dt) {
+    const b = m.def.base, f = m.spec.fases[0], p = j.jogador, Z = j.zonas, E = m.estado, T = x.alvos ??= [], ign = x.ign, alcance = b.alcance * (1 + 0.35 * f.persegue);
+    T.length = ign.length = 0;
+    for (let k = 0; k < f.qtd; k++) { const e = j.maisProximo(p.x, p.y, alcance, ign); if (!e) break; T.push(e); ign.push(e.id); }
+    E.carga = T.length ? Math.min(1, E.carga + dt / 3) : 0; E.evT -= dt; E.rastroT -= dt;
+    for (let n = contarPersistentes(Z, 'tipo', 'feixe', m, T.length); n < T.length; n++) if (!zonaDe(j, x, m, f, 'feixe', p.x, p.y, b.raio, 1e9, 0, b.intervalo)) break;
+    const tique = pronta(j, m, dt); if (!T.length) return; if (tique) m.cd = intervaloDe(j, m);
+    if (f.aoDisparar) ecoContinuo(j, x, m, f, dt, T[0].x, T[0].y);
+    const larg = b.raio * areaDe(j, m, f) * cresce(f, E.carga), dano = danoDe(j, m, f) * (1 + 0.2 * f.persegue) * cresce(f, E.carga); let k = 0;
+    for (let i = 0; i < Z.n && k < T.length; i++) {
+      const z = Z.itens[i]; if (!z.vivo || z.tipo !== 'feixe' || z.magia !== m) continue;
+      const e = T[k++]; z.x = p.x; z.y = p.y; z.a = e.x; z.b = e.y; z.r = larg; z.t += dt;
+      if (f.rastro && E.rastroT <= 0) { E.rastroT = 0.4; largarRastro(j, x, m, f, e.x, e.y, 24 * areaDe(j, m, f)); }
+      if (tique) golpearFeixe(j, x, m, f, e, larg, dano, alcance);
+    }
+  },
+  // <<< NÍVEL 3
 };
+// >>> NÍVEL 3
+function golpearFeixe(j, x, m, f, alvo, larg, dano, alcance) {
+  const p = j.jogador, d = Math.hypot(alvo.x - p.x, alvo.y - p.y) || 1, c = (alvo.x - p.x) / d, s = (alvo.y - p.y) / d, E = m.estado;
+  const ferir = (e) => { golpear(j, e, dano, f, c, s, 0.3); somAcerto(j, x); if (f.aoAcertar && E.evT <= 0 && reagir(j, x, m, f, e)) E.evT = 0.55; };
+  // Quem está no caminho (ou logo atrás, com Perfurar) também é atingido: largura sempre conta, profundidade vem da runa.
+  let resta = f.perfura + (larg > 9 ? 1 : 0); const P = j.inimigos;
+  for (let i = 0; i < P.n && resta > 0; i++) {
+    const e = P.itens[i]; if (e === alvo || !tocavel(e)) continue; const dx = e.x - p.x, dy = e.y - p.y, ao = dx * c + dy * s;
+    if (ao > 0 && ao < alcance && Math.abs(dy * c - dx * s) < e.r + larg) { resta--; ferir(e); }
+  }
+  if (tocavel(alvo)) ferir(alvo);
+}
+// <<< NÍVEL 3
 
 // Escolhe em x.alvo o centro com mais inimigos ao alcance, fugindo de onde já há zona igual desta magia.
 function melhorAglomerado(j, x, m, tipo, alcance, r) {
@@ -366,6 +463,7 @@ function atualizarProjeteis(j, x, dt) {
   for (let i = 0; i < P.n; i++) {
     const p = P.itens[i]; if (!p.vivo || p.forma === 'orbita') continue;
     const m = p.magia, f = m?.spec.fases[p.fase]; p.t += dt;
+    if (f && p.forma === 'estilhaco') { voarEstilhaco(j, x, m, f, p, dt); continue; } // N3
     if (!f || p.t >= p.dur || p.x < ARENA.x0 - M || p.x > ARENA.x1 + M || p.y < ARENA.y0 - M || p.y > ARENA.y1 + M) { p.vivo = false; continue; }
     if (f.crescer) { const v = Math.hypot(p.vx, p.vy) / 300, g = cresce(f, p.t * v) / cresce(f, (p.t - dt) * v); p.r *= g; p.dano *= g; }
     if (f.persegue) {
@@ -389,6 +487,26 @@ function atualizarProjeteis(j, x, dt) {
   }
 }
 
+// >>> NÍVEL 3
+// Estilhaço da Chuva: voa por cima de todos (altura em p.b) e só fere ao cair.
+function voarEstilhaco(j, x, m, f, p, dt) {
+  const falta = Math.max(dt, p.dur - p.t);
+  if (f.persegue) {
+    const a = j.maisProximo(p.x + p.vx * falta, p.y + p.vy * falta, 120 + 50 * f.persegue);
+    if (a) { const k = Math.min(1, dt * 9 * f.persegue); p.vx += ((a.x - p.x) / falta - p.vx) * k; p.vy += ((a.y - p.y) / falta - p.vy) * k; p.ang = Math.atan2(p.vy, p.vx); }
+  }
+  p.x += p.vx * dt; p.y += p.vy * dt; p.b = Math.sin(Math.min(1, p.t / p.dur) * Math.PI) * 80;
+  if (p.t < p.dur) return;
+  p.vivo = false; p.b = 0; const g = cresceLonge(j, f, p.x, p.y), r = m.def.base.raio * areaDe(j, m, f) * Math.sqrt(g);
+  j.efeito('explosao', p.x, p.y, r, 0.22, p.cor); if (f.rastro) largarRastro(j, x, m, f, p.x, p.y, r * 0.8);
+  if (golpearArea(j, x, m, f, p.x, p.y, r, p.dano * forcaArea(f) * g, 1)) somAcerto(j, x);
+}
+function cairMeteoro(j, x, z, m, f) {
+  const g = cresceLonge(j, f, z.x, z.y), r = z.r * Math.sqrt(g); j.efeito('meteoro', z.x, z.y, r, 0.45, z.cor); j.explodirParticulas(z.x, z.y, z.cor, 12, 240); somExplosao(j, x);
+  if (f.rastro) largarRastro(j, x, m, f, z.x, z.y, r * 0.9, 2);
+  golpearArea(j, x, m, f, z.x, z.y, r, z.dano * g);
+}
+// <<< NÍVEL 3
 
 function deslizar(j, z, alcance, vel, dt) {
   const a = j.maisProximo(z.x, z.y, alcance); if (!a) return;
@@ -413,6 +531,7 @@ function atualizarZonas(j, x, dt) {
       let toque = fim; if (!toque && z.b <= 0) { const L = j.inimigosEm(z.x, z.y, z.r, x.b1); for (let k = 0; k < L.length && !toque; k++) toque = tocavel(L[k]); }
       if (toque) detonarClone(j, x, z); continue;
     }
+    if (T === 'marca') { if (fim) { z.vivo = false; cairMeteoro(j, x, z, m, f); } else if (f.persegue) deslizar(j, z, 260, 110 * f.persegue, dt); continue; } // N3
     if (fim) { z.vivo = false; continue; }
     if (T === 'rastro') rastros++;
     z.tiqueT -= dt; const tique = z.tiqueT <= 0; if (tique) z.tiqueT = z.tique;
@@ -441,10 +560,12 @@ function atualizarZonas(j, x, dt) {
 
 export function atualizarMagias(j, dt) {
   const x = execucao(j); x.acertoT -= dt; x.explosaoT -= dt;
+  x.cura = Math.min(CURA_TETO, x.cura + CURA_TETO * dt); // N3
   for (let i = 0; i < j.magias.length; i++) {
     const m = j.magias[i], forma = m.def.forma; m.estado.raioT -= dt;
     if (MANTER[forma]) MANTER[forma](j, x, m, dt);
     else if (pronta(j, m, dt) && lancar(j, x, m, m.spec.fases[0], j.jogador.x, j.jogador.y)) { m.cd = intervaloDe(j, m); j.som('disparo'); }
   }
+  atualizarEcos(j, x, dt); // N3
   atualizarNovas(j, x, dt); atualizarExplosoes(j, x, dt); atualizarProjeteis(j, x, dt); atualizarZonas(j, x, dt);
 }
