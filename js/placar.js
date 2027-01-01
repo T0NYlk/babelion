@@ -21,7 +21,7 @@ export function tabelaDano(j) {
   const t = j.placar.total, out = [];
   for (const l of j.placar.linhas.values()) {
     if (l.tipo !== 'magia' && !l.dano) continue;
-    const d = l.tipo === 'magia' ? MAGIAS[l.id] : l.tipo === 'reliquia' ? RELIQUIAS[l.id] : l.tipo === 'passiva' ? { nome: `Passiva: ${PATROCINADORES[l.id].nome}`, cor: PATROCINADORES[l.id].corClara } : { nome: 'Ambiente', cor: '#9A93C4' };
+    const d = l.tipo === 'magia' ? MAGIAS[l.id] : l.tipo === 'reliquia' ? RELIQUIAS[l.id] : l.tipo === 'passiva' ? { nome: `Passiva — ${PATROCINADORES[l.id].nome}`, cor: PATROCINADORES[l.id].corClara } : { nome: 'Ambiente', cor: '#9A93C4' };
     const m = l.tipo === 'magia' ? j.magias.find((x) => x.id === l.id) : null;
     out.push({ tipo: l.tipo, id: l.id, nome: d.nome, cor: d.cor, nivel: m?.nivel ?? 0, runas: m ? m.slots.filter(Boolean) : [], dano: l.dano, pct: t > 0 ? l.dano / t * 100 : 0, abates: l.abates, maior: l.maior, mvp: false });
   }
