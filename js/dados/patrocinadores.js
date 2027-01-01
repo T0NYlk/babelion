@@ -12,6 +12,7 @@ export const PATROCINADORES = {
       recompensa: 'Viu? Eles vieram sozinhos. Escolha seu prêmio antes que eu invente outro preço.',
       chefe: 'O grandão caiu na história. Agora me diga: você sabe a hora de ir embora?',
       morte: 'Que final bonito. Vou contar do meu jeito, claro.',
+      saida: 'Saiu andando, rico e inteiro. Ninguém vai acreditar. Por isso é uma boa história.',
     },
   },
   amaterasu: {
@@ -26,6 +27,7 @@ export const PATROCINADORES = {
       recompensa: 'Você ficou, e eles queimaram. Aceite o que a manhã lhe deve.',
       chefe: 'O portão está aberto. Partir com a luz também é vitória.',
       morte: 'Todo sol se põe. Descanse; outro caçador verá o amanhecer.',
+      saida: 'Você soube partir enquanto ainda havia luz. Isso também é coragem.',
     },
   },
   quetzalcoatl: {
@@ -40,6 +42,7 @@ export const PATROCINADORES = {
       recompensa: 'Nem a poeira alcançou seus pés. Tome. Você mereceu asas.',
       chefe: 'Há mais céu acima. Mas até o vento sabe voltar ao mar.',
       morte: 'O vento para, um instante. Depois sopra de novo.',
+      saida: 'O vento voltou ao mar com as mãos cheias. Vá em paz.',
     },
   },
 };

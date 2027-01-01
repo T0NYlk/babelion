@@ -1,0 +1,78 @@
+// HTML de cada tela. Funções puras: recebem dados e devolvem texto; os toques são tratados em ui.js por data-acao.
+import { PATROCINADORES, ORDEM_PATROCINADORES } from '../dados/patrocinadores.js';
+import { MAGIAS } from '../dados/magias.js';
+import { RUNAS } from '../dados/runas.js';
+import * as progresso from '../progresso.js';
+import { formatarTempo } from '../util.js';
+import { BONUS_ESSENCIA_POR_CHEFE } from '../config.js';
+import { IC, emblema, logotipo } from './icones.js';
+
+const { runaLiberada, PRECO_RUNA_TEMATICA } = progresso;
+const n = (v) => Math.floor(v).toLocaleString('pt-BR');
+const mult = (v) => '×' + v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+const cores = (d) => `--cd:${d.cor};--cdc:${d.corClara}`;
+export const deusLiberado = (save, d) => progresso.deusLiberado?.(save, d.id) ?? !d.desbloqueio;
+const condicao = (d) => (typeof d.desbloqueio === 'string' ? d.desbloqueio : d.desbloqueio?.texto) || 'Este deus ainda não ouviu seu nome.';
+
+export function titulo(save) {
+  const runa = (d) => {
+    const r = RUNAS[d.runa]; if (!r) return '';
+    return runaLiberada(save, d.runa) ? `<span class="t-runa livre">Runa ${r.nome}</span>` : `<span class="t-runa">Runa<b>${IC.essencia}${PRECO_RUNA_TEMATICA}</b></span>`;
+  };
+  const deuses = ORDEM_PATROCINADORES.map((id) => PATROCINADORES[id]).filter((d) => deusLiberado(save, d));
+  return `<section class="tela t-titulo"><header>${logotipo()}<p>Suba a torre. Honre o pacto.</p></header>
+    <button class="redondo t-mudo" data-acao="mudo" aria-label="Som">${save.config.mudo ? IC.mudo : IC.som}</button>
+    <div class="t-base"><div class="t-numeros"><span>${IC.torre}<i>Recorde</i><b>${save.recordeAndar ? 'Andar ' + save.recordeAndar : 'Nenhum'}</b></span><span>${IC.essencia}<i>Essência</i><b data-essencia>${n(save.essencia)}</b></span></div>
+    <div class="t-deuses n${deuses.length}">${deuses.map((d) => `<button class="t-deus moldura" style="${cores(d)}" data-acao="comprar" data-id="${d.id}" aria-label="${d.nome}: favor ${save.favor[d.id] || 0}. Runa ${RUNAS[d.runa]?.nome} ${runaLiberada(save, d.runa) ? 'liberada' : 'selada, custa ' + PRECO_RUNA_TEMATICA + ' de essência'}">${emblema(d.id)}<strong>${d.nome}</strong><span class="t-favor">${IC.favor}Favor ${save.favor[d.id] || 0}</span>${runa(d)}</button>`).join('')}</div>
+    <button class="botao grande" data-acao="jogar">Jogar</button></div></section>`;
+}
+
+export function pacto(save, sel, icones) {
+  const todos = ORDEM_PATROCINADORES.map((id) => PATROCINADORES[id]);
+  return `<section class="tela t-pacto"><div class="p-retratos"></div><div class="p-veu"></div>
+    <button class="redondo p-voltar" data-acao="titulo" aria-label="Voltar ao título">${IC.voltar}</button>
+    <div class="p-corpo"><div class="p-detalhe" aria-live="polite">${detalhePacto(save, sel, icones)}</div>
+    <div class="p-deuses ${todos.length > 3 ? 'muitos' : ''}" role="group" aria-label="Deuses">${todos.map((d) => { const ok = deusLiberado(save, d); return `<button class="p-deus moldura${ok ? '' : ' selado'}" style="${cores(d)}" data-acao="selecionar" data-id="${d.id}" aria-pressed="${d.id === sel}"><span class="p-emblema">${ok ? emblema(d.id) : IC.cadeado}</span><strong>${d.nome}</strong><small>${ok ? d.estilo : 'Selado'}</small></button>`; }).join('')}</div>
+    <button class="botao grande" data-acao="firmar">Firmar pacto</button></div></section>`;
+}
+export function detalhePacto(save, id, icones) {
+  const d = PATROCINADORES[id], m = MAGIAS[d.magia], r = RUNAS[d.runa], ok = deusLiberado(save, d);
+  const linha = (ic, rot, txt) => `<li>${ic}<p><b>${rot}</b> ${txt}</p></li>`;
+  return `<div class="p-nome"><h2 style="color:${d.corClara}">${d.nome}</h2><p>${d.titulo}</p></div><blockquote>${d.falas.pacto}</blockquote>
+    <div class="p-painel moldura" style="${cores(d)}"><ul>${ok ? linha(icones.magia(d.magia), m.nome + '.', m.desc) + linha(IC.olho, 'Passiva.', d.passiva) + linha(IC.missao, 'Missão.', d.missaoTexto)
+    + linha(icones.runa(d.runa), `Runa ${r.nome}.`, runaLiberada(save, d.runa) ? `${r.desc} <em>Liberada</em>` : 'Cumpra a missão para liberar.') : linha(IC.cadeado, 'Selado.', condicao(d))}</ul></div>`;
+}
+
+const cartaoEscolha = (o, i, icones) => {
+  const ic = o.tipo === 'magia' || o.tipo === 'aprimorar' ? icones.magia(o.id) : o.tipo === 'runa' ? icones.runa(o.id) : o.tipo.startsWith('cura') ? IC.cura : IC.essencia;
+  return `<button class="escolha moldura${/rara/i.test(o.tag) ? ' rara' : ''}" style="--cd:${o.cor};--i:${i}" data-acao="escolher" data-i="${i}"><span class="e-icone">${ic}</span><span class="e-texto"><small>${o.tag}</small><strong>${o.nome}</strong><span>${o.desc}</span></span></button>`;
+};
+export const nivel = (j, ops, icones) => `<section class="tela t-nivel veu"><header><small>Nível</small><h2>${j.nivel}</h2><p>Escolha uma dádiva</p></header><div class="escolhas">${ops.map((o, i) => cartaoEscolha(o, i, icones)).join('')}</div></section>`;
+
+function deus(d, { rotulo, titulo: tit, fala, corpo = '', acoes, cls = '' }) {
+  return `<section class="tela t-deus-fala ${cls}" style="${cores(d)}"><div class="d-retrato"><img src="${d.retrato}" alt="${d.nome}" style="object-position:${d.foco}"></div><div class="d-corpo"><div class="d-quem"><small>${rotulo}</small><h2>${tit}</h2></div><blockquote>${fala}</blockquote>${corpo}<div class="acoes">${acoes}</div></div></section>`;
+}
+export function missao(j) {
+  const d = j.patrono.dados, r = RUNAS[d.runa], ja = runaLiberada(j.save, d.runa);
+  return deus(d, { rotulo: 'Missão do patrono', titulo: d.nome, fala: d.falas.missao, corpo: `<div class="moldura caixa"><p class="d-missao">${IC.missao}<span>${d.missaoTexto}</span></p><p class="nota">Prêmio: ${ja ? 'favor e uma recompensa à escolha.' : `favor, runa ${r.nome} e uma recompensa à escolha.`}</p></div>`, acoes: '<button class="botao grande" data-acao="concluir">Aceitar missão</button>' });
+}
+export function recompensa(j, ops, icones) {
+  const d = j.patrono.dados, r = RUNAS[j.runaLiberada];
+  return deus(d, { cls: 'compacta', rotulo: 'Missão cumprida', titulo: d.nome, fala: d.falas.recompensa, corpo: `<div class="ganhos"><span>${IC.favor}+1 favor</span>${r ? `<span style="color:${r.cor}">${icones.runa(r.id)}Runa ${r.nome} liberada</span>` : ''}</div>`, acoes: `<div class="escolhas">${ops.map((o, i) => cartaoEscolha(o, i, icones)).join('')}</div>` });
+}
+export function chefe(j) {
+  const d = j.patrono.dados;
+  return deus(d, { rotulo: `Andar ${j.andar.n} vencido`, titulo: 'A torre oferece saída', fala: d.falas.chefe, corpo: `<div class="moldura caixa d-dois"><p><i>Leva agora</i><b>${IC.essencia}${n(j.essencia)}</b></p><p><i>Ganho se subir</i><b>${mult(j.multEssencia + BONUS_ESSENCIA_POR_CHEFE)}</b></p></div><p class="nota risco">Se cair depois daqui, a essência desta run se perde.</p>`,
+    acoes: `<button class="botao sec" data-acao="sair">Sair da torre</button><button class="botao" data-acao="subir">Continuar subindo</button>` });
+}
+export const pausa = (j) => `<section class="tela t-pausa veu"><div class="moldura caixa"><small>Andar ${j.andar.n}</small><h2>Pausa</h2><p class="nota" data-aviso>Respire. A torre espera.</p></div><div class="acoes"><button class="botao sec" data-acao="sairTitulo">Voltar ao título</button><button class="botao grande" data-acao="continuar">Continuar</button></div></section>`;
+
+export function fim(d) {
+  const p = PATROCINADORES[d.patrono], saiu = d.motivo === 'saida', r = RUNAS[d.runaLiberada];
+  const cel = (ic, rot, v, cls = '') => `<div class="${cls}">${ic}<i>${rot}</i><b>${v}</b></div>`;
+  return deus(p, { cls: 'compacta t-fim', rotulo: d.recorde ? 'Novo recorde' : saiu ? 'Você saiu com a luz' : 'A torre venceu', titulo: `Andar ${d.andar}`, fala: saiu ? p.falas.saida || 'O portão se fecha às suas costas. O que você juntou é seu.' : p.falas.morte,
+    corpo: `<div class="moldura caixa grade">${cel(IC.tempo, 'Tempo', formatarTempo(d.tempo))}${cel(IC.caveira, 'Abates', n(d.abates))}${cel(IC.missao, 'Missão', d.missao ? 'Cumprida' : 'Incompleta')}${cel(IC.favor, 'Favor', d.favor ? '+' + d.favor : '0')}
+      ${saiu ? cel(IC.essencia, 'Essência ganha', '+' + n(d.essenciaGanha + d.essenciaMissao), 'larga ganho') : cel(IC.essencia, 'Essência perdida', n(d.essenciaRun), 'larga perda') + (d.essenciaMissao ? cel(IC.essencia, 'Salva pela missão', '+' + n(d.essenciaMissao), 'larga ganho') : '')}
+      ${r ? cel(IC.runas, 'Runa liberada', r.nome, 'larga ganho') : ''}</div>`,
+    acoes: '<button class="botao sec" data-acao="titulo">Título</button><button class="botao" data-acao="jogar">Nova run</button>' });
+}
