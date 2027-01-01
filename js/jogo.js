@@ -1,0 +1,194 @@
+// Estado e laço de uma run. Não toca em DOM, canvas ou áudio: roda igual no navegador e em simulação (Node).
+import { ARENA, LIMITES, MAX_MAGIAS, SLOTS_RUNA, BONUS_ESSENCIA_POR_CHEFE, JOGADOR, ESCADA, ANDARES_POR_CHEFE } from './config.js';
+import { criarRng, Pool, Grade, dist2 } from './util.js';
+import { criarJogador, atualizarJogador, curar } from './jogador.js';
+import { criarPatrono, iniciarMissao, ganchoMissao } from './patrocinadores.js';
+import { ganharFavor } from './progresso.js';
+import { atualizarInimigos, atualizarProjInimigos, atualizarTelegraphs, inimigoMorreu } from './inimigos.js';
+import { iniciarAndar, atualizarAndar } from './andares.js';
+import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js';
+
+const obj = (campos) => () => ({ ...campos });
+let seq = 1;
+
+export class Jogo {
+  // ganchos: som(nome), avisar(evento, dado) — o anfitrião (main.js ou simulador) decide o que fazer.
+  constructor({ patronoId, save, semente, som = () => {}, avisar = () => {}, mods = {} }) {
+    this.rng = criarRng(semente); this.save = save; this.som = som; this.avisar = avisar;
+    this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, ima: JOGADOR.ima, ...mods };
+    this.jogador = criarJogador(); this.jogador.vida = this.jogador.vidaMax = this.mods.vidaMax;
+    this.patrono = criarPatrono(patronoId); this.missao = null;
+    this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, t: 0, flash: 0, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, empX: 0, empY: 0, danoAcum: 0, danoT: 0, marcaMissao: 0, nasce: 0, xp: 1, essencia: 0 }));
+    this.projeteis = new Pool(LIMITES.projeteis, () => ({ id: 0, x: 0, y: 0, vx: 0, vy: 0, r: 6, t: 0, dur: 1, forma: 'dardo', cor: '#fff', ang: 0, magia: null, fase: 0, dano: 0, perfura: 0, acertados: [], rastroT: 0, a: 0, b: 0, c: 0 }));
+    this.projInimigos = new Pool(LIMITES.projInimigos, obj({ x: 0, y: 0, vx: 0, vy: 0, r: 7, t: 0, dur: 5, dano: 8, cor: '#FF6B5E', lentoF: 1 }));
+    this.zonas = new Pool(LIMITES.zonas, obj({ id: 0, tipo: '', x: 0, y: 0, r: 0, t: 0, dur: 1, cor: '#fff', dano: 0, tique: 0.5, tiqueT: 0, empurra: 0, magia: null, fase: 0, ang: 0, a: 0, b: 0 }));
+    this.efeitos = new Pool(LIMITES.efeitos, obj({ tipo: '', x: 0, y: 0, x2: 0, y2: 0, r: 0, t: 0, dur: 0.3, cor: '#fff', semente: 0 }));
+    this.telegraphs = new Pool(LIMITES.telegraphs, obj({ tipo: 'linha', x: 0, y: 0, ang: 0, comp: 0, larg: 0, r: 0, t: 0, dur: 1, dono: 0 }));
+    this.gemas = new Pool(LIMITES.gemas, obj({ x: 0, y: 0, vx: 0, vy: 0, tipo: 'xp', valor: 1, t: 0, ima: false, v: 0 }));
+    this.textos = new Pool(LIMITES.textos, obj({ x: 0, y: 0, txt: '', cor: '#fff', t: 0, dur: 0.7, tam: 1 }));
+    this.particulas = new Pool(LIMITES.particulas, obj({ x: 0, y: 0, vx: 0, vy: 0, t: 0, dur: 0.5, cor: '#fff', tam: 3, grav: 0 }));
+    this.grade = new Grade(ARENA.w, ARENA.h, LIMITES.inimigos); this._b = [];
+    this.magias = []; this.runas = []; // runas = ids livres no inventário da run
+    this.nivel = 1; this.xp = 0; this.xpProx = xpParaNivel(1);
+    this.tempo = 0; this.abates = 0; this.essencia = 0; this.essenciaMissao = 0; this.multEssencia = 1; this.chefesMortos = 0; this.favorGanho = 0; this.runaLiberada = null;
+    this.tremor = 0; this.escalaTempo = 1; this.hitstop = 0; this.fim = null; this.telas = []; this.transicao = 0; this.subindo = false; this.chefe = null; this.ultimoDano = '';
+    this.andar = { n: 0, escadaAberta: false };
+    this.aprender(this.patrono.dados.magia);
+    this.irParaAndar(1);
+  }
+
+  // --- Fluxo -------------------------------------------------------------
+  get rodando() { return !this.fim && this.telas.length === 0; }
+  // Telas modais em fila: o jogo fica congelado enquanto houver alguma. O anfitrião mostra telas[0] e chama concluirTela().
+  pedirTela(nome, dados = {}) { this.telas.push({ nome, dados }); this.avisar('tela'); }
+  concluirTela() { this.telas.shift(); this.avisar('tela'); }
+
+  irParaAndar(n) {
+    const p = this.jogador; p.x = ARENA.w / 2; p.y = ARENA.y1 - 90; p.vx = p.vy = p.empX = p.empY = 0; p.invT = Math.max(p.invT, 1); p.preso = 0;
+    for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].limpar();
+    this.grade.montar(this.inimigos); this.chefe = null; this.subindo = false; this.transicao = 0.45; // 0.45→0: clareia ao chegar
+    iniciarAndar(this, n); // preenche this.andar
+    this.patrono.inicioAndar?.(this);
+    if (n === 2 && !this.missao) { iniciarMissao(this); this.pedirTela('missao'); } else ganchoMissao(this, 'inicioAndar');
+    this.avisar('andar', n);
+  }
+
+  atualizar(dt, entrada) {
+    if (!this.rodando) return;
+    if (this.hitstop > 0) { this.hitstop -= dt; return; }
+    this.transicao = Math.max(0, this.transicao - dt); this.tremor = Math.max(0, this.tremor - dt * 2.6);
+    if (this.subindo) { if (this.transicao <= 0) this.irParaAndar(this.andar.n + 1); return; } // escurecendo para subir
+    dt *= this.escalaTempo; this.tempo += dt;
+    atualizarJogador(this, dt, entrada);
+    this.grade.montar(this.inimigos);
+    this.patrono.atualizar?.(this, dt);
+    atualizarInimigos(this, dt); if (this.fim) return;
+    atualizarMagias(this, dt);
+    atualizarProjInimigos(this, dt); atualizarTelegraphs(this, dt);
+    this._gemas(dt); this._visuais(dt);
+    atualizarAndar(this, dt); // ondas; define andar.escadaAberta
+    ganchoMissao(this, 'atualizar', dt);
+    for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].compactar();
+    const p = this.jogador;
+    if (this.rodando && this.andar.escadaAberta && p.y < ESCADA.zonaY - 40 && Math.abs(p.x - ESCADA.x) < ESCADA.w / 2) this.subir();
+  }
+  subir() {
+    if (this.subindo) return; this.subindo = true; this.transicao = 0.45; this.som('escada');
+    this.patrono.fimAndar?.(this); ganchoMissao(this, 'fimAndar');
+  }
+  // Chamado por andares.js quando a última onda cai (ou o chefe morre).
+  abrirEscada() {
+    if (this.andar.escadaAberta) return; this.andar.escadaAberta = true; this.som('escadaAbre'); this.avisar('escada');
+    for (let i = 0; i < this.gemas.n; i++) this.gemas.itens[i].ima = true;
+    this.ganharEssencia(3 + this.andar.n); curar(this, this.jogador.vidaMax * 0.08);
+  }
+  chefeMorreu(e) {
+    this.chefesMortos++; this.chefe = null; this.hitstop = 0.12; this.tremor = 1;
+    for (let i = 0; i < this.inimigos.n; i++) { const o = this.inimigos.itens[i]; if (o.vivo && o !== e) { o.vivo = false; this.explodirParticulas(o.x, o.y, '#E8B84B', 5); } }
+    this.projInimigos.limpar(); this.telegraphs.limpar(); this.som('chefeMorre'); this.avisar('chefeMorreu', e.tipo);
+    this.abrirEscada(); this.pedirTela('chefe'); // decisão: sair ou continuar
+  }
+  continuarSubindo() { this.multEssencia += BONUS_ESSENCIA_POR_CHEFE; }
+  sairDaTorre() { this.terminar('saida'); }
+  terminar(motivo) { if (this.fim) return; this.fim = motivo; this.telas.length = 0; this.som(motivo === 'morte' ? 'morte' : 'vitoria'); this.avisar('fim', this.resumo()); }
+  resumo() {
+    return {
+      motivo: this.fim, patrono: this.patrono.id, andar: this.andar.n, tempo: this.tempo, abates: this.abates, nivel: this.nivel, chefes: this.chefesMortos,
+      missao: !!this.missao?.cumprida, essenciaRun: Math.floor(this.essencia), essenciaGanha: this.fim === 'saida' ? Math.floor(this.essencia) : 0,
+      essenciaMissao: this.essenciaMissao, favor: this.favorGanho, runaLiberada: this.runaLiberada, magias: this.magias.map((m) => ({ id: m.id, nivel: m.nivel, slots: [...m.slots] })),
+    };
+  }
+  missaoCumprida() {
+    this.favorGanho++; this.runaLiberada = ganharFavor(this.save, this.patrono.id); this.som('missao'); this.avisar('salvar'); this.avisar('missao', this.patrono.id);
+    this.pedirTela('recompensa');
+  }
+
+  // --- Magias e runas ------------------------------------------------------
+  aprender(id) { if (this.magias.length >= MAX_MAGIAS || this.magias.some((m) => m.id === id)) return null; const m = criarMagia(id); m.slots.length = SLOTS_RUNA; this.magias.push(m); recompilar(this, m); this.avisar('visto', id); return m; }
+  aprimorar(id) { const m = this.magias.find((x) => x.id === id); if (m) { m.nivel++; recompilar(this, m); } }
+  ganharRuna(id) { this.runas.push(id); this.avisar('visto', id); }
+  encaixar(iMagia, slot, iInv) { // troca: a runa que estava no slot volta ao inventário
+    const m = this.magias[iMagia], id = this.runas[iInv]; if (!m || !id || slot < 0 || slot >= SLOTS_RUNA) return false;
+    this.runas.splice(iInv, 1); if (m.slots[slot]) this.runas.push(m.slots[slot]); m.slots[slot] = id; recompilar(this, m); this.avisar('montagem', m); return true;
+  }
+  remover(iMagia, slot) { const m = this.magias[iMagia]; if (!m?.slots[slot]) return false; this.runas.push(m.slots[slot]); m.slots[slot] = null; recompilar(this, m); return true; }
+  trocarSlots(iMagia, a, b) { const m = this.magias[iMagia]; if (!m) return false; const t = m.slots[a]; m.slots[a] = m.slots[b]; m.slots[b] = t; recompilar(this, m); return true; }
+
+  // --- Combate -------------------------------------------------------------
+  escalaNivel() { return 1 + (this.nivel - 1) * 0.035; } // dano geral cresce um pouco por nível
+  // origem = {magia, fase, aura?, silencioso?} ou null. Devolve true se matou.
+  ferir(e, dano, origem = null) {
+    if (!e.vivo || e.vida <= 0 || e.nasce > 0) return false;
+    let d = dano * this.mods.dano; if (this.patrono.multDano) d *= this.patrono.multDano(this, e, origem);
+    e.vida -= d; e.flash = 0.09; e.danoAcum += d;
+    ganchoMissao(this, 'aoAcertar', e, origem); this.patrono.aoAcertar?.(this, e, origem);
+    if (e.vida <= 0) { this.matar(e, origem); return true; }
+    return false;
+  }
+  matar(e, origem = null) {
+    if (!e.vivo) return; e.vivo = false; e.vida = 0; this.abates++;
+    if (e.danoAcum > 0) this.texto(e.x, e.y - e.r, String(Math.round(e.danoAcum)), '#F5EFE0', 1); e.danoAcum = 0;
+    this.soltar(e.x, e.y, 'xp', e.xp); if (e.essencia > 0) this.soltar(e.x + 8, e.y, 'essencia', e.essencia);
+    this.explodirParticulas(e.x, e.y, e.elite ? '#E8B84B' : '#7A5CFF', e.chefe ? 40 : 7); this.efeito('morte', e.x, e.y, e.r, 0.28, '#B79CFF'); this.som('morteInimigo');
+    inimigoMorreu(this, e); if (origem?.magia) magiaMatou(this, e, origem);
+    this.patrono.aoMatar?.(this, e, origem); ganchoMissao(this, 'aoMatar', e, origem); this.avisar('abate', e);
+    if (e.chefe) this.chefeMorreu(e);
+  }
+  empurrar(e, dx, dy, forca) { const m = Math.hypot(dx, dy) || 1, f = forca / e.massa; e.empX += dx / m * f; e.empY += dy / m * f; const v = Math.hypot(e.empX, e.empY); if (v > 420) { e.empX *= 420 / v; e.empY *= 420 / v; } }
+  inimigosEm(x, y, r, saida = this._b) { return this.grade.consultar(x, y, r, saida); }
+  // Inimigo vivo mais próximo; `ignorar` = array de ids.
+  maisProximo(x, y, alcance, ignorar = null) {
+    let m = null, md = alcance * alcance; const P = this.inimigos;
+    for (let i = 0; i < P.n; i++) {
+      const e = P.itens[i]; if (!e.vivo || e.nasce > 0) continue; const d = dist2(x, y, e.x, e.y);
+      if (d < md && !(ignorar && ignorar.includes(e.id))) { md = d; m = e; }
+    }
+    return m;
+  }
+  novoId() { return seq++; }
+
+  // --- Criação de entidades -------------------------------------------------
+  zona(tipo, x, y, r, dur, cor, { dano = 0, tique = 0.5, empurra = 0, magia = null, fase = 0 } = {}) {
+    const z = this.zonas.criar(); if (!z) return null;
+    z.id = seq++; z.tipo = tipo; z.x = x; z.y = y; z.r = r; z.t = 0; z.dur = dur; z.cor = cor; z.dano = dano; z.tique = tique; z.tiqueT = 0; z.empurra = empurra; z.magia = magia; z.fase = fase; z.ang = this.rng() * 6.28; z.a = z.b = 0; return z;
+  }
+  efeito(tipo, x, y, r, dur, cor, x2 = 0, y2 = 0) { const e = this.efeitos.criar(); if (!e) return null; e.tipo = tipo; e.x = x; e.y = y; e.r = r; e.t = 0; e.dur = dur; e.cor = cor; e.x2 = x2; e.y2 = y2; e.semente = this.rng() * 1000; return e; }
+  telegraph(tipo, x, y, dur, { ang = 0, comp = 0, larg = 0, r = 0, dono = 0 } = {}) { const g = this.telegraphs.criar(); if (!g) return null; g.tipo = tipo; g.x = x; g.y = y; g.t = 0; g.dur = dur; g.ang = ang; g.comp = comp; g.larg = larg; g.r = r; g.dono = dono; return g; }
+  projetilInimigo(x, y, vx, vy, dano, r = 8, dur = 5, cor = '#FF6B5E') { const p = this.projInimigos.criar(); if (!p) return null; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.dano = dano; p.r = r; p.t = 0; p.dur = dur; p.cor = cor; p.lentoF = 1; return p; }
+  texto(x, y, txt, cor = '#F5EFE0', tam = 1) { const t = this.textos.criar(); if (!t) return; t.x = x + (this.rng() - 0.5) * 14; t.y = y; t.txt = txt; t.cor = cor; t.t = 0; t.dur = 0.65; t.tam = tam; }
+  particula(x, y, vx, vy, dur, cor, tam = 3, grav = 0) { const p = this.particulas.criar(); if (!p) return; p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.t = 0; p.dur = dur; p.cor = cor; p.tam = tam; p.grav = grav; }
+  explodirParticulas(x, y, cor, n, v = 150) { for (let i = 0; i < n; i++) { const a = this.rng() * 6.283, s = v * (0.35 + this.rng() * 0.65); this.particula(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.25 + this.rng() * 0.35, cor, 2 + this.rng() * 3); } }
+  soltar(x, y, tipo, valor) {
+    const g = this.gemas.criar();
+    if (!g) { if (tipo === 'xp') this.ganharXp(valor); else this.ganharEssencia(valor); return; }
+    g.x = x; g.y = y; g.tipo = tipo; g.valor = valor; g.t = 0; g.ima = false; g.v = 0;
+  }
+
+  // --- Progressão da run ------------------------------------------------------
+  ganharXp(v) {
+    this.xp += v * this.mods.xp;
+    while (this.xp >= this.xpProx) { this.xp -= this.xpProx; this.nivel++; this.xpProx = xpParaNivel(this.nivel); this.som('nivel'); this.efeito('nivel', this.jogador.x, this.jogador.y, 90, 0.6, '#E8B84B'); this.pedirTela('nivel'); }
+  }
+  ganharEssencia(v) { this.essencia += v * this.multEssencia * this.mods.essencia; }
+
+  _gemas(dt) {
+    const p = this.jogador, G = this.gemas, im = this.mods.ima;
+    for (let i = 0; i < G.n; i++) {
+      const g = G.itens[i]; if (!g.vivo) continue; g.t += dt;
+      const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1;
+      if (g.ima || (d < im && g.t > 0.15)) {
+        g.ima = true; g.v = Math.min(760, g.v + 1300 * dt); g.x += dx / d * g.v * dt; g.y += dy / d * g.v * dt;
+        if (d < p.r + 10 + g.v * dt) { g.vivo = false; if (g.tipo === 'xp') { this.som('xp'); this.ganharXp(g.valor); } else { this.som('essencia'); this.ganharEssencia(g.valor); } }
+      }
+    }
+  }
+  _visuais(dt) {
+    const E = this.efeitos, T = this.textos, P = this.particulas;
+    for (let i = 0; i < E.n; i++) { const e = E.itens[i]; e.t += dt; if (e.t >= e.dur) e.vivo = false; }
+    for (let i = 0; i < T.n; i++) { const t = T.itens[i]; t.t += dt; t.y -= 42 * dt; if (t.t >= t.dur) t.vivo = false; }
+    for (let i = 0; i < P.n; i++) { const q = P.itens[i]; q.t += dt; if (q.t >= q.dur) { q.vivo = false; continue; } q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.grav * dt; q.vx *= 1 - 2.5 * dt; q.vy *= 1 - 2.5 * dt; }
+  }
+}
+
+export const xpParaNivel = (n) => Math.round(5 + n * 4.5 + Math.pow(n, 1.75) * 0.9);
+export const ehAndarDeChefe = (n) => n % ANDARES_POR_CHEFE === 0;
