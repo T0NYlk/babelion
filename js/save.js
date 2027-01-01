@@ -1,11 +1,12 @@
 // Meta-progressão em localStorage. Tolerante a save corrompido, de versão antiga ou armazenamento bloqueado.
 export const CHAVE = 'torre-assiste-save-v1';
-export const VERSAO_SAVE = 1;
+export const VERSAO_SAVE = 2; // 2: favor passou de "missões cumpridas" para pontos;
 
 export function savePadrao() {
   return {
     versao: VERSAO_SAVE, essencia: 0, recordeAndar: 0, favor: {}, runasLiberadas: [], deuses: [],
     melhorias: {}, vistos: [], conquistas: [], tutorial: [],
+    ultimaFala: {}, encontros: {}, ultimaRun: { deus: '', andar: 0, motivo: '', comentada: false },
     estat: { runs: 0, mortes: 0, saidas: 0, abates: 0, tempo: 0, chefes: 0, missoes: {} },
     config: { mudo: false, volume: 0.8, vibracao: true, efeitosReduzidos: false, joystick: 1, tremor: 1, daltonico: false },
   };
@@ -31,7 +32,12 @@ export function normalizar(bruto, padrao = savePadrao()) {
     }
     return base;
   };
-  const s = mesclar(padrao, bruto), c = s.config; s.versao = VERSAO_SAVE;
+  const s = mesclar(padrao, bruto), c = s.config;
+  if (!(bruto.versao >= 2)) { // cada missão da versão 1 vale o que valeria hoje: 10 de progresso + 5 por cumprir
+    for (const id in s.favor) { s.favor[id] = Math.floor(s.favor[id]) * 15; if (s.favor[id] > 0) s.encontros[id] = 1; }
+    for (const id in s.estat.missoes) s.encontros[id] = 1;
+  }
+  s.versao = VERSAO_SAVE;
   c.volume = Math.min(1, c.volume); c.tremor = Math.min(1, c.tremor); c.joystick = Math.min(1.4, Math.max(0.8, c.joystick));
   return s;
 }
