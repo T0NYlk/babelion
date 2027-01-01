@@ -1,0 +1,43 @@
+/* Retrato vivo (js/arte/retrato.js): camadas, respiração, balanço, entrada e pacto firmado. --palco = altura da faixa da figura. */
+.retrato{position:absolute;inset:0;overflow:hidden;z-index:-2;pointer-events:none;background:var(--sombra)}
+.retrato>*,.rt-cena,.rt-plano,.rt-figuras{position:absolute;inset:0}
+.retrato .rt-palco{bottom:auto;height:var(--palco,54%)}
+.rt-cena{background:radial-gradient(95% 52% at 50% 24%,color-mix(in srgb,var(--cd) 62%,#141033),color-mix(in srgb,var(--cd) 24%,#141033) 58%,#0E0A28);animation:rt-surge .4s linear both}
+.rt-cena.ja{animation:none}
+.rt-plano{inset:-14px;will-change:transform}
+.rt-longe{position:absolute;inset:calc(var(--th)*-1) calc(var(--tw)*-1);background-size:var(--tw) var(--th);animation:rt-deriva 26s linear infinite}
+.rt-faixa{position:absolute;top:-54px;bottom:-54px;width:54px;background-size:54px 54px;border:solid color-mix(in srgb,var(--cdc) 60%,transparent);border-width:0 2px;animation:rt-tear 11s linear infinite}
+.rt-faixa.esq{left:8px}.rt-faixa.dir{right:8px;animation-direction:reverse}
+.rt-centro i{position:absolute;left:var(--fx,50%);top:25%;width:min(106vw,430px,62vh);aspect-ratio:1;margin-left:calc(min(106vw,430px,62vh)/-2);transform-origin:50% 50%}
+.rt-centro i{translate:0 -50%}
+.rt-medalhao{background:center/contain no-repeat;animation:rt-gira 90s linear infinite}
+.rt-centro .rt-brilho{scale:1.35;background:radial-gradient(closest-side,color-mix(in srgb,var(--cdc) 62%,transparent),color-mix(in srgb,var(--cd) 50%,transparent) 42%,transparent);animation:rt-pulsa 3.2s ease-in-out infinite}
+.rt-entra{position:absolute;animation:rt-entra .28s ease-out both}
+.rt-entra.sai{animation:rt-sai .2s ease-in both}
+.rt-balanco{width:100%;height:100%;transform-origin:var(--ox) 70%;animation:rt-balanco 5s ease-in-out infinite;transition:scale .55s cubic-bezier(.2,.9,.3,1.1)}
+.rt-figura{display:block;width:100%;height:100%;transform-origin:var(--ox) 100%;will-change:transform;animation:rt-respira 3.2s ease-in-out infinite;-webkit-mask:linear-gradient(#000 calc(var(--corta) - 24%),transparent var(--corta));mask:linear-gradient(#000 calc(var(--corta) - 24%),transparent var(--corta))}
+.rt-part{position:absolute;left:0;top:0;width:100%;height:112%}
+.rt-luz{position:absolute;inset:-10%;opacity:0;background:radial-gradient(60% 55% at 50% 45%,#FFF6DC,color-mix(in srgb,var(--cdc) 70%,transparent) 40%,transparent 75%);mix-blend-mode:screen}
+.rt-luz.vai{animation:rt-luz .52s ease-out}
+.rt-vinheta{background:radial-gradient(75% 50% at 50% 27%,transparent 45%,#0B0820B0 100%),linear-gradient(#0B082088,transparent 12%)}
+.rt-bordas{opacity:0;background:radial-gradient(48% 34% at 50% 30%,transparent 30%,#0B0820E8 90%,#0B0820);transition:opacity .6s ease-in}
+.avanca .rt-bordas{opacity:1}
+.avanca .rt-balanco{scale:1.06}
+.parado .rt-longe,.parado .rt-faixa,.parado .rt-medalhao,.parado .rt-brilho,.parado .rt-balanco,.parado .rt-figura{animation:none}
+.parado .rt-entra{animation-name:rt-surge}
+.parado .rt-balanco{transition:none}
+@keyframes rt-surge{from{opacity:0}}
+@keyframes rt-entra{from{opacity:0;transform:translateX(var(--de))}}
+@keyframes rt-sai{to{opacity:0}}
+@keyframes rt-deriva{to{transform:translate3d(var(--tw),var(--th),0)}}
+@keyframes rt-tear{to{transform:translate3d(0,-54px,0)}}
+@keyframes rt-gira{to{transform:rotate(1turn)}}
+@keyframes rt-pulsa{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:.95;transform:scale(1.05)}}
+@keyframes rt-respira{0%,100%{transform:none}50%{transform:translate3d(0,-4px,0) scale(1.015)}}
+@keyframes rt-balanco{0%,100%{transform:rotate(-.6deg)}50%{transform:rotate(.6deg)}}
+@keyframes rt-luz{0%{opacity:0}22%{opacity:.5}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.rt-longe,.rt-faixa,.rt-medalhao,.rt-brilho,.rt-balanco,.rt-figura{animation:none}}
+/* Anel da miniatura */
+.mini{position:relative;display:block;border-radius:50%;isolation:isolate}
+.mini canvas{display:block;width:100%;height:100%;border-radius:50%;border:2px solid #8A6420;background:#141033}
+.mini.ouro canvas{border-color:#FFE3A0;box-shadow:0 0 0 2px #B9822B}
