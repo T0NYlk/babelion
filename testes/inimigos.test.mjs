@@ -77,7 +77,7 @@ for (const tipo of Object.keys(INIMIGOS)) for (const elite of [false, true]) tes
   assert.ok(COMPORTAMENTOS[tipo]); let danos = 0, avisados = 0;
   for (let s = 1; s <= 2; s++) {
     const j = vazio(s), e = criarInimigo(j, tipo, 300, 400, { elite }), r = auditar(j); criarInimigo(j, tipo, 600, 400); criarInimigo(j, tipo, 340, 380); const estados = new Set();
-    for (let i = 0; i < 3600; i++) { if (i === 1200 && e.vivo) e.vida = e.vidaMax * 0.5; const a = i / 110; r.passo(i < 2000 ? undefined : { x: Math.cos(a), y: Math.sin(a) }); if (i < 1800) { j.jogador.x = 450; j.jogador.y = 700; } estados.add(e.estado); }
+    for (let i = 0; i < 3600; i++) { if (i === 1200 && e.vivo) e.vida = e.vidaMax * 0.5; const a = i / 110; r.passo(i < 2000 ? undefined : { x: Math.cos(a), y: Math.sin(a) }); if (i < 1800 && tipo !== 'rusalka') { /* preso no lugar, o canto não puxaria */ j.jogador.x = 450; j.jogador.y = 700; } estados.add(e.estado); }
     danos += r.danos; avisados += r.porAviso; if (INIMIGOS[tipo].papel !== 'massa' && !['draugr', 'boitataMenor'].includes(tipo)) assert.ok(estados.size > 1, 'só anda');
   }
   if (!APOIO.has(tipo)) assert.ok(danos > 3, `${danos}`); if (['pesado', 'medio'].includes(INIMIGOS[tipo].papel) && !['tengu', 'draugr', 'boitataMenor'].includes(tipo)) assert.ok(avisados > 0, 'sem golpe avisado');
@@ -153,4 +153,45 @@ test('discórdia: brigam, levam o troco e ainda ferem o caçador', () => {
 test('onda de choque: atinge uma vez e empurra; o vão poupa', () => {
   const rodar = (ang) => { const j = vazio(), z = j.zona('onda', 450, 400, 50, 4, '#fff', { dano: 10, empurra: 420, tique: 170 }); z.a = 24; z.ang = ang; z.b = 0.5; avancar(j, 3.9); return j.jogador; };
   const a = rodar(-Math.PI / 2), b = rodar(Math.PI / 2); assert.equal(a.vida, 90); assert.ok(a.y > 730); assert.equal(b.vida, 100); assert.equal(b.y, 700);
+});
+// --- Rodada 3 ---
+const disparar = (j, x, y, vx, vy, extra = {}) => Object.assign(j.projeteis.criar(), { x, y, vx, vy, r: 6, forma: 'dardo', volta: 0, t: 0, dur: 9, fase: 0, magia: null, acertados: [], ...extra });
+test('lamassu: asas abertas barram tiro que iria em quem está atrás; fecham para pisar', () => {
+  const j = vazio(), e = pronto(j, 'lamassuJovem', 450, 400); e.estT = 9; avancar(j, 0.6); assert.ok(e.asas > 0.9 && bloqueia(e, 0, -1));
+  const caso = (x, y, vy, extra) => { const q = disparar(j, e.x + x, e.y + y, 0, vy, extra); COMPORTAMENTOS.lamassuJovem(j, e, DT); const v = q.vivo; q.vivo = false; j.projeteis.compactar(); return v; };
+  assert.equal(caso(e.r * 1.8, 20, -300), false); assert.equal(caso(e.r * 2.6, 20, -300), true); assert.equal(caso(0, 20, 300), true); assert.equal(caso(0, -20, -300), true);
+  assert.equal(caso(0, 20, -300, { magia: { spec: { fases: [{ fura: 1 }] } } }), true); assert.equal(caso(0, 20, -300, { forma: 'orbita' }), true);
+  e.x = 450; e.y = 580; e.estT = 0; assert.ok(rodar(j, e, () => e.estado === 'carga')); assert.equal(e.escudoAng, null); assert.equal(j.telegraphs.n, 3); const y = j.jogador.y; assert.ok(rodar(j, e, () => e.estado === 'pausa')); avancar(j, 0.3); assert.ok(j.jogador.y > y + 30);
+});
+test('dullahan: a cabeça cai no círculo, volta pela linha marcada e some se ele cai ou congela', () => {
+  for (const fim of ['', 'morre', 'gelo']) {
+    const j = vazio(), e = pronto(j, 'dullahanMenor', 450, 450); let linha = null, voltou = 0; assert.ok(rodar(j, e, () => e.cab === 1)); const g = { ...j.telegraphs.itens[0] }; assert.equal(g.tipo, 'circulo');
+    if (fim) { if (fim === 'morre') j.matar(e); else j.aplicar(e, 'gelo', 1); passo(j); passo(j); assert.equal(j.telegraphs.n, 0); if (fim === 'gelo') assert.equal(e.cab, 0); j.jogador.vida = 100; avancar(j, 0.9); assert.equal(j.jogador.vida, 100); continue; }
+    for (let i = 0; i < 240 && e.cab; i++) { j.jogador.x = 150; passo(j); const t = j.telegraphs.itens[0]; if (j.telegraphs.n && t.tipo === 'linha') linha = { ...t }; if (e.cab === 3) { voltou++; const dx = e.cabX - linha.x, dy = e.cabY - linha.y; assert.ok(Math.abs(dx * Math.sin(linha.ang) - dy * Math.cos(linha.ang)) < 0.5); } }
+    assert.ok(linha && linha.dur >= 0.5 && voltou > 15); assert.equal(e.cab, 0); assert.ok(Math.hypot(linha.x - g.x, linha.y - g.y) < 1);
+  }
+});
+test('púca alterna lebre que foge e cavalo que investe; o tamanho volta ao certo', () => {
+  const j = vazio(3), e = pronto(j, 'puca', 450, 500); e.estT = 1.5; avancar(j, 1.3); assert.ok(!e.fase2 && Math.hypot(e.x - 450, e.y - 700) > 215); let trocas = 0, antes = false, inv = 0;
+  for (let i = 0; i < 2400; i++) { j.jogador.vida = 100; passo(j); if (e.fase2 !== antes) { antes = e.fase2; trocas++; } if (e.estado === 'investida') { inv++; assert.ok(e.fase2); } assert.ok(Math.abs(e.r - 15 * (e.fase2 ? 1.25 : 1)) < 0.01); } assert.ok(trocas >= 6 && inv > 30);
+});
+test('tubarão: submerso não fere e morde no círculo; praga fica no chão e apaga', () => {
+  let j = vazio(), e = pronto(j, 'tubaraoEspirito', 450, 500); e.estT = 9; avancar(j, 1); assert.ok(e.oculto > 0.9); e.x = 450; e.y = 700; passo(j); assert.equal(j.jogador.vida, 100);
+  e.estT = 0; assert.ok(rodar(j, e, () => e.estado === 'carga')); const g = { ...j.telegraphs.itens[0] }; assert.ok(rodar(j, e, () => e.estado === 'pausa')); assert.ok(Math.hypot(e.x - g.x, e.y - g.y) < 1 && e.oculto < 0.5);
+  j = vazio(); e = pronto(j, 'sacerdoteNergal', 450, 430); assert.ok(rodar(j, e, () => j.zonas.n > 0)); const z = j.zonas.itens[0]; assert.ok(z.tipo === 'brasaInimiga' && z.b === 1 && z.a === 1); j.matar(e); j.jogador.invT = 0; j.jogador.vida = 100; passo(j); assert.ok(j.jogador.vida < 100); assert.equal(j.ultimoDano, 'Praga de Nergal'); avancar(j, 5); assert.equal(j.zonas.n, 0);
+});
+test('rusalka: o canto puxa de leve, nunca prende, e um golpe o quebra', () => {
+  const montar = () => { const j = vazio(), e = pronto(j, 'rusalka', 450, 540); assert.ok(rodar(j, e, () => e.estado === 'canta')); return [j, e]; };
+  let [j, e] = montar(); const d = () => Math.hypot(e.x - j.jogador.x, e.y - j.jogador.y), a = d(); avancar(j, 1.5); assert.ok(d() < a - 25 && d() > a - 75); for (let i = 0; i < 60; i++) j.atualizar(DT, { x: 0, y: 1 }); assert.ok(d() > a);
+  [j, e] = montar(); avancar(j, 0.5); j.ferir(e, 1, O); passo(j); passo(j); assert.equal(e.estado, 'pausa'); passo(j); passo(j); assert.ok(!j.perigoEmpY);
+});
+test('banshee empurra e freia; leshy faz as raízes brotarem em fila', () => {
+  let j = vazio(), e = pronto(j, 'banshee', 450, 520); assert.ok(rodar(j, e, () => e.estado === 'pausa')); passo(j); assert.ok(j.perigoVel < 1); avancar(j, 0.4); assert.ok(j.jogador.y > 725);
+  j = vazio(); e = pronto(j, 'leshyJovem', 450, 480); assert.ok(rodar(j, e, () => e.estado === 'carga')); const G = j.telegraphs.itens.slice(0, j.telegraphs.n).map((g) => ({ d: Math.hypot(g.x - e.x, g.y - e.y), dur: g.dur })); assert.equal(G.length, 4); for (let i = 1; i < 4; i++) assert.ok(G[i].d > G[i - 1].d && G[i].dur > G[i - 1].dur);
+});
+test('status cala as 12 novas: aviso some, volta a andar e nada fere', () => {
+  for (const tipo of ['lamassuJovem', 'mushussu', 'sacerdoteNergal', 'banshee', 'dullahanMenor', 'puca', 'moo', 'menehune', 'tubaraoEspirito', 'domovoi', 'leshyJovem', 'rusalka']) for (const st of ['gelo', 'sono', 'cego', 'encanto', 'discordia']) {
+    const j = vazio(), e = pronto(j, tipo, 450, 590); assert.ok(rodar(j, e, () => !['anda', 'vira'].includes(e.estado)), tipo); j.aplicar(e, st, 1); passo(j); passo(j);
+    assert.equal(e.estado, 'anda', `${tipo} ${st}`); assert.ok(j.telegraphs.itens.slice(0, j.telegraphs.n).every((g) => g.dono !== e.id)); avancar(j, 0.8); assert.ok(e.oculto < 0.1 && !e.cab && e.asas < 0.1, `${tipo} ${st}`);
+  }
 });

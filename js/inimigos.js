@@ -1,11 +1,13 @@
 // Criaturas: criação, status, movimento, contato, projéteis inimigos e telegraphs.
 // Para criar um tipo novo: dados em js/dados/inimigos.js + uma função em COMPORTAMENTOS.
 import { INIMIGOS, ELITE } from './dados/inimigos.js';
+import { moverMensageiro } from './mensageiro.js';
 import { naTela, pontoNaTela, prenderNaTela } from './camera.js';
 import { ARENA } from './config.js';
 import { limitar, TAU } from './util.js';
 import { ferirJogador } from './jogador.js';
 import { atualizarChefe } from './chefes.js';
+import { criarComportamentos3 } from './criaturas3.js';
 
 const ALCANCE_ISCA = 300 * 300, ALCANCE_BRIGA = 340, ALTO = 18; // acima de ALTO (px de voo) o corpo não toca o caçador
 const RECARGA_CONTATO = 0.7, TIQUE_QUEIMA = 0.4, INTERVALO_TEXTO = 0.35;
@@ -18,14 +20,15 @@ export function novoInimigo(j, def, x, y, m, nasce = 0.5) {
   const e = j.inimigos.criar(); if (!e) return null;
   e.id = j.novoId(); e.tipo = def.id; e.def = def; e.x = x; e.y = y; e.vx = e.vy = 0; e.r = def.r;
   e.vida = e.vidaMax = def.vida * m.vida; e.dano = def.dano * m.dano; e.vel = def.vel * m.vel; e.massa = def.massa;
-  e.elite = false; e.chefe = false; e.t = j.rng() * TAU; e.flash = 0; e.ang = 0; e.olhar = x > j.jogador.x ? -1 : 1;
+  e.elite = false; e.chefe = false; e.raro = false; e.t = j.rng() * TAU; e.flash = 0; e.ang = 0; e.olhar = x > j.jogador.x ? -1 : 1;
   e.estado = 'anda'; e.estT = j.rng.entre(1.5, 3.5); e.estN = 0; e.repete = 0; e.forca = 1; e.velInv = e.alcanceInv = 0;
   e.ataque = ''; e.pontos = null; e.evento = false; e.isca = false; // isca: está atrás de um clone
   e.alvoX = j.jogador.x; e.alvoY = j.jogador.y; e.contatoT = 0;
   e.teia = e.preso = e.lento = 0; e.lentoF = 1; e.queima = e.queimaDps = e.queimaT = e.gelo = e.sono = e.cego = e.marca = e.encanto = e.discordia = 0; e.marcaMult = 1; e.queimaO = e.encantoO = e.discordiaO = null; e.contado = ''; e.empX = e.empY = 0;
-  e.alt = e.altV = def.alt || 0; e.oculto = e.ocuV = 0; e.escudoAng = null; e.fase2 = false; // altV/ocuV: para onde alt e oculto deslizam
+  e.alt = e.altV = def.alt || 0; e.oculto = e.ocuV = 0; e.escudoAng = null; e.fase2 = false; e.asas = e.cab = e.cabX = e.cabY = e.cabAlt = 0; // asas do Lamassu (0..1) e cabeça do Dullahan (0 na mão, 1 no ar, 2 no chão, 3 voltando); altV/ocuV: para onde alt e oculto deslizam
   e.animo = e.semDano = e.sonoT = e.brigaT = e.buscaT = 0; e.vidaVista = e.vida; e.presa = null; e.presaId = 0; e.brigaO = e.brigaDe = null; e.filho = false; e.x0 = e.y0 = e.x1 = e.y1 = 0;
   e.danoAcum = e.danoT = 0; e.marcaMissao = 0; e.nasce = nasce; e.xp = def.xp; e.essencia = def.essencia || 0;
+  if (!j.conhecidos.has(def.id)) { j.conhecidos.add(def.id); j.avisar('visto', def.id); }
   return e;
 }
 
@@ -312,7 +315,24 @@ export const COMPORTAMENTOS = {
     golpear(j, e) { for (let i = -1; i < 2; i++) if (e.repete & (1 << (i + 1))) atirar(j, e, e.ang + i * 0.26, 420, e.dano); j.som('disparo'); },
   }),
 };
+Object.assign(COMPORTAMENTOS, criarComportamentos3({ golpista, investidor, ronda, rumar, seguirAlvo, anguloAlvo, distAlvo, semAlvo, sumir, reaparecer, pausar, descansar, chamarVizinhos }));
 const RAIO_CURA = 130;
+// Leque de `n` linhas em volta de `a`. Os bits de e.repete dizem quais têm aviso; só essas golpeiam, e uma basta.
+export function marcarLequeDe(j, e, a, n, passo, comp, larg, dur) { let b = 0; for (let i = 0; i < n; i++) if (marcarLinha(j, e, a + (i - (n - 1) / 2) * passo, comp, larg, dur)) b |= 1 << i; e.ang = a; e.repete = b; return b > 0; }
+export function golpeLeque(j, e, n, passo, comp, larg, dano, cor) { let feriu = false; for (let i = 0; i < n && !j.fim; i++) if (e.repete & (1 << i) && golpeLinha(j, e, e.ang + (i - (n - 1) / 2) * passo, comp, larg, dano, cor)) feriu = true; return feriu; }
+// Chão com praga: brasaInimiga que nasce acesa, porque o círculo do golpe já avisou. z.b = 1 separa da brasa dos chefes.
+export function praga(j, x, y, r, dur, dano) { // no máximo 6 ao mesmo tempo: sempre sobra chão limpo
+  const Z = j.zonas; let n = 0; for (let i = 0; i < Z.n; i++) if (Z.itens[i].vivo && Z.itens[i].tipo === 'brasaInimiga' && Z.itens[i].b === 1) n++; if (n >= 6) return null;
+  const z = j.zona('brasaInimiga', x, y, r, dur, '#A8D84F', { dano }); if (z) { z.b = 1; z.t = 0.6; z.dur += 0.6; z.a = 1; } return z; }
+// Asas abertas: projétil que vem de frente morre na faixa de meia largura `larg`, mesmo mirando quem está atrás. Perfurar, órbitas e o que voa por cima passam.
+export function barrarProjeteis(j, e, larg) {
+  const P = j.projeteis, c = Math.cos(e.escudoAng), s = Math.sin(e.escudoAng), fundo = e.r * 1.3;
+  for (let i = 0; i < P.n; i++) {
+    const p = P.itens[i]; if (!p.vivo || p.volta || p.forma === 'orbita' || p.forma === 'estilhaco') continue;
+    const dx = p.x - e.x, dy = p.y - e.y, ao = dx * c + dy * s; if (ao < 0 || ao > fundo + p.r || Math.abs(dy * c - dx * s) > larg || !bloqueia(e, p.vx, p.vy) || p.magia?.spec.fases[p.fase]?.fura) continue;
+    p.vivo = false; j.efeito('impacto', p.x, p.y, 14, 0.18, '#FFE0A8');
+  }
+}
 function terra(j, e, cor) { if (j.rng() < 0.4) j.particula(e.x + j.rng.entre(-10, 10), e.y + 6, 0, -50, 0.4, cor, 5, 120); }
 // Puxão: desloca o caçador até `dist` px na direção de quem puxa, sem encostar nele.
 export function puxar(j, e, dist) { const p = j.jogador, dx = e.x - p.x, dy = e.y - p.y, d = Math.hypot(dx, dy) || 1, k = Math.max(0, Math.min(dist, d - e.r - 45)) * 7; p.empX += dx / d * k; p.empY += dy / d * k; }
@@ -325,6 +345,7 @@ export function deixarPoca(j, x, y, r, dur = 6, cor = '#3FC7C0') {
 export function bloqueia(e, dx, dy) { if (e.escudoAng === null || e.escudoAng === undefined) return false; const d = Math.atan2(-dy, -dx) - e.escudoAng; return Math.cos(d) > 0.5; }
 
 // --- Laço ---------------------------------------------------------------------
+const FIRMES = new Set(['mira', 'investida', 'carga', 'salto', 'vira', 'lanca', 'volta', 'canta']);
 const baixar = (v, dt) => (v > dt ? v - dt : 0);
 
 function decairStatus(j, e, dt) {
@@ -364,7 +385,7 @@ function escolherAlvo(j, e, dt) {
 // Congelado, dormindo, cego ou virado: larga o que fazia, e o aviso do golpe some junto.
 function interromper(j, e) {
   if (e.estado !== 'anda') { apagarAvisos(j, e.id); e.estado = 'anda'; e.estT = Math.max(e.estT, 1); }
-  e.altV = e.def.alt || 0; e.ocuV = 0;
+  e.altV = e.def.alt || 0; e.ocuV = e.cab = 0; if (e.asas > 0) { e.asas = 0; e.escudoAng = null; }
 }
 // Encantado luta pelo caçador; em discórdia, briga com quem estiver perto (e leva o troco).
 function briguento(j, e, dt) {
@@ -412,20 +433,21 @@ export function atualizarInimigos(j, dt) {
     decairStatus(j, e, dt); if (!e.vivo) continue;
     escolherAlvo(j, e, dt); const inerte = e.gelo > 0 || e.sono > 0;
     e.fora = !naTela(j, e);
-    if (e.fora && !inerte && !(e.encanto > 0) && e.estado !== 'salto') aproximar(j, e, dt); // quem já pulou termina o pulo: a queda está marcada na tela
+    if (e.raro) moverMensageiro(j, e, dt);
+    else if (e.fora && !inerte && !(e.encanto > 0) && e.estado !== 'salto') aproximar(j, e, dt); // quem já pulou termina o pulo: a queda está marcada na tela
     else if (e.chefe) atualizarChefe(j, e, dt);
     else if (inerte || e.encanto > 0 || e.discordia > 0 || e.cego > 0) { interromper(j, e); if (inerte) e.vx = e.vy = 0; else if (e.cego > 0) vaguear(j, e, dt); else briguento(j, e, dt); }
     else COMPORTAMENTOS[e.tipo]?.(j, e, dt);
     if (j.fim) return; if (!e.vivo) continue; // quem briga pode cair no troco
     const sobe = Math.min(1, dt * 9); e.alt += (e.altV - e.alt) * sobe; e.oculto += (e.ocuV - e.oculto) * sobe;
     // Quem mira ou investe não pode ser deslocado: o telegraph tem de dizer a verdade.
-    const firme = e.estado === 'mira' || e.estado === 'investida' || e.estado === 'carga' || e.estado === 'salto' || e.estado === 'vira', f = fatorVelocidade(e);
+    const firme = FIRMES.has(e.estado), f = fatorVelocidade(e);
     if (firme) e.empX = e.empY = 0; else if (f > 0) separar(j, e, dt);
     e.x = limitar(e.x + (e.vx * f + e.empX) * dt, ARENA.x0 + e.r, ARENA.x1 - e.r);
     e.y = limitar(e.y + (e.vy * f + e.empY) * dt, ARENA.y0 + e.r, ARENA.y1 - e.r);
     if (e.encanto > 0) prenderNaTela(j, e, e.r); // aliado não fica para trás
     if (Math.abs(e.vx) > 8) e.olhar = e.vx > 0 ? 1 : -1;
-    if (inerte || e.encanto > 0 || e.alt > ALTO || e.oculto > 0.5) continue; // nada de dano invisível
+    if (e.raro || inerte || e.encanto > 0 || e.alt > ALTO || e.oculto > 0.5) continue; // nada de dano invisível
     if (e.contatoT <= 0 && p.invT <= 0 && p.invisivel <= 0 && alcanca(j, e.x, e.y, e.r)) {
       e.contatoT = RECARGA_CONTATO; ferirJogador(j, e.dano, e.def.nome); if (j.fim) return;
     }
@@ -439,8 +461,8 @@ export function atualizarZonasHostis(j, dt) {
   for (let i = 0; i < Z.n; i++) {
     const z = Z.itens[i]; if (!z.vivo || (z.tipo !== 'brasaInimiga' && z.tipo !== 'onda')) continue;
     z.t += dt; if (z.t >= z.dur) { z.vivo = false; continue; }
-    const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy), fonte = j.chefe?.def.nome ?? 'Chão em brasa';
-    if (z.tipo === 'brasaInimiga') { z.a = Math.min(1, z.t / 0.6); if (z.a >= 1 && d < z.r && ferirJogador(j, z.dano, fonte) && j.fim) return; continue; }
+    const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy), fonte = z.b === 1 && z.tipo === 'brasaInimiga' ? 'Praga de Nergal' : j.chefe?.def.nome ?? 'Chão em brasa';
+    if (z.tipo === 'brasaInimiga') { z.a = Math.min(1, z.t / 0.6); if (z.tiqueT > 0) { z.tiqueT -= dt; continue; } if (z.a >= 1 && d < z.r && ferirJogador(j, z.dano, fonte)) { if (j.fim) return; if (z.b === 1) z.tiqueT = 1; } continue; } // a praga morde uma vez por segundo
     z.r += z.tique * dt; if (z.fase || p.invT > 0 || Math.abs(d - z.r) > z.a / 2 + folgaToque(j)) continue;
     const a = Math.atan2(dy, dx) - z.ang; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) <= z.b) continue;
     z.fase = 1; ferirJogador(j, z.dano, fonte); if (j.fim) return;

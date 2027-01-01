@@ -14,7 +14,7 @@ export function auditar(j) {
   j.avisar = (ev, d) => {
     if (ev !== 'dano') return; r.danos++; r.total += d; const p = j.jogador, perto = (o, rr) => Math.hypot(o.x - p.x, o.y - p.y) <= rr + 6;
     const aviso = r.antes.some((g) => { if (g.dur < 0.45 || g.dur - g.t > 3 * DT) return false; if (g.tipo === 'circulo') return perto(g, g.r); const dx = p.x - g.x, dy = p.y - g.y, c = Math.cos(g.ang), s = Math.sin(g.ang), ao = dx * c + dy * s; return ao >= -6 && ao <= g.comp + 6 && Math.abs(dy * c - dx * s) <= g.larg / 2 + 6; });
-    const corpo = vivos(j.inimigos).some((e) => e.alt <= 18 && e.oculto <= 0.5 && e.nasce <= 0 && perto(e, e.r + folga)), proj = j.projInimigos.itens.slice(0, j.projInimigos.n).some((q) => !(q.bomba > 0) && perto(q, q.r + folga));
+    const corpo = vivos(j.inimigos).some((e) => (e.cab === 3 && Math.hypot(e.cabX - p.x, e.cabY - p.y) <= 11 + folga + 6) || (e.alt <= 18 && e.oculto <= 0.5 && e.nasce <= 0 && perto(e, e.r + folga))), proj = j.projInimigos.itens.slice(0, j.projInimigos.n).some((q) => !(q.bomba > 0) && perto(q, q.r + folga));
     const zona = vivos(j.zonas).some((z) => (z.tipo === 'brasaInimiga' && z.a >= 1 && perto(z, z.r)) || (z.tipo === 'onda' && Math.abs(Math.hypot(z.x - p.x, z.y - p.y) - z.r) < z.a));
     if (aviso) r.porAviso++; assert.ok(aviso || corpo || proj || zona, `dano sem causa visível: ${d} de ${j.ultimoDano}`);
   };
