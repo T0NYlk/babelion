@@ -1,1 +1,1 @@
-{"type":"module","private":true,"name":"babelion","scripts":{"test":"node --test testes/"}}
+{"type":"module","private":true,"name":"babelion","scripts":{"test":"node --test \"testes/*.test.mjs\""}}
