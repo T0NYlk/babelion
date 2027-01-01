@@ -80,3 +80,4 @@ class App {
   }
 }
 window.app = new App();
+if (new URLSearchParams(location.search).get('debug') === '1') import('./depuracao.js').then((m) => m.iniciarDepuracao(window.app));

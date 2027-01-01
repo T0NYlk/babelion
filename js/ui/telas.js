@@ -76,6 +76,6 @@ export function fim(d) {
   return deus(p, { cls: 'compacta t-fim', rotulo: d.recorde ? 'Novo recorde' : saiu ? 'Você saiu com a luz' : 'A torre venceu', titulo: `Andar ${d.andar}`, fala: saiu ? p.falas.saida || 'O portão se fecha às suas costas. O que você juntou é seu.' : p.falas.morte,
     corpo: `<div class="moldura caixa grade">${cel(IC.tempo, 'Tempo', formatarTempo(d.tempo))}${cel(IC.caveira, 'Abates', n(d.abates))}${cel(IC.missao, 'Missão', d.missao ? 'Cumprida' : 'Incompleta')}${cel(IC.favor, 'Favor', d.favor ? '+' + d.favor : '0')}
       ${saiu ? cel(IC.essencia, 'Essência ganha', '+' + n(d.essenciaGanha + d.essenciaMissao), 'larga ganho') : cel(IC.essencia, 'Essência perdida', n(d.essenciaRun), 'larga perda') + (d.essenciaMissao ? cel(IC.essencia, 'Salva pela missão', '+' + n(d.essenciaMissao), 'larga ganho') : '')}
-      ${r ? cel(IC.runas, 'Runa liberada', r.nome, 'larga ganho') : ''}</div>${d.reliquias?.length ? `<div class="r-fila"><small>Relíquias</small>${filaReliquias(d.reliquias)}</div>` : ''}`,
+      ${r ? cel(IC.runas, 'Runa liberada', r.nome, 'larga ganho') : ''}</div>${d.reliquias?.length ? `<div class="r-fila"><small>Relíquias</small>${filaReliquias(d.reliquias)}</div>` : ''}<button class="botao sec f-comp" data-acao="compartilhar" aria-live="polite">Compartilhar resultado</button>`,
     acoes: '<button class="botao sec" data-acao="titulo">Título</button><button class="botao" data-acao="jogar">Nova run</button>' });
 }

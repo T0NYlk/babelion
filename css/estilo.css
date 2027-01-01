@@ -73,7 +73,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 .feito{display:flex;align-items:center;gap:12px;max-width:350px;padding:10px 20px 11px 15px;animation:aviso 3s ease-out both}
 .feito>svg{flex:none;width:34px;height:34px;color:var(--cf,var(--dourado))}
 .feito p{display:grid;font-size:14px;line-height:1.25}
-.feito small{font-size:12px;color:var(--dourado)}
+.feito small{font-size:13px;color:var(--dourado)}
 .feito strong{font:700 17px/1.2 var(--titulo);color:#FFE3A0}
 @keyframes gesto{to{transform:translateX(4px)}}
 @keyframes aviso{0%{opacity:0;transform:scaleX(.7)}9%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}

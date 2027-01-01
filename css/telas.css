@@ -64,7 +64,7 @@
 .p-emblema{position:relative}.p-emblema em{position:absolute;right:-5px;bottom:-4px;width:20px;height:20px;border-radius:50%;background:#0B0820;display:grid;place-items:center}.p-emblema em .ic{width:13px;height:13px;color:var(--dourado)}
 .p-deus.selado .p-emblema{color:#4A4178}.p-deus.selado strong{color:var(--lilas)}
 .p-deus strong{font:700 14px/1.2 var(--titulo)}
-.p-deus small{font-size:12px;letter-spacing:0;color:var(--lilas);text-align:center;line-height:1.15;padding:0 7px}
+.p-deus small{font-size:13px;letter-spacing:0;color:var(--lilas);text-align:center;line-height:1.15;padding:0 7px}
 .p-deuses.muitos .p-deus{display:grid;grid-template-columns:30px 1fr;justify-items:start;column-gap:5px;padding:5px 6px;min-height:50px;text-align:left}
 .p-deuses.muitos .p-emblema{width:30px;height:30px}.p-deuses.muitos strong{font-size:13px;overflow-wrap:anywhere}.p-deuses.muitos small{display:none}
 
@@ -180,7 +180,7 @@
 .g-joy{width:calc(var(--r)*2);height:calc(var(--r)*2);border-radius:50%;border:2px solid #E8B84BAA;background:#14103388;display:grid;place-items:center}
 .g-joy i{width:42px;height:42px;border-radius:50%;background:#2A2163;border:2.5px solid #A583FF}
 .g-aviso{width:100%;max-width:400px;height:auto}
-.g-save textarea{display:block;width:100%;margin:8px 0;padding:9px;font:12px/1.35 ui-monospace,monospace;color:var(--branco);background:#0E0A28;border:1.5px solid #8A76C8;border-radius:0;resize:none;user-select:text;-webkit-user-select:text;touch-action:pan-y;word-break:break-all}
+.g-save textarea{display:block;width:100%;margin:8px 0;padding:9px;font:13px/1.35 ui-monospace,monospace;color:var(--branco);background:#0E0A28;border:1.5px solid #8A76C8;border-radius:0;resize:none;user-select:text;-webkit-user-select:text;touch-action:pan-y;word-break:break-all}
 .g-save .nota{display:block;margin-top:12px}.g-aviso-save{min-height:20px;margin-top:8px;color:#8FF5E6}.g-aviso-save.ruim{color:#FFB3A6}
 
 /* >>> NÍVEL 3: altar e relíquias */
@@ -198,6 +198,9 @@
   .botao.grande{min-height:54px;font-size:19px}.t-nivel header h2{font-size:48px}.escolha{min-height:86px}
   .t-deus-fala blockquote{font-size:16px}.compacta blockquote{font-size:14px}.d-quem h2{font-size:27px}.d-corpo{gap:10px}.compacta .escolhas{gap:7px}.compacta .escolha{min-height:70px}
 }
-@media (max-height:600px){.p-painel{max-height:120px}.p-deuses.muitos .p-deus{min-height:50px;padding-block:3px}.p-deuses.muitos .p-deus strong{font-size:12px}.p-painel ul{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent);padding-bottom:22px}.p-veu{background:linear-gradient(transparent 20%,#0B0820B0 36%,#0B0820EE 48%,#0B0820 60%)}.compacta .d-retrato::after{background:linear-gradient(transparent 22%,#0B0820C8 48%,#0B0820 90%)}.t-nivel header h2{font-size:36px}.t-base{gap:9px}.p-deus small{display:none}.p-detalhe blockquote{font-size:13px}.grade{gap:7px 12px}.caixa{padding:10px 13px}}
+@media (max-height:600px){.p-painel{max-height:120px}.p-deuses.muitos .p-deus{min-height:50px;padding-block:3px}.p-deuses.muitos .p-deus strong{font-size:13px}.p-painel ul{-webkit-mask:linear-gradient(#000 84%,transparent);mask:linear-gradient(#000 84%,transparent);padding-bottom:22px}.p-veu{background:linear-gradient(transparent 20%,#0B0820B0 36%,#0B0820EE 48%,#0B0820 60%)}.compacta .d-retrato::after{background:linear-gradient(transparent 22%,#0B0820C8 48%,#0B0820 90%)}.t-nivel header h2{font-size:36px}.t-base{gap:9px}.p-deus small{display:none}.p-detalhe blockquote{font-size:13px}.grade{gap:7px 12px}.caixa{padding:10px 13px}}
 @media (max-width:345px){.m-rola{margin-inline:-12px;padding-inline:12px}.t-deuses{gap:0}.m-lista li{padding-inline:11px 9px;gap:8px}.m-preco{min-width:74px;padding:0 9px}.t-numeros .ic{display:none}.t-numeros b{font-size:16px}.tela{padding-inline:12px}.p-deus strong{font-size:12.500px}.t-deus-fala .acoes>.botao{font-size:16px;padding-inline:8px}.t-pacto .p-nome p{font-size:14px}}
 @media (prefers-reduced-motion:reduce){.tela,.escolha,.d-corpo,.p-detalhe.troca{animation:none}}
+
+.f-comp{width:100%;flex:none;margin-top:10px;min-height:44px}
+.f-texto{width:100%;margin-top:10px;font:14px/1.35 ui-monospace,monospace;color:var(--branco);background:#141033;border:1px solid var(--dourado);padding:8px;user-select:text;-webkit-user-select:text}

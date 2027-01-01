@@ -30,7 +30,7 @@
 .mt-slot::before,.mt-runa::before,.mt-fantasma::before{content:"";position:absolute;inset:1.5px;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#5B2EE5) 30%,#15103a),#15103a 75%);
   clip-path:polygon(8.400px 0,calc(100% - 8.400px) 0,100% 8.400px,100% calc(100% - 8.400px),calc(100% - 8.400px) 100%,8.400px 100%,0 calc(100% - 8.400px),0 8.400px)}
 .mt-slot{flex:1 1 0;min-width:0;touch-action:pan-y}
-.mt-slot b,.mt-runa b{font-size:12px;line-height:1;font-weight:600;color:var(--branco,#F5EFE0);max-width:100%;white-space:nowrap}
+.mt-slot b,.mt-runa b{font-size:13px;line-height:1;font-weight:600;color:var(--branco,#F5EFE0);max-width:100%;white-space:nowrap}
 .mt-slot.vazio::before{background:#120d31}
 .mt-slot.vazio i{font-style:normal;font-size:17px;color:#8f80c9}
 /* Runa de evento: cantoneiras douradas em cima e embaixo. */
@@ -46,7 +46,7 @@
 .mt-info{min-height:78px;font-size:14px;line-height:1.38}
 .mt-info strong{font-weight:700}
 .mt-dica{font-size:13px;color:#c3b7e8}
-.mt-selo{display:inline-block;margin:0 4px;padding:1px 7px 2px;font-size:12px;line-height:1.3;color:#141033;background:var(--dourado,#E8B84B);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+.mt-selo{display:inline-block;margin:0 4px;padding:1px 7px 2px;font-size:13px;line-height:1.3;color:#141033;background:var(--dourado,#E8B84B);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
 .mt-dica .mt-selo{margin-left:0}
 .mt-inv{display:flex;gap:8px;height:70px;margin:6px -12px 10px;padding:2px 12px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
 .mt-inv::-webkit-scrollbar{display:none}

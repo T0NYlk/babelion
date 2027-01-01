@@ -1,4 +1,5 @@
 // Interface em DOM: troca de telas, toques, avisos e HUD. Não contém regra de jogo.
+import { compartilhar, textoResultado } from '../compartilhar.js';
 import { PATROCINADORES, ORDEM_PATROCINADORES } from '../dados/patrocinadores.js';
 import { RUNAS } from '../dados/runas.js';
 import { gerarEscolhas, aplicarEscolha, gerarRecompensas, aplicarRecompensa } from '../escolhas.js';
@@ -53,7 +54,7 @@ export class UI {
     else if (nome === 'chefe') h = T.chefe(j, dados);
     else if (nome === 'altar') { this.ops = dados.ops; h = T.altar(dados.ops, this.icones); } // >>> NÍVEL 3 <<<
     else if (nome === 'pausa') h = T.pausa(j);
-    else if (nome === 'fim') h = T.fim(dados);
+    else if (nome === 'fim') { h = T.fim(dados); this.resultado = dados; }
     else if (META.has(nome)) h = this.htmlMeta(nome);
     else { this.app.jogo?.concluirTela(); return; } // tela desconhecida nunca trava a run
     if (nome === 'titulo' || nome === 'pacto' || nome === 'fim') this.hudEl.mostrar(false);
@@ -71,6 +72,7 @@ export class UI {
     if (a === 'montar') { this.abrirMontagemPausada(); return; }
     if (this.travada) return;
     if (a === 'selecionar') { this.selecionar(b.dataset.id); return; }
+    if (a === 'compartilhar') { this.compartilhar(b); return; }
     if (a === 'comprar') { this.comprar(b); return; }
     if (this.acaoMeta(a, b)) return;
     if (CONFIRMAR[a] && this.confirma !== a) {
@@ -93,6 +95,12 @@ export class UI {
     else if (a === 'sair') { this.som('confirma'); j.sairDaTorre(); }
     else if (a === 'subir') { this.som('confirma'); j.continuarSubindo(); j.concluirTela(); }
     else this.travada = false;
+  }
+
+  async compartilhar(b) {
+    this.som('toque'); const r = await compartilhar(this.resultado); if (!b.isConnected || r === 'cancelado') return;
+    if (r !== 'falhou') { b.textContent = r === 'copiado' ? 'Resultado copiado' : 'Compartilhado'; return; }
+    const t = document.createElement('textarea'); t.className = 'f-texto'; t.readOnly = true; t.rows = 5; t.setAttribute('aria-label', 'Resultado da run, para copiar'); t.value = textoResultado(this.resultado); b.replaceWith(t); t.focus(); t.select();
   }
 
   // --- Pacto -------------------------------------------------------------------
