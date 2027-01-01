@@ -1,16 +1,108 @@
+// Orquestra o desenho: câmera, ordem das camadas, joystick e transições. Não altera o estado do jogo.
 import { ARENA, ESCADA, VISTA_W, PALETA } from '../config.js';
 import { limitar, TAU } from '../util.js';
+import { criarTela, losango, circulo } from './formas.js';
+import { PALETAS_ARENA, TOPO, BASE, FOLGA_BASE, BRASEIROS, ABERTO, construirArena, construirAberto, construirHalo, desenharChama, desenharSetas } from './arena.js';
+import { desenharCacador, silhueta, limparSilhuetas, VESTES } from './cacador.js';
+import { ArteInimigos } from './inimigos.js';
+import { ArteEfeitos } from './efeitos.js';
+import { CenaTitulo } from './titulo.js';
+
+const N_RASTRO = 7;
 export class Render {
-  constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.redimensionar(); }
-  redimensionar() { const d = Math.min(2, devicePixelRatio || 1); this.dpr = d; this.c.width = innerWidth * d; this.c.height = innerHeight * d; this.esc = this.c.width / VISTA_W; }
+  constructor(canvas) {
+    this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.t = 0; this.cam = { x: 0, y: 0, pronta: false }; this.jogoVisto = null;
+    this.bichos = new ArteInimigos(); this.fx = new ArteEfeitos(); this.cena = new CenaTitulo();
+    this.rastro = new Float32Array(N_RASTRO * 4); this.iRastro = 0; this.rastroT = 0; this.andar = 0; this.luz = 0;
+    this.qualidade = 1; this.lentidao = 0;
+    this.est = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0 };
+    this.redimensionar();
+  }
+  redimensionar() {
+    const d = Math.max(Math.min(1, devicePixelRatio || 1), Math.min(2, devicePixelRatio || 1) * this.qualidade); this.dpr = d; const w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+    this.esc = Math.min(w / VISTA_W, h / 780); // em telas deitadas mostra mais largura em vez de cortar a altura
+    this.palAtual = null; limparSilhuetas(); this.bichos.preparar(this.esc); this.fx.preparar(this.esc);
+    const v = this.vinheta = criarTela(64, 112), g = v.getContext('2d'), gr = g.createRadialGradient(32, 56, 26, 32, 56, 64); gr.addColorStop(0, 'rgba(193,39,45,0)'); gr.addColorStop(1, 'rgba(193,39,45,.85)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 112);
+  }
+  // Resolução adaptativa: mede quadros lentos durante a ação e reduz a nitidez na próxima troca de andar ou tela.
+  medir(dt) { this.lentidao = limitar(this.lentidao + (dt > 0.0215 ? dt : -dt * 1.5), 0, 4); }
+  ajustarQualidade() { if (this.lentidao > 2.5 && this.qualidade > 0.55) { this.qualidade -= 0.2; this.lentidao = 0; this.redimensionar(); } }
+  cenario(nome) {
+    if (this.palAtual === nome) return; this.palAtual = nome; this.pal = PALETAS_ARENA[nome] || PALETAS_ARENA.salao;
+    this.escArena = Math.min(1.5, this.esc); this.arena = construirArena(this.pal, this.escArena); this.aberto = construirAberto(this.pal, this.escArena); this.haloChama = construirHalo(this.pal.chama);
+  }
   desenhar(j, dt, joy) {
-    const g = this.g; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = PALETA.sombra; g.fillRect(0, 0, this.c.width, this.c.height); if (!j) return;
-    const vh = this.c.height / this.esc, p = j.jogador, cx = limitar(p.x - VISTA_W / 2, 0, ARENA.w - VISTA_W), cy = vh >= ARENA.h ? (ARENA.h - vh) / 2 : limitar(p.y - vh * 0.5, 0, ARENA.h - vh);
-    g.setTransform(this.esc, 0, 0, this.esc, -cx * this.esc, -cy * this.esc);
-    g.fillStyle = PALETA.indigo; g.fillRect(0, 0, ARENA.w, ARENA.h); g.strokeStyle = PALETA.dourado; g.lineWidth = 6; g.strokeRect(ARENA.x0, ARENA.y0, ARENA.x1 - ARENA.x0, ARENA.y1 - ARENA.y0);
-    g.fillStyle = PALETA.indigoClaro; g.fillRect(ESCADA.x - ESCADA.w / 2, 60, ESCADA.w, ARENA.y0 - 60);
-    g.fillStyle = PALETA.violeta; g.beginPath(); g.arc(p.x, p.y, p.r, 0, TAU); g.fill(); g.strokeStyle = PALETA.branco; g.lineWidth = 2; g.stroke();
-    g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    if (joy.ativo) { g.strokeStyle = PALETA.dourado; g.beginPath(); g.arc(joy.bx, joy.by, joy.raio, 0, TAU); g.stroke(); g.fillStyle = PALETA.turquesa; g.beginPath(); g.arc(joy.px, joy.py, 18, 0, TAU); g.fill(); }
+    const g = this.g, W = this.c.width, H = this.c.height; this.t += dt; const t = this.t; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    if (!j) { this.cam.pronta = false; this.jogoVisto = null; this.cena.desenhar(g, W, H, dt, this.dpr); return; }
+    this.cenario(j.andar.bioma || 'salao');
+    const e = this.esc, p = j.jogador, vw = W / e, vh = H / e, cam = this.cam;
+    const ax = vw >= ARENA.w ? (ARENA.w - vw) / 2 : limitar(p.x - vw / 2, 0, ARENA.w - vw), ay = limitar(p.y - vh * 0.47, -TOPO, Math.max(-TOPO, ARENA.h + FOLGA_BASE - vh));
+    if (!cam.pronta || this.jogoVisto !== j || Math.abs(ay - cam.y) > 420) { cam.x = ax; cam.y = ay; cam.pronta = true; this.jogoVisto = j; this.rastro.fill(0); }
+    const k = 1 - Math.exp(-14 * dt); cam.x += (ax - cam.x) * k; cam.y += (ay - cam.y) * k;
+    const forca = (j.mods.tremor ?? 1) * j.tremor * j.tremor * 11, cx = cam.x + Math.sin(t * 71) * forca, cy = cam.y + Math.cos(t * 83) * forca;
+    // piso em cache
+    g.fillStyle = this.pal.vazio; g.fillRect(0, 0, W, H); g.setTransform(e, 0, 0, e, -cx * e, -cy * e);
+    const s = this.escArena, x0 = Math.max(0, cx), y0 = Math.max(-TOPO, cy), x1 = Math.min(ARENA.w, cx + vw), y1 = Math.min(ARENA.h + BASE, cy + vh);
+    if (x1 > x0 && y1 > y0) g.drawImage(this.arena, x0 * s, (y0 + TOPO) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
+    this.luz += ((j.andar.escadaAberta ? 1 : 0) - this.luz) * Math.min(1, dt * 4);
+    if (this.luz > 0.01) { g.globalAlpha = this.luz * (0.9 + Math.sin(t * 3.4) * 0.1); g.drawImage(this.aberto, ABERTO.x, ABERTO.y, ABERTO.w, ABERTO.h); g.globalAlpha = 1; if (cy < 300) desenharSetas(g, t); }
+    for (const b of BRASEIROS) { if (b[1] < cy - 60 || b[1] > cy + vh + 60) continue; const r = 78 + Math.sin(t * 9 + b[0]) * 4; g.globalAlpha = 0.3; g.drawImage(this.haloChama, b[0] - r, b[1] - 18 - r, r * 2, r * 2); g.globalAlpha = 1; desenharChama(g, b[0], b[1] - 3, t, this.pal); }
+
+    const fx = this.fx; fx.zonas(g, j.zonas, t); fx.telegraphs(g, j.telegraphs, t); fx.gemas(g, j.gemas, t);
+    this.chao(g, j, p, t);
+    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh);
+    this.cacador(g, j, p, dt);
+    fx.projeteis(g, j.projeteis, t); fx.efeitos(g, j.efeitos); fx.particulas(g, j.particulas); fx.projInimigos(g, j.projInimigos, t); fx.textos(g, j.textos);
+
+    if (j.andar.escadaAberta && cy > ESCADA.y + 40) this.seta(g, cx, cy, vw, t);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    const baixa = p.vida / p.vidaMax < 0.3 && !j.fim ? 0.24 + Math.sin(t * 5) * 0.1 : 0, al = j.fim === 'morte' ? 0.8 : Math.max(baixa, p.flash * 3);
+    if (al > 0.01) { g.globalAlpha = Math.min(1, al); g.drawImage(this.vinheta, 0, 0, W, H); g.globalAlpha = 1; }
+    if (j.transicao > 0 || j.subindo) this.cortina(g, W, H, j.subindo ? j.transicao / 0.45 : 1 - j.transicao / 0.45);
+    if (joy?.ativo) this.joystick(g, joy, j.patrono.id);
+  }
+  // Círculo sob os pés: sempre visível, com as cargas do dash como arcos.
+  chao(g, j, p, t) {
+    const v = VESTES[j.patrono.id] || VESTES.anansi, y = p.y + 13; g.save(); g.translate(p.x, y); g.scale(1, 0.55);
+    circulo(g, 0, 0, 25); g.fillStyle = 'rgba(6,4,22,.55)'; g.fill(); g.strokeStyle = v.aro; g.lineWidth = 2.6; g.stroke();
+    const n = p.cargasMax, vao = 0.28, arco = TAU / n - vao; g.lineCap = 'butt';
+    for (let i = 0; i < n; i++) { // meio círculo por carga, começando embaixo
+      const a = Math.PI / 2 + i * TAU / n + vao / 2 - TAU / n / 2; g.beginPath(); g.arc(0, 0, 33, a, a + arco); g.lineWidth = 6.5; g.strokeStyle = 'rgba(8,5,26,.8)'; g.stroke();
+      const q = i < p.cargas ? 1 : i === p.cargas ? p.recarga : 0; if (q > 0.01) { g.beginPath(); g.arc(0, 0, 33, a, a + arco * q); g.lineWidth = 4; g.strokeStyle = q === 1 ? '#FFD97A' : '#8C7FC4'; g.stroke(); }
+    }
+    g.restore();
+  }
+  cacador(g, j, p, dt) {
+    const id = j.patrono.id, E = this.est, R = this.rastro; // rastro: x,y,olhar,vida
+    if (p.dashT > 0) { this.rastroT -= dt; if (this.rastroT <= 0) { this.rastroT = 0.022; const i = this.iRastro = (this.iRastro + 1) % N_RASTRO; R[i * 4] = p.x; R[i * 4 + 1] = p.y; R[i * 4 + 2] = p.olhar; R[i * 4 + 3] = 1; } } else this.rastroT = 0;
+    const sil = silhueta(id, this.esc);
+    for (let i = 0; i < N_RASTRO; i++) { const a = R[i * 4 + 3]; if (a <= 0) continue; R[i * 4 + 3] = a - dt * 3.4; g.save(); g.translate(R[i * 4], R[i * 4 + 1]); g.scale(R[i * 4 + 2], 1); g.globalAlpha = a * 0.42; g.drawImage(sil, -35, 13 - 78, 70, 84); g.restore(); }
+    const v = Math.hypot(p.vx, p.vy); this.andar += (Math.min(1, v / 150) - this.andar) * Math.min(1, dt * 12);
+    E.t = this.t; E.andar = this.andar; E.olhar = p.olhar; E.costas = p.dirY < -0.72 && this.andar > 0.3; E.vx = limitar(p.vx * p.olhar / 260, -1, 1); E.estica = p.dashT > 0 ? 1 : 0;
+    // piscar: alterna entre cheio e translúcido, sem nunca sumir
+    g.globalAlpha = p.invisivel > 0 ? 0.45 : p.invT > 0 && p.dashT <= 0 && Math.sin(this.t * 42) > 0.1 ? 0.5 : 1;
+    if (j.fim !== 'morte') desenharCacador(g, id, p.x, p.y + 13, 0.96, E);
+    g.globalAlpha = 1;
+    if (p.escudo > 0) this.fx.por(g, 'escudo', '#FFE3A0', p.x, p.y - 12, 37 + Math.sin(this.t * 4), this.t * 0.8, 0.95);
+    else if (p.escudoCarga > 0.03) { g.beginPath(); g.arc(p.x, p.y - 12, 36, -Math.PI / 2, -Math.PI / 2 + TAU * p.escudoCarga); g.strokeStyle = '#FFE3A0'; g.lineWidth = 3; g.globalAlpha = 0.8; g.stroke(); }
+    if (p.preso > 0) { this.fx.por(g, 'teia', '#F1E8FF', p.x, p.y - 8, 32, 0.3, 0.9); }
+    g.globalAlpha = 1;
+  }
+  seta(g, cx, cy, vw, t) {
+    const x = limitar(ESCADA.x, cx + 46, cx + vw - 46), y = cy + 196 * (this.dpr / this.esc) + Math.sin(t * 6) * 7, a = Math.atan2(ESCADA.y - y, ESCADA.x - x) + Math.PI / 2;
+    g.save(); g.translate(x, y); g.rotate(a); losango(g, 0, 0, 29); g.fillStyle = 'rgba(20,16,51,.88)'; g.fill(); g.strokeStyle = PALETA.dourado; g.lineWidth = 3; g.stroke();
+    g.beginPath(); g.moveTo(0, -17); g.lineTo(13, 0); g.lineTo(5, 0); g.lineTo(5, 13); g.lineTo(-5, 13); g.lineTo(-5, 0); g.lineTo(-13, 0); g.closePath(); g.fillStyle = '#FFE9B0'; g.fill(); g.restore();
+  }
+  cortina(g, W, H, k) { // losango que fecha ao subir e abre ao chegar
+    k = limitar(k, 0, 1); const r = (W + H) * 0.62 * k * k; g.beginPath(); g.rect(0, 0, W, H); g.moveTo(W / 2, H / 2 - r); g.lineTo(W / 2 - r, H / 2); g.lineTo(W / 2, H / 2 + r); g.lineTo(W / 2 + r, H / 2); g.closePath(); g.fillStyle = PALETA.sombra; g.fill('evenodd');
+    if (r > 4) { losango(g, W / 2, H / 2, r); g.strokeStyle = PALETA.dourado; g.lineWidth = 5 * this.dpr; g.stroke(); }
+  }
+  joystick(g, q, id) {
+    const d = this.dpr, v = VESTES[id] || VESTES.anansi, R = q.raio; g.setTransform(d, 0, 0, d, q.bx * d, q.by * d);
+    circulo(g, 0, 0, R); g.fillStyle = 'rgba(20,16,51,.34)'; g.fill(); g.strokeStyle = 'rgba(232,184,75,.6)'; g.lineWidth = 2; g.stroke(); circulo(g, 0, 0, R - 6); g.strokeStyle = 'rgba(232,184,75,.28)'; g.lineWidth = 1; g.stroke();
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4; losango(g, Math.cos(a) * R, Math.sin(a) * R, 5.5); g.fillStyle = '#E8B84B'; g.globalAlpha = 0.8; g.fill(); }
+    const dx = q.px - q.bx, dy = q.py - q.by, m = Math.hypot(dx, dy), f = m > R ? R / m : 1; g.translate(dx * f, dy * f); g.globalAlpha = 0.92; circulo(g, 0, 0, 21); g.fillStyle = '#2A2163'; g.fill(); g.strokeStyle = v.aro; g.lineWidth = 2.5; g.stroke(); losango(g, 0, 0, 9); g.fillStyle = v.aro; g.fill(); g.globalAlpha = 1;
   }
 }
+export { desenharCacador };

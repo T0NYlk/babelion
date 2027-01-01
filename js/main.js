@@ -37,6 +37,7 @@ class App {
     if (ev === 'salvar') this.salvar();
     else if (ev === 'tela') this.sincronizarTela();
     else if (ev === 'fim') { const extra = aplicarFimDeRun(this.save, d); this.salvar(); this.controles.ligar(false); this.som.musica('fim'); setTimeout(() => this.ui.mostrar('fim', { ...d, ...extra }), d.motivo === 'morte' ? 900 : 200); }
+    if (ev === 'andar' || ev === 'tela') this.render.ajustarQualidade();
     this.ui.aoEvento?.(ev, d);
   }
   // Mostra a próxima tela modal pedida pelo jogo (level up, missão, recompensa, chefe) ou volta à ação.
@@ -57,6 +58,7 @@ class App {
       while (this.acum >= PASSO && n < 4) { j.atualizar(PASSO, this.controles.ler()); this.acum -= PASSO; n++; }
       if (n === 4) this.acum = 0; // aparelho lento: desacelera em vez de travar
     }
+    if (j && !this.pausado && j.rodando) this.render.medir(dt);
     this.render.desenhar(j, dt, this.controles.joy);
     if (j) this.ui.hud(j);
   }
