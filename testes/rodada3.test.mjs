@@ -1,0 +1,19 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { savePadrao, normalizar } from '../js/save.js'; import { proximoObjetivo } from '../js/objetivos.js'; import { ORDEM_AREAS, AREAS } from '../js/dados/areas.js'; import { INIMIGOS } from '../js/dados/inimigos.js'; import { CHEFES } from '../js/dados/chefes.js';
+import { MELHORIAS } from '../js/dados/loja.js'; import { comprarCosmetico, equiparCosmetico, registrarAbate } from '../js/progresso.js'; import { aberto, definirDesbloqueios } from '../js/desbloqueios.js'; import { sortearAreas } from '../js/andares.js'; import { rerolar, gerarEscolhas } from '../js/escolhas.js'; import { criarRng } from '../js/util.js'; import { Jogo } from '../js/jogo.js'; import { PATROCINADORES } from '../js/dados/patrocinadores.js';
+test('12 áreas completas: 3 criaturas exclusivas, chefe, perigo e textos; sorteio sem repetir', () => {
+  assert.equal(ORDEM_AREAS.length, 12); const usados = new Set(); for (const id of ORDEM_AREAS) { const a = AREAS[id]; assert.equal(a.inimigos.length, 3); for (const i of a.inimigos) { assert.ok(INIMIGOS[i], i); assert.ok(!usados.has(i)); usados.add(i); } assert.ok(CHEFES[a.chefe]?.titulo, a.chefe); assert.ok(a.perigoNome && a.perigoDesc); }
+  for (let s = 1; s <= 60; s++) { const o = sortearAreas(criarRng(s), 24); assert.equal(new Set(o.slice(0, 12)).size, 12); assert.equal(new Set(o.slice(12)).size, 12); assert.notEqual(o[11], o[12]); }
+});
+test('nenhum deus é inimigo', () => { const n = Object.values(PATROCINADORES).map((d) => d.nome.toLowerCase()); for (const c of [...Object.values(INIMIGOS), ...Object.values(CHEFES)]) assert.ok(!n.includes(c.nome.toLowerCase()), c.nome); });
+test('loja só vende vida, dash, essência e reroll, com teto', () => { assert.deepEqual(Object.keys(MELHORIAS).sort(), ['dash', 'essencia', 'reroll', 'vida']); for (const m of Object.values(MELHORIAS)) assert.ok(m.max > 0 && m.max <= 8); });
+test('reroll: gasta a troca, devolve 3 opções e acaba', () => { const s = savePadrao(); s.melhorias.reroll = 2; const j = new Jogo({ patronoId: 'loki', save: s, semente: 3 }); gerarEscolhas(j); assert.equal(j.rerolls, 2); assert.equal(rerolar(j).length, 3); rerolar(j); assert.equal(rerolar(j), null); });
+test('cosmético: compra única, equipa e tira, sem mudar a run', () => {
+  const s = savePadrao(); assert.equal(comprarCosmetico(s, 'auraLotus'), false); s.essencia = 300; assert.ok(comprarCosmetico(s, 'auraLotus')); assert.equal(s.essencia, 60); assert.equal(s.equipado.aura, 'auraLotus'); assert.equal(comprarCosmetico(s, 'auraLotus'), false); equiparCosmetico(s, 'auraLotus'); assert.equal(s.equipado.aura, ''); assert.equal(equiparCosmetico(s, 'auraEclipse'), false); equiparCosmetico(s, 'auraLotus'); assert.deepEqual(normalizar(structuredClone(s)), s);
+  const m = (x) => JSON.stringify(new Jogo({ patronoId: 'loki', save: x, semente: 3 }).mods); assert.equal(m(s), m(savePadrao()));
+});
+test('flags de desbloqueio vivem fora do save', () => { assert.ok(aberto('deuses', 'loki')); const f = { deuses: ['loki'] }; assert.ok(!aberto('deuses', 'iara', f)); definirDesbloqueios({ deuses: ['iara'] }); assert.ok(aberto('deuses', 'iara', f)); definirDesbloqueios(null); assert.ok(!('desbloqueios' in savePadrao())); });
+test('próximo objetivo é sempre concreto e ainda não cumprido', () => {
+  const s = savePadrao(); assert.match(proximoObjetivo(s).texto, /andar 5/);
+  for (let k = 0; k < 300; k++) { const r = criarRng(k), q = savePadrao(); q.recordeAndar = r.int(0, 60); q.estat.runs = r.int(0, 50); for (const d of Object.keys(PATROCINADORES)) if (r() < 0.5) q.favor[d] = r.int(0, 200); q.ultimaRun.deus = r() < 0.7 ? 'loki' : ''; for (const a of ORDEM_AREAS) if (r() < 0.4) { q.vistos.push(AREAS[a].chefe); if (r() < 0.5) registrarAbate(q, AREAS[a].chefe); } const o = proximoObjetivo(q); assert.ok(o.texto && o.detalhe && o.prog < o.alvo, JSON.stringify(o)); }
+});

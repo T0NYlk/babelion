@@ -12,7 +12,7 @@ export const MAX_COMUNS = 120;   // vivos ao mesmo tempo; o resto espera na fila
 export const DIST_SURGIR = 220;  // ninguém surge mais perto do caçador que isso
 
 // --- Áreas ------------------------------------------------------------------------
-// Completa `ordem` com voltas embaralhadas das 8 áreas até ter `n` itens. Cada volta começa por uma área diferente da última.
+// Completa `ordem` com voltas embaralhadas das 12 áreas até ter `n` itens. Cada volta começa por uma área diferente da última.
 export function sortearAreas(rng, n, ordem = []) {
   while (ordem.length < n) {
     const v = [...ORDEM_AREAS]; for (let i = v.length - 1; i > 0; i--) { const k = rng.int(0, i), t = v[i]; v[i] = v[k]; v[k] = t; }
@@ -126,7 +126,7 @@ export function atualizarAndar(j, dt) {
   const a = j.andar, P = j.inimigos; if (j.fim || !a.plano) return;
   atualizarEvento(j, dt); atualizarPerigos(j, dt); if (j.fim) return;
   let vivos = 0, aliados = 0; // encantados lutam pelo caçador: não seguram o andar
-  for (let i = 0; i < P.n; i++) { const e = P.itens[i]; if (e.vivo && !e.chefe) { if (e.encanto > 0) aliados++; else vivos++; } }
+  for (let i = 0; i < P.n; i++) { const e = P.itens[i]; if (e.vivo && !e.chefe && !e.raro) { if (e.encanto > 0) aliados++; else vivos++; } }
   a.ondaT += dt; a.gotaT = Math.min(0.2, a.gotaT + dt);
   while (a.fila.length && a.gotaT >= a.ritmo && vivos + aliados < MAX_COMUNS) {
     a.gotaT -= a.ritmo; if (!surgir(j, a.fila[a.fila.length - 1])) break;

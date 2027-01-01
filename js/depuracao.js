@@ -4,7 +4,7 @@ import { MAGIAS } from './dados/magias.js';
 import { AREAS, ORDEM_AREAS } from './dados/areas.js';
 import { ARENA, MAX_MAGIAS } from './config.js';
 import { ganharReliquia, sortearReliquia } from './reliquias.js';
-import { iniciarEvento } from './eventos.js';
+import { iniciarEvento, TIPOS_EVENTO } from './eventos.js';
 import { criarInimigo } from './inimigos.js';
 import { tabelaDano } from './placar.js';
 
@@ -35,7 +35,7 @@ export function iniciarDepuracao(app) {
   botao('Subir nível', () => j().ganharXp(j().xpProx / j().mods.xp));
   botao('Cumprir missão', () => { const m = j().missao; if (m?.ativa) m.prog = m.alvo; });
   botao('Relíquia', () => { const r = sortearReliquia(j()); if (r) ganharReliquia(j(), r); });
-  botao('Evento', () => iniciarEvento(j(), j().rng.item(['altar', 'bau', 'desafio'])));
+  botao('Evento', () => iniciarEvento(j(), j().rng.item(TIPOS_EVENTO)));
   botao('Limpar', () => { const P = j().inimigos; for (let i = 0; i < P.n; i++) if (P.itens[i].vivo) j().matar(P.itens[i]); });
   botao('Morrer', () => { if (!j().fim) { j().telas.length = 0; j().terminar('morte'); } });
   botao('Imortal: não', (b) => { imortal = !imortal; b.textContent = 'Imortal: ' + (imortal ? 'sim' : 'não'); }, true);

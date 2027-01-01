@@ -2,9 +2,11 @@
 import { PATROCINADORES } from './dados/patrocinadores.js';
 import { RUNAS } from './dados/runas.js';
 import { MAGIAS } from './dados/magias.js';
-import { MELHORIAS, CRESCIMENTO_PRECO } from './dados/loja.js';
+import { MELHORIAS, precoNivel } from './dados/loja.js';
+import { COSMETICOS } from './dados/cosmeticos.js';
+import { aberto } from './desbloqueios.js';
 
-export const PRECO_RUNA_TEMATICA = 400; // alternativa ao favor: liberar a runa pagando essência
+export const favorMedio = 12; // pontos de favor de uma run comum; só para estimar o que está perto
 
 // --- Favor: pontos acumulados por deus ------------------------------------------
 export const NIVEIS_FAVOR = [10, 30, 60, 100, 150];
@@ -33,7 +35,8 @@ export function ganharFavor(save, id, pontos) {
 }
 export function runaLiberada(save, id) {
   const r = RUNAS[id]; if (!r) return false;
-  return !r.tematica || nivelFavor(save, r.tematica) >= 1 || save.runasLiberadas.includes(id);
+  if (r.tematica) return nivelFavor(save, r.tematica) >= 1; // runa de deus só vem do favor
+  return !r.preco || save.runasLiberadas.includes(id);     // geral com preço: entra no sorteio depois de comprada
 }
 // Iniciais pedem favor 1 com o deus; as outras duas, favor 2 e 4. Magias gerais estão sempre no sorteio.
 const NIVEL_MAGIA = [1, 2, 4];
@@ -41,10 +44,16 @@ export function magiaLiberada(save, id) {
   const d = MAGIAS[id]?.inicial; if (!MAGIAS[id]) return false; if (!d) return true;
   return nivelFavor(save, d) >= NIVEL_MAGIA[PATROCINADORES[d].magias.indexOf(id)];
 }
+// Só runas gerais com `preco` (dados/runas.js). Runa temática é impossível de comprar.
+export const runasDaLoja = () => Object.values(RUNAS).filter((r) => r.preco && !r.tematica);
 export function comprarRuna(save, id) {
-  if (!RUNAS[id] || runaLiberada(save, id) || save.essencia < PRECO_RUNA_TEMATICA) return false;
-  save.essencia -= PRECO_RUNA_TEMATICA; save.runasLiberadas.push(id); return true;
+  const r = RUNAS[id]; if (!r || r.tematica || !r.preco || runaLiberada(save, id) || save.essencia < r.preco) return false;
+  save.essencia -= r.preco; save.runasLiberadas.push(id); return true;
 }
+// --- Cosméticos: só aparência -------------------------------------------------
+export function comprarCosmetico(save, id) { const c = COSMETICOS[id]; if (!c || save.cosmeticos.includes(id) || save.essencia < c.preco) return false; save.essencia -= c.preco; save.cosmeticos.push(id); save.equipado[c.tipo] = id; return true; }
+export function equiparCosmetico(save, id) { const c = COSMETICOS[id]; if (!c || !save.cosmeticos.includes(id)) return false; save.equipado[c.tipo] = save.equipado[c.tipo] === id ? '' : id; return true; } // tocar de novo tira
+export function registrarAbate(save, id) { registrarVisto(save, id); save.contagem[id] = (save.contagem[id] || 0) + 1; }
 // resumo = jogo.resumo(). Essência garantida (missão e chefes) já foi creditada na hora; aqui entra a que restou e o favor.
 export function aplicarFimDeRun(save, resumo) {
   const e = save.estat; save.essencia += resumo.essenciaGanha;
@@ -61,7 +70,7 @@ export function registrarVisto(save, id) { if (!id || save.vistos.includes(id)) 
 // --- Loja --------------------------------------------------------------------
 export const nivelMelhoria = (save, id) => Math.min(MELHORIAS[id].max, Math.floor(save.melhorias[id] || 0));
 export function precoMelhoria(save, id) { // null = nível máximo
-  const m = MELHORIAS[id], n = nivelMelhoria(save, id); return n >= m.max ? null : Math.round(m.preco * Math.pow(CRESCIMENTO_PRECO, n) / 5) * 5;
+  const m = MELHORIAS[id], n = nivelMelhoria(save, id); return n >= m.max ? null : precoNivel(m, n);
 }
 export function comprarMelhoria(save, id) {
   const p = precoMelhoria(save, id); if (p === null || save.essencia < p) return false;
@@ -69,5 +78,4 @@ export function comprarMelhoria(save, id) {
 }
 export function aplicarMelhorias(save, mods) { for (const m of Object.values(MELHORIAS)) { const n = nivelMelhoria(save, m.id); if (n) m.aplicar(mods, n); } return mods; }
 
-// Todos os deuses estão liberados nesta fase de testes; o desbloqueio volta no lançamento.
-export const deusLiberado = (save, id) => !!PATROCINADORES[id];
+export const deusLiberado = (save, id) => !!PATROCINADORES[id] && aberto('deuses', id); // tudo aberto hoje: js/desbloqueios.js

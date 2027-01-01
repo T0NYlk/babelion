@@ -83,3 +83,6 @@ export function gerarRecompensas(j) {
 export function aplicarRecompensa(j, o) {
   if (o.tipo === 'cura50') curar(j, j.jogador.vidaMax * 0.5); else if (o.tipo === 'essenciaFixa') j.garantir(o.valor); else aplicarEscolha(j, o);
 }
+
+// Troca as três opções do level up, se ainda houver trocas nesta run (melhoria da loja). null = acabou.
+export function rerolar(j) { if (!(j.rerolls > 0)) return null; j.rerolls--; return gerarEscolhas(j); }

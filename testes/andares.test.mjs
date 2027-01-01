@@ -31,8 +31,8 @@ test('chefe a cada 5 andares, só tipos da área e estreia gradual', () => {
     const novos = A.inimigos.filter((x) => t.has(x)).length; if (n === 1) assert.equal(novos, 1); if (n === 2) assert.equal(novos, 2); if (n >= 4 && n % 5) assert.equal(novos, 3, `${id} ${n}`);
   }
 });
-test('dados: 8 áreas, 26 tipos, um chefe e um perigo por área, nada sobrando', () => {
-  const ex = ORDEM_AREAS.flatMap((id) => AREAS[id].inimigos); assert.equal(ORDEM_AREAS.length, 8); assert.equal(new Set(ex).size, 24);
+test('dados: 12 áreas, 38 tipos, um chefe e um perigo por área, nada sobrando', () => {
+  const ex = ORDEM_AREAS.flatMap((id) => AREAS[id].inimigos); assert.equal(ORDEM_AREAS.length, 12); assert.equal(new Set(ex).size, 36);
   assert.deepEqual(new Set([...UNIVERSAIS, ...ex]), new Set(Object.keys(INIMIGOS))); assert.deepEqual(new Set(ORDEM_AREAS.map((id) => AREAS[id].chefe)), new Set(Object.keys(CHEFES)));
   assert.deepEqual(new Set(ORDEM_AREAS.map((id) => AREAS[id].perigo)), new Set(Object.keys(PERIGOS)));
   for (const d of [...Object.values(INIMIGOS), ...Object.values(CHEFES)]) assert.ok(d.nome && d.desc && d.desc.length <= 90 && d.r > 0 && d.vida > 0, d.id);
@@ -41,9 +41,9 @@ test('sorteio de áreas: voltas completas sem repetir e sem emendar a mesma áre
   const primeiras = new Set();
   for (let s = 1; s <= 500; s++) {
     const o = sortearAreas(criarRng(s), 33); assert.ok(o.length >= 33); primeiras.add(o[0]);
-    for (let i = 0; i + 8 <= o.length; i += 8) assert.equal(new Set(o.slice(i, i + 8)).size, 8); for (let i = 1; i < o.length; i++) assert.notEqual(o[i], o[i - 1]);
+    for (let i = 0; i + 12 <= o.length; i += 12) assert.equal(new Set(o.slice(i, i + 12)).size, 12); for (let i = 1; i < o.length; i++) assert.notEqual(o[i], o[i - 1]);
   }
-  assert.equal(primeiras.size, 8); assert.deepEqual([1, 4, 8, 9, 14, 40].map(romano), ['I', 'IV', 'VIII', 'IX', 'XIV', 'XL']);
+  assert.equal(primeiras.size, 12); assert.deepEqual([1, 4, 8, 9, 14, 40].map(romano), ['I', 'IV', 'VIII', 'IX', 'XIV', 'XL']);
 });
 test('a run percorre a ordem sorteada: área, número, estreia e chefe', () => {
   for (let s = 1; s <= 12; s++) {

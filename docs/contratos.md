@@ -129,3 +129,39 @@ js/arte/magias_novas.js e js/arte/magias_deuses.js exportam `CARIMBOS, PX, ZONAS
 - Projétil some ao sair da tela (bumerangue e Retornar voltam da beira). Zona com `magia` ou `origem` é presa à tela por `prenderNaTela`; rastro que sai, some.
 - Inimigo com `e.fora` só se aproxima (`aproximar`). Única exceção: quem já pulou termina o pulo, porque a queda está marcada na tela.
 - Em teste com cena montada à mão, chame `definirJanela(j, 1000, 1800)` para a arena inteira valer. A regra é vigiada por `testes/camera.test.mjs`.
+
+# RODADA 3 (vale sobre tudo o que estiver acima)
+## Posse de arquivos (ninguém edita arquivo alheio; precisou? peça ao orquestrador na entrega)
+| Dono | Arquivos |
+|---|---|
+| orquestrador | js/{jogo,save,progresso,eventos,objetivos,desbloqueios,escolhas,main,config,camera,depuracao,andares}.js, js/dados/{areas,chefes,eventos,cosmeticos,loja,inimigos}.js, testes/{save,meta,eventos,rodada3,andares,camera}.test.mjs, testes/{simulador.mjs,navegador.cjs}, docs, README |
+| RUNAS | js/{runas,magias,magias_novas,magias_deuses,sinergias}.js, js/dados/{runas,sinergias}.js, js/ui/montagem.js, css/montagem.css, ícones de runa em js/ui/icones_runas3.js, testes/{runas,magias,matriz,sinergias}.test.mjs, testes/bancada.mjs |
+| CHEFES | js/chefes.js, js/chefes/*.js, testes/chefes.test.mjs |
+| CRIATURAS | js/inimigos.js, js/criaturas3.js, js/perigos.js, testes/{inimigos,perigos}.test.mjs, testes/auditor.mjs |
+| ARTE-CHEFES | js/arte/criaturas_chefes.js, js/arte/chefes*.js, js/arte/cena.js |
+| ARTE-MUNDO | js/arte/{arena,arena_temas,arena_temas3,inimigos,criaturas,criaturas_a,criaturas_b,criaturas_c,criaturas_base,nivel3,efeitos,cosmeticos,cacador,render,formas}.js |
+| UI-TELAS | js/ui/{pager,ui,telas,hud,loja,inicio}.js, css/{estilo,telas,inicio,pager}.css, index.html, js/arte/titulo.js, js/audio.js, testes/pager.test.mjs, testes/telas.cjs |
+| CÓDEX | js/ui/{codex,meta}.js, css/codex.css, js/dados/codex.js, testes/codex.test.mjs |
+
+## Save versão 3 e loja (prontos)
+- Runa temática só vem do Favor 1; `comprarRuna(save,id)` só aceita runa geral com campo `preco` em dados/runas.js. `runasDaLoja()`, `runaLiberada(save,id)`.
+- `save.contagem[id]` = abates; `save.vistos` inclui criatura/chefe encontrado (ao surgir), área visitada, magia, runa e relíquia. Encontrado = em `vistos`; derrotado = `contagem[id] > 0`.
+- `save.migracao = {essencia, itens:[nomes]}`: se `essencia > 0`, a tela inicial mostra UMA vez o resumo da devolução e zera (`{essencia:0, itens:[]}` + `app.salvar()`).
+- `MELHORIAS` = vida, dash, essencia, reroll. `COSMETICOS` (dados/cosmeticos.js), `comprarCosmetico`, `equiparCosmetico`, `save.equipado = {rastro, aura}`.
+- `j.rerolls` = trocas que restam; `rerolar(j)` (escolhas.js) → novas 3 opções ou null. A tela `nivel` mostra o botão só se `j.rerolls > 0`.
+- `aberto(grupo,id)` (js/desbloqueios.js) = flags de acesso fora do save. Nada de anúncio, preço real ou texto sobre pagamento.
+- `proximoObjetivo(save)` → `{tipo, texto, detalhe, prog, alvo, deus}`.
+
+## Eventos (prontos; js/eventos.js)
+- `j.evento = null | {tipo, nome, frase, cor, x, y, r, estado, t, progresso, resta, modo, premio}`; tipo `altar mercador fonte desafio tempestade chuva portal`; estado `aviso` (conta `resta`, começa sozinho; só tempestade e chuva), `espera`, `ativo`, `feito`. `tempestade.modo`: `eclipse ventania bruma`; `desafio.modo`: `sobreviver elite`.
+- Tela `evento`: `dados = {tipo, nome, frase, cor, ops}`; cartão de escolhas.js + `preco`, `custo`, `vendido`, `falta`. Toque → `aplicarEvento(j, op, ops)` → `'fecha'` (concluirTela) ou `'fica'` (redesenhar com os mesmos ops).
+- Gema com `g.expira > 0` some quando `g.t > g.expira`: pisca nos últimos 2 s.
+
+## Chefes
+- `CHEFES[id].titulo`. Fases: `e.fase` 1 (acima de 50%), 2 (abaixo de 50%), 3 (fúria, abaixo de 30%); `e.fase2 = true` continua significando fúria. `e.partes` = partes/armadura quebradas (0, 1 ao entrar na fase 2, 2 na fúria). `e.dor` 0..1 = reação a dano, decai sozinha.
+- Entrada: `j.cena = {tipo:'entrada', id, nome, titulo, t, dur}`; enquanto `t < dur` o chefe é intocável e inofensivo e a luta não começa; quem cria é CHEFES, quem soma `t` é jogo.js. Vitória: `j.cena = {tipo:'vitoria', id, t, dur, x, y, cor}` por `CELEBRACAO` s antes da tela `chefe` (jogo.js, pronto).
+- Estados e ataques para o desenho: `e.estado`, `e.ataque`, `e.estT` (tempo restante), `e.estDur` (duração total do estado, para 0..1), `e.ang`, `e.vx/vy`, `e.alt`, `e.oculto`.
+- Obstáculo do chefe: zona `obstaculo` (x,y,r,t,dur,cor; `z.a<1` é aviso, `z.b` = variante 0..11 pela área) bloqueia o passo do caçador; zona sem magia nem origem.
+
+## Perigos novos
+`canais` zona `canal` (x,y; `z.ang` direção da corrente, `z.r` meia largura, `z.b` meio comprimento, `z.a<1` enchendo), `nevoa` (`j.andar.nevoa` 0..1; o desenho escurece longe do caçador e mostra contorno), `mareLava` zonas `mare` (`z.b` 0 esq, 1 dir, 2 base; `z.r` = quanto avança; `z.a<1` aviso) e `lava` (círculo, `z.a<1` aviso), `nevasca` (usa `geloLiso` e `j.andar.nevasca = {a:0..1 aviso, forca:0..1, ang}`).

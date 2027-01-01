@@ -3,8 +3,9 @@ import { Jogo } from './jogo.js';
 import { tentarDash } from './jogador.js';
 import { Controles } from './controles.js';
 import { carregar, salvar } from './save.js';
-import { aplicarFimDeRun, registrarVisto } from './progresso.js';
+import { aplicarFimDeRun, registrarVisto, registrarAbate } from './progresso.js';
 import { verificarConquistas } from './conquistas.js';
+import { carregarDesbloqueios } from './desbloqueios.js';
 import { Tutorial } from './tutorial.js';
 import { Render } from './arte/render.js';
 import { Som } from './audio.js';
@@ -14,6 +15,7 @@ const PASSO = 1 / 60;
 
 class App {
   constructor() {
+    try { carregarDesbloqueios(globalThis.localStorage); } catch { /* armazenamento bloqueado: fica o padrão */ }
     this.save = carregar(); this.jogo = null; this.pausado = false;
     const canvas = document.getElementById('tela');
     this.render = new Render(canvas); this.som = new Som(); this.som.definirMudo(this.save.config.mudo);
@@ -46,7 +48,7 @@ class App {
 
   aoEvento(ev, d) {
     if (ev === 'salvar') this.salvar();
-    else if (ev === 'abate') registrarVisto(this.save, d.tipo);
+    else if (ev === 'abate') registrarAbate(this.save, d.tipo);
     else if (ev === 'visto') registrarVisto(this.save, d);
     else if (ev === 'dano') { if (this.save.config.vibracao) navigator.vibrate?.(45); }
     else if (ev === 'tela') this.sincronizarTela();

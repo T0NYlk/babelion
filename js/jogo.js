@@ -11,10 +11,12 @@ import { iniciarAndar, atualizarAndar } from './andares.js';
 import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js';
 import './magias_novas.js'; // registram formas e zonas em js/magias.js
 import './magias_deuses.js';
+import { golpeNoMensageiro } from './mensageiro.js';
 import { sortearRuna } from './escolhas.js';
 import { criarVista, centrarCamera, atualizarCamera, naTela, naMira } from './camera.js';
 
 export const MANTIDO_NA_MORTE = 0.5; // fração da essência em risco que volta para casa quando o caçador cai
+export const CELEBRACAO = 1.7; // segundos entre a queda do chefe e a tela de decisão
 const RESISTE = new Set(['sono', 'encanto', 'discordia', 'gelo', 'preso']); // em chefes viram só lentidão curta
 
 const obj = (campos) => () => ({ ...campos });
@@ -24,16 +26,16 @@ export class Jogo {
   // ganchos: som(nome), avisar(evento, dado) — o anfitrião (main.js ou simulador) decide o que fazer.
   constructor({ patronoId, save, semente, som = () => {}, avisar = () => {}, mods = {} }) {
     this.rng = criarRng(semente); this.save = save; this.som = som; this.avisar = avisar;
-    this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, ima: JOGADOR.ima, tremor: save.config.tremor, ...mods }; aplicarMelhorias(save, this.mods);
+    this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, rerolls: 0, ima: JOGADOR.ima, tremor: save.config.tremor, ...mods }; aplicarMelhorias(save, this.mods);
     this.vista = criarVista(); this.jogador = criarJogador(); this.jogador.vida = this.jogador.vidaMax = this.mods.vidaMax;
     this.patrono = criarPatrono(patronoId, nivelFavor(save, patronoId)); this.missao = null;
-    this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, t: 0, flash: 0, fora: false, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, queimaO: null, gelo: 0, sono: 0, cego: 0, marca: 0, marcaMult: 1, encanto: 0, encantoO: null, discordia: 0, discordiaO: null, contado: '', empX: 0, empY: 0, danoAcum: 0, danoT: 0, alt: 0, oculto: 0, escudoAng: null, fase2: false, nasce: 0, xp: 1, essencia: 0 }));
+    this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, raro: false, fugaX: 0, fugaY: 0, t: 0, flash: 0, fora: false, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, queimaO: null, gelo: 0, sono: 0, cego: 0, marca: 0, marcaMult: 1, encanto: 0, encantoO: null, discordia: 0, discordiaO: null, contado: '', empX: 0, empY: 0, danoAcum: 0, danoT: 0, alt: 0, oculto: 0, escudoAng: null, fase2: false, nasce: 0, xp: 1, essencia: 0 }));
     this.projeteis = new Pool(LIMITES.projeteis, () => ({ id: 0, x: 0, y: 0, vx: 0, vy: 0, r: 6, t: 0, dur: 1, forma: 'dardo', cor: '#fff', ang: 0, magia: null, fase: 0, dano: 0, perfura: 0, acertados: [], rastroT: 0, a: 0, b: 0, c: 0 }));
     this.projInimigos = new Pool(LIMITES.projInimigos, obj({ x: 0, y: 0, vx: 0, vy: 0, r: 7, t: 0, dur: 5, dano: 8, cor: '#FF6B5E', lentoF: 1, guia: 0, bomba: 0, alt: 0, fonte: '' }));
     this.zonas = new Pool(LIMITES.zonas, obj({ id: 0, tipo: '', x: 0, y: 0, r: 0, t: 0, dur: 1, cor: '#fff', dano: 0, tique: 0.5, tiqueT: 0, empurra: 0, magia: null, fase: 0, origem: null, ang: 0, a: 0, b: 0, c: 0, alvo: 0 }));
     this.efeitos = new Pool(LIMITES.efeitos, obj({ tipo: '', x: 0, y: 0, x2: 0, y2: 0, r: 0, t: 0, dur: 0.3, cor: '#fff', semente: 0 }));
     this.telegraphs = new Pool(LIMITES.telegraphs, obj({ tipo: 'linha', x: 0, y: 0, ang: 0, comp: 0, larg: 0, r: 0, t: 0, dur: 1, dono: 0 }));
-    this.gemas = new Pool(LIMITES.gemas, obj({ x: 0, y: 0, vx: 0, vy: 0, tipo: 'xp', valor: 1, t: 0, ima: false, v: 0 }));
+    this.gemas = new Pool(LIMITES.gemas, obj({ x: 0, y: 0, vx: 0, vy: 0, tipo: 'xp', valor: 1, t: 0, ima: false, v: 0, expira: 0 }));
     this.textos = new Pool(LIMITES.textos, obj({ x: 0, y: 0, txt: '', cor: '#fff', t: 0, dur: 0.7, tam: 1 }));
     this.particulas = new Pool(LIMITES.particulas, obj({ x: 0, y: 0, vx: 0, vy: 0, t: 0, dur: 0.5, cor: '#fff', tam: 3, grav: 0 }));
     this.grade = new Grade(ARENA.w, ARENA.h, LIMITES.inimigos); this._b = [];
@@ -45,6 +47,8 @@ export class Jogo {
     this.tremor = 0; this.escalaTempo = 1; this.hitstop = 0; this.fim = null; this.telas = []; this.transicao = 0; this.subindo = false; this.chefe = null; this.ultimoDano = '';
     this.andar = { n: 0, escadaAberta: false }; this.ordemAreas = [];
     this.perigoVel = 1; this.perigoAtrito = 0; this.perigoEmpX = this.perigoEmpY = 0; // js/perigos.js define a cada quadro
+    this.rerolls = this.mods.rerolls; this.conhecidos = new Set(); this.mensageiroVeio = false; this.curaGuardada = 0; // cura da Fonte: age sozinha quando a vida cai abaixo de 30%
+    this.cena = null; this.celebra = 0; // cena: entrada do chefe (js/chefes.js); celebra: segundos até a tela de decisão
     this.patrono.iniciarRun?.(this); this.aprender(this.patrono.dados.magia);
     this.irParaAndar(1);
   }
@@ -62,6 +66,7 @@ export class Jogo {
     iniciarAndar(this, n); // preenche this.andar
     ganchoReliquias(this, 'inicioAndar'); this.patrono.inicioAndar?.(this);
     if (n >= 2 && !this.missao && !this.missaoOferecida) { this.missaoOferecida = true; this.pedirTela('missao'); } else ganchoMissao(this, 'inicioAndar'); // a tela chama aceitarMissao(j, dificuldade)
+    if (this.andar.areaNova) this.avisar('visto', this.andar.area.id);
     this.avisar('andar', n);
   }
 
@@ -81,12 +86,16 @@ export class Jogo {
     atualizarReliquias(this, dt); this._gemas(dt); this._visuais(dt);
     atualizarAndar(this, dt); // ondas; define andar.escadaAberta
     ganchoMissao(this, 'atualizar', dt);
+    if (this.celebra > 0) { this.jogador.invT = Math.max(this.jogador.invT, 0.3); if ((this.celebra -= dt) <= 0) { this.celebra = 0; this.cena = null; this.pedirTela('chefe', { reliquia: this.reliquiaDoChefe }); } } // decisão: sair ou continuar
+    else if (this.cena?.tipo === 'vitoria') this.cena = null;
+    if (this.cena) this.cena.t += dt;
+    if (this.curaGuardada > 0 && this.jogador.vida < this.jogador.vidaMax * 0.3 && !this.fim) { const v = this.curaGuardada; this.curaGuardada = 0; curar(this, v); this.texto(this.jogador.x, this.jogador.y - 48, 'Cura da Fonte', '#7BE38B', 1.1); this.som('missao'); }
     for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].compactar();
     const p = this.jogador;
     if (this.rodando && this.andar.escadaAberta && p.y < ESCADA.zonaY - 40 && Math.abs(p.x - ESCADA.x) < ESCADA.w / 2) this.subir();
   }
   subir() {
-    if (this.subindo) return; this.subindo = true; this.transicao = 0.45; this.som('escada');
+    if (this.subindo || this.celebra > 0) return; this.subindo = true; this.transicao = 0.45; this.som('escada');
     this.patrono.fimAndar?.(this); ganchoMissao(this, 'fimAndar');
   }
   // Chamado por andares.js quando a última onda cai (ou o chefe morre).
@@ -102,7 +111,7 @@ export class Jogo {
     this.garantir(Math.round(e.essencia * this.multEssencia * this.mods.essencia)); // a do chefe é garantida
     this.projInimigos.limpar(); this.telegraphs.limpar(); this.som('chefeMorre'); this.avisar('chefeMorreu', e.tipo);
     const r = sortearReliquia(this); if (r) ganharReliquia(this, r);
-    this.abrirEscada(); this.pedirTela('chefe', { reliquia: r }); // decisão: sair ou continuar
+    this.abrirEscada(); this.celebra = CELEBRACAO; this.reliquiaDoChefe = r; this.cena = { tipo: 'vitoria', id: e.tipo, t: 0, dur: CELEBRACAO, x: e.x, y: e.y, cor: this.andar.area?.cores.brilho ?? '#E8B84B' };
   }
   continuarSubindo() { this.multEssencia += BONUS_ESSENCIA_POR_CHEFE; }
   sairDaTorre() { this.terminar('saida'); }
@@ -145,6 +154,7 @@ export class Jogo {
     let d = dano * this.mods.dano * multReliquias(this); if (this.patrono.multDano) d *= this.patrono.multDano(this, e, origem);
     if (e.marca > 0) d *= e.marcaMult; if (origem?.magia) d *= origem.magia.bonus;
     const real = Math.min(d, e.vida), l = linhaDaOrigem(this, origem); l.dano += real; this.placar.total += real; if (real > l.maior) l.maior = real;
+    if (e.raro) golpeNoMensageiro(this, e, real);
     e.vida -= d; e.flash = 0.09; e.danoAcum += d;
     ganchoMissao(this, 'aoAcertar', e, origem); this.patrono.aoAcertar?.(this, e, origem);
     if (e.vida <= 0) { this.matar(e, origem); return true; }
@@ -164,7 +174,7 @@ export class Jogo {
   aplicar(e, tipo, dur, { f = 0.5, dps = 0, mult = 1.3, origem = null } = {}) {
     if (!e.vivo || e.nasce > 0 || (origem && !naTela(this, e))) return false;
     const novo = !(e[tipo] > 0), antes = tipo;
-    if (e.chefe && RESISTE.has(tipo)) { e.lentoF = Math.min(e.lento > 0 ? e.lentoF : 1, 0.7); e.lento = Math.max(e.lento, dur * 0.4); }
+    if ((e.chefe || e.raro) && RESISTE.has(tipo)) { e.lentoF = Math.min(e.lento > 0 ? e.lentoF : 1, 0.7); e.lento = Math.max(e.lento, dur * 0.4); }
     else {
       if (e.elite && (tipo === 'encanto' || tipo === 'sono')) dur *= 0.6;
       if (tipo === 'lento') e.lentoF = Math.min(novo ? 1 : e.lentoF, f);
@@ -203,7 +213,7 @@ export class Jogo {
   soltar(x, y, tipo, valor) {
     const g = this.gemas.criar();
     if (!g) { if (tipo === 'xp') this.ganharXp(valor); else this.ganharEssencia(valor); return; }
-    g.x = x; g.y = y; g.tipo = tipo; g.valor = valor; g.t = 0; g.ima = false; g.v = 0;
+    g.x = x; g.y = y; g.tipo = tipo; g.valor = valor; g.t = 0; g.ima = false; g.v = 0; g.expira = 0; return g;
   }
 
   // --- Progressão da run ------------------------------------------------------
@@ -217,7 +227,7 @@ export class Jogo {
   _gemas(dt) {
     const p = this.jogador, G = this.gemas, im = this.mods.ima;
     for (let i = 0; i < G.n; i++) {
-      const g = G.itens[i]; if (!g.vivo) continue; g.t += dt;
+      const g = G.itens[i]; if (!g.vivo) continue; g.t += dt; if (g.expira > 0 && g.t > g.expira && !g.ima) { g.vivo = false; continue; } // chuva de essência some
       const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1;
       if (g.ima || (d < im && g.t > 0.15)) {
         g.ima = true; g.v = Math.min(760, g.v + 1300 * dt); g.x += dx / d * g.v * dt; g.y += dy / d * g.v * dt;

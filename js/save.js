@@ -1,6 +1,9 @@
 // Meta-progressão em localStorage. Tolerante a save corrompido, de versão antiga ou armazenamento bloqueado.
+import { RUNAS } from './dados/runas.js';
+import { MELHORIAS, MELHORIAS_RETIRADAS, PRECO_RUNA_TEMATICA_ANTIGO, precoNivel } from './dados/loja.js';
+
 export const CHAVE = 'torre-assiste-save-v1';
-export const VERSAO_SAVE = 2; // 2: favor passou de "missões cumpridas" para pontos;
+export const VERSAO_SAVE = 3; // 2: favor em pontos. 3: runa de deus só pelo favor e loja enxuta, com devolução da essência
 
 export function savePadrao() {
   return {
@@ -8,6 +11,8 @@ export function savePadrao() {
     melhorias: {}, vistos: [], conquistas: [], tutorial: [],
     ultimaFala: {}, encontros: {}, ultimaRun: { deus: '', andar: 0, motivo: '', comentada: false },
     estat: { runs: 0, mortes: 0, saidas: 0, abates: 0, tempo: 0, chefes: 0, missoes: {} },
+    cosmeticos: [], equipado: { rastro: '', aura: '' }, contagem: {}, // contagem = abates por criatura, para o códex
+    migracao: { essencia: 0, itens: [] }, // devolução a mostrar uma vez na tela inicial; itens = nomes
     config: { mudo: false, volume: 0.8, vibracao: true, efeitosReduzidos: false, joystick: 1, tremor: 1, daltonico: false },
   };
 }
@@ -37,6 +42,13 @@ export function normalizar(bruto, padrao = savePadrao()) {
     for (const id in s.favor) { s.favor[id] = Math.floor(s.favor[id]) * 15; if (s.favor[id] > 0) s.encontros[id] = 1; }
     for (const id in s.estat.missoes) s.encontros[id] = 1;
   }
+  if (!(bruto.versao >= 3)) { // devolve o que foi pago por runas de deuses e por melhorias que saíram da loja
+    let v = 0; const itens = [], r = (id) => RUNAS[id]?.tematica;
+    for (const id of s.runasLiberadas) if (r(id)) { v += PRECO_RUNA_TEMATICA_ANTIGO; itens.push(`Runa ${RUNAS[id].nome}`); }
+    for (const id in MELHORIAS_RETIRADAS) { const m = MELHORIAS_RETIRADAS[id], n = Math.min(m.max, Math.floor(s.melhorias[id] || 0)); for (let i = 0; i < n; i++) v += precoNivel(m, i); if (n) itens.push(m.nome); }
+    s.essencia += v; s.migracao = { essencia: v, itens };
+  }
+  s.runasLiberadas = s.runasLiberadas.filter((id) => RUNAS[id] && !RUNAS[id].tematica); for (const id in s.melhorias) if (!MELHORIAS[id]) delete s.melhorias[id];
   s.versao = VERSAO_SAVE;
   c.volume = Math.min(1, c.volume); c.tremor = Math.min(1, c.tremor); c.joystick = Math.min(1.4, Math.max(0.8, c.joystick));
   return s;
