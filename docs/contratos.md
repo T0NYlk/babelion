@@ -37,3 +37,30 @@ Telas: `titulo, pacto, nivel, montagem, missao, recompensa, chefe, pausa, fim`. 
 Montagem: `js/ui/montagem.js` exporta `montarTelaMontagem(container, j, { aoFechar })`.
 Eventos (`avisar`): tela, salvar, fim, andar, escada, dano, missao, chefeMorreu, abate, visto, montagem.
 Sons (`j.som`): disparo, acerto, morteInimigo, nivel, dash, dano, escudo, xp, essencia, escadaAbre, escada, chefe, chefeMorre, investida, telegraph, explosao, missao, morte, vitoria; da UI: toque, encaixe, confirma.
+
+# Expansão (níveis 1 a 3)
+
+## Nível 1 — meta (lógica em js/progresso.js, js/save.js, js/conquistas.js; dados em js/dados/loja.js e js/dados/conquistas.js)
+- `save.config = {mudo, volume (0..1), vibracao, efeitosReduzidos, joystick (0.8..1.4), tremor (0..1), daltonico}`; `app.aplicarConfig()` propaga (som, render, controles) e `app.salvar()` grava.
+- `save.estat = {runs, mortes, saidas, abates, tempo, missoes:{deus:n}, chefes}`, `save.vistos=[ids]`, `save.conquistas=[ids]`, `save.melhorias={id:nivel}`, `save.tutorial=[passos concluídos]`, `save.deuses=[ids liberados]`.
+- Loja: `MELHORIAS` (dados/loja.js: id,nome,desc,max,efeito(n) texto), `precoMelhoria(save,id)` (null no máximo), `comprarMelhoria(save,id)`.
+- `exportarSave(save)` → texto; `importarSave(texto)` → save normalizado ou `null`.
+- Conquistas: `CONQUISTAS` (dados/conquistas.js: id,nome,desc). Ao ganhar, `ui.aoEvento('conquista', dados)` → toast.
+- Tutorial: `PASSOS` em js/tutorial.js; `tutorial.texto` é a dica atual ou ''. A UI só exibe (`#dica`).
+- Telas novas: `config`, `loja`, `codex`, `estatisticas`. `codex` tem categorias deuses, magias, runas, inimigos (inclui chefes) e relíquias; não visto = "???".
+
+## Nível 2 — deuses `loki, iansa, cronos`
+- `PATROCINADORES[id].desbloqueio` = texto da condição ou null; `deusLiberado(save,id)` em progresso.js.
+- Magias: `espelhos` (forma `clone`; zonas tipo `clone`, x,y,r,t,dur; inimigos são atraídos; contato detona), `tempestade` (forma `tempestade`; efeito `raioCeu` em x,y), `ampulheta` (forma `zona`, zona tipo `ampulheta`, reduz `e.lento/lentoF` e `projInimigos.lentoF`).
+- `criarClone(j,x,y,{dano,dur})` exportado por js/magias.js (usado pela passiva de Loki e pela runa). Origem do dano: `{clone:true}` nas explosões de clone; `magia.id==='tempestade'` nos raios.
+- Runas: `ilusao` (loki), `tormenta` (iansa, nome exibido "Tempestade"), `atraso` (cronos).
+- Inimigo persegue o clone vivo mais próximo se estiver a até 300 e mais perto que o caçador.
+
+## Nível 3
+- Magias: `meteoro` (telegraph próprio do jogador = zona tipo `marca`; depois efeito `meteoro`), `espinhos` (projeteis.forma `espinho`), `dreno` (feixe: zona tipo `feixe` de x,y até a,b), `chuva` (projeteis.forma `estilhaco`; altura em p.b para desenhar o arco, sombra no chão).
+- Runas: `eco`, `fragmentar` (eventos), `drenar`, `crescer`.
+- Inimigos: `atirador`, `explosivo`, `curandeiro` (estado `cura`, efeito `cura`). Chefes: `guardiao`, `tecela`, `sino`, em rotação por aparição.
+- Hostis: zona `teiaInimiga` (prende o caçador: `jogador.preso`; dash liberta), zona `onda` (anel que cresce: z.r raio atual, z.a espessura; empurra), telegraph `circulo` para pilares e efeito `pilar` (x,y,r).
+- Biomas: `j.andar.bioma` = `salao | jardim | forja | observatorio`, `j.andar.intensidade` = 0,1,2... a cada volta completa (andar 20+).
+- Eventos (js/eventos.js): `j.evento = null | {tipo:'altar'|'bau'|'desafio', x, y, r, estado:'espera'|'ativo'|'feito', t}`. Opcional: o caçador ativa ficando sobre ele ~0,8 s (`progresso` 0..1). Altar pede a tela `altar` com `dados.ops` (3 cartões no formato de escolhas.js; `aplicarAltar(j,op)`; a última opção é sempre "Recusar").
+- Relíquias (js/reliquias.js, dados/reliquias.js): `j.reliquias=[ids]`; `RELIQUIAS[id]={id,nome,desc,cor}`; aparecem no HUD, no fim da run (`resumo.reliquias`) e no códex. `avisar('reliquia',id)`.

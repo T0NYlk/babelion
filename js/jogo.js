@@ -3,7 +3,7 @@ import { ARENA, LIMITES, MAX_MAGIAS, SLOTS_RUNA, BONUS_ESSENCIA_POR_CHEFE, JOGAD
 import { criarRng, Pool, Grade, dist2 } from './util.js';
 import { criarJogador, atualizarJogador, curar } from './jogador.js';
 import { criarPatrono, iniciarMissao, ganchoMissao } from './patrocinadores.js';
-import { ganharFavor } from './progresso.js';
+import { ganharFavor, aplicarMelhorias } from './progresso.js';
 import { atualizarInimigos, atualizarProjInimigos, atualizarTelegraphs, inimigoMorreu } from './inimigos.js';
 import { iniciarAndar, atualizarAndar } from './andares.js';
 import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js';
@@ -15,7 +15,7 @@ export class Jogo {
   // ganchos: som(nome), avisar(evento, dado) — o anfitrião (main.js ou simulador) decide o que fazer.
   constructor({ patronoId, save, semente, som = () => {}, avisar = () => {}, mods = {} }) {
     this.rng = criarRng(semente); this.save = save; this.som = som; this.avisar = avisar;
-    this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, ima: JOGADOR.ima, ...mods };
+    this.mods = { dano: 1, vel: 1, xp: 1, essencia: 1, area: 1, cadencia: 1, recargaDash: JOGADOR.dashRecarga, sorte: 0, danoRecebido: 1, vidaMax: JOGADOR.vidaMax, ima: JOGADOR.ima, tremor: save.config.tremor, ...mods }; aplicarMelhorias(save, this.mods);
     this.jogador = criarJogador(); this.jogador.vida = this.jogador.vidaMax = this.mods.vidaMax;
     this.patrono = criarPatrono(patronoId); this.missao = null;
     this.inimigos = new Pool(LIMITES.inimigos, obj({ id: 0, tipo: '', def: null, x: 0, y: 0, vx: 0, vy: 0, r: 10, vida: 1, vidaMax: 1, dano: 0, vel: 0, massa: 1, elite: false, chefe: false, t: 0, flash: 0, ang: 0, olhar: 1, estado: '', estT: 0, estN: 0, alvoX: 0, alvoY: 0, contatoT: 0, teia: 0, preso: 0, lento: 0, lentoF: 1, queima: 0, queimaDps: 0, queimaT: 0, empX: 0, empY: 0, danoAcum: 0, danoT: 0, marcaMissao: 0, nasce: 0, xp: 1, essencia: 0 }));

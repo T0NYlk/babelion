@@ -28,7 +28,7 @@ const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estour
 const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, nivel: 1.03, faisca: 1 };
 
 export class ArteEfeitos {
-  constructor() { this.cache = new Map(); this.esc = 1; }
+  constructor() { this.reduzido = false; this.daltonico = false; this.cache = new Map(); this.esc = 1; }
   preparar(escala) { if (escala !== this.esc) { this.esc = escala; this.cache.clear(); } }
   carimbo(nome, cor) { // Map aninhado: evita criar string de chave a cada quadro
     let m = this.cache.get(nome); if (!m) this.cache.set(nome, m = new Map());
@@ -51,7 +51,24 @@ export class ArteEfeitos {
     }
     g.globalAlpha = 1;
   }
-  telegraphs(g, P, t) { // perigo: sempre carmim, borda clara, preenche até o golpe
+  // Modo daltônico: azul-escuro com listras amarelas, contorno tracejado e "!" — forma e brilho, não só matiz.
+  telegraphsAlt(g, P, t) {
+    if (!this.listras) { const c = criarTela(28, 28), q = c.getContext('2d'); q.strokeStyle = '#FFE23D'; q.lineWidth = 7; q.beginPath(); for (const o of [-28, 0, 28]) { q.moveTo(o - 4, 32); q.lineTo(o + 32, -4); } q.stroke(); this.listras = g.createPattern(c, 'repeat'); }
+    g.lineJoin = 'miter';
+    for (let i = 0; i < P.n; i++) {
+      const q = P.itens[i]; if (!q.vivo) continue; const k = limitar(q.t / q.dur, 0, 1), L = q.comp, h = q.larg / 2, linha = q.tipo === 'linha';
+      const forma = (f) => { g.beginPath(); if (linha) g.rect(0, -h, L * f, h * 2); else g.arc(0, 0, q.r * f, 0, TAU); };
+      g.save(); g.translate(q.x, q.y); if (linha) g.rotate(q.ang);
+      forma(1); g.fillStyle = '#0B2A8F'; g.globalAlpha = 0.55; g.fill(); g.fillStyle = this.listras; g.globalAlpha = 0.28; g.fill(); forma(k); g.globalAlpha = 0.62; g.fill();
+      g.globalAlpha = 1; forma(1); g.strokeStyle = '#06123F'; g.lineWidth = 8; g.stroke(); g.setLineDash([16, 9]); g.lineDashOffset = -t * 30; g.strokeStyle = '#FFF27A'; g.lineWidth = 4; g.stroke(); g.setLineDash([]);
+      if (linha) { g.translate(Math.min(L / 2, 130), 0); g.rotate(-q.ang); }
+      const m = Math.min(24, (linha ? h : q.r) * 0.85); poli(g, [0, -m * 1.15, m * 1.1, m * 0.8, -m * 1.1, m * 0.8], '#FFF27A'); g.strokeStyle = '#06123F'; g.lineWidth = 3; g.stroke();
+      poli(g, [-m * 0.15, -m * 0.5, m * 0.15, -m * 0.5, m * 0.09, m * 0.22, -m * 0.09, m * 0.22], '#06123F'); g.fillRect(-m * 0.12, m * 0.35, m * 0.24, m * 0.24); g.restore();
+    }
+    g.globalAlpha = 1;
+  }
+  telegraphs(g, P, t) {
+    if (this.daltonico) { this.telegraphsAlt(g, P, t); return; } // perigo: sempre carmim, borda clara, preenche até o golpe
     for (let i = 0; i < P.n; i++) {
       const q = P.itens[i]; if (!q.vivo) continue; const k = limitar(q.t / q.dur, 0, 1), pulsa = 0.75 + Math.sin(t * 18) * 0.25;
       if (q.tipo === 'linha') {
@@ -84,9 +101,9 @@ export class ArteEfeitos {
   projInimigos(g, P, t) { for (let i = 0; i < P.n; i++) { const p = P.itens[i]; if (p.vivo) this.por(g, 'inimigo', '#E3323A', p.x, p.y, p.r * (1.12 + Math.sin(t * 16 + i) * 0.1), t * 5); } }
   efeitos(g, P) {
     for (let i = 0; i < P.n; i++) {
-      const e = P.itens[i]; if (!e.vivo) continue; const k = limitar(e.t / e.dur, 0, 1), s = 1 - k, sai = 1 - (1 - k) * (1 - k) * (1 - k);
+      const e = P.itens[i]; if (!e.vivo) continue; const k = limitar(e.t / e.dur, 0, 1), s = (1 - k) * (this.reduzido ? 0.5 : 1), sai = 1 - (1 - k) * (1 - k) * (1 - k);
       switch (e.tipo) {
-        case 'nova': { const r = Math.max(1, e.r * k), s = 1 - k * k; // linear: coincide com o alcance real do golpe
+        case 'nova': { const r = Math.max(1, e.r * k), s = (1 - k * k) * (this.reduzido ? 0.5 : 1); // linear: coincide com o alcance real do golpe
           g.fillStyle = e.cor; g.globalAlpha = 0.14 * s; circulo(g, e.x, e.y, r); g.fill(); g.strokeStyle = e.cor; g.globalAlpha = 0.9 * s; g.lineWidth = 3 + 6 * s; g.stroke(); g.strokeStyle = '#FFFFFF'; g.globalAlpha = 0.7 * s; g.lineWidth = 1.5; g.stroke(); for (let a = 0; a < 12; a++) { const c = a * TAU / 12 + e.semente, ux = Math.cos(c), uy = Math.sin(c); g.globalAlpha = s * 0.9; poli(g, [e.x + ux * r * 1.06, e.y + uy * r * 1.06, e.x + ux * r * 0.94 - uy * 6, e.y + uy * r * 0.94 + ux * 6, e.x + ux * r * 0.94 + uy * 6, e.y + uy * r * 0.94 - ux * 6], e.cor); } break; }
         case 'raio': {
           const dx = e.x2 - e.x, dy = e.y2 - e.y, d = Math.hypot(dx, dy) || 1, n = Math.max(3, Math.min(12, Math.round(d / 22))), nx = -dy / d, ny = dx / d;
@@ -102,7 +119,7 @@ export class ArteEfeitos {
     }
     g.globalAlpha = 1;
   }
-  particulas(g, P) { for (let i = 0; i < P.n; i++) { const p = P.itens[i]; if (!p.vivo) continue; const s = 1 - p.t / p.dur; if (s > 0) this.por(g, 'faisca', p.cor, p.x, p.y, p.tam * (0.5 + s * 0.8), 0, Math.min(1, s * 2)); } g.globalAlpha = 1; }
+  particulas(g, P) { const passo = this.reduzido ? 4 : 1; for (let i = 0; i < P.n; i += passo) { const p = P.itens[i]; if (!p.vivo) continue; const s = 1 - p.t / p.dur; if (s > 0) this.por(g, 'faisca', p.cor, p.x, p.y, p.tam * (0.5 + s * 0.8), 0, Math.min(1, s * 2)); } g.globalAlpha = 1; }
   textos(g, P) {
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = 'rgba(11,8,32,.85)'; let ult = -1;
     for (let i = 0; i < P.n; i++) {

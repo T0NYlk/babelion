@@ -13,7 +13,7 @@ const ESTADOS = { // bpm, drone, densidade da harpa, bateria, oitava
 };
 
 export class Som {
-  constructor() { this.ctx = null; this.mudo = false; this.estado = 'titulo'; this.ult = {}; this.passo = 0; this.prox = 0; this.timer = 0; this.sobeXp = 0; }
+  constructor() { this.ctx = null; this.mudo = false; this.volume = 1; this.estado = 'titulo'; this.ult = {}; this.passo = 0; this.prox = 0; this.timer = 0; this.sobeXp = 0; }
 
   iniciar() { // só pode ser chamado dentro de um toque
     if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
@@ -21,7 +21,7 @@ export class Som {
     try {
       const c = this.ctx = new C({ latencyHint: 'interactive' });
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.18;
-      this.mestre = c.createGain(); this.mestre.gain.value = this.mudo ? 0 : 0.85; comp.connect(this.mestre); this.mestre.connect(c.destination);
+      this.mestre = c.createGain(); this.mestre.gain.value = this.mudo ? 0 : 0.85 * this.volume; comp.connect(this.mestre); this.mestre.connect(c.destination);
       this.fx = c.createGain(); this.fx.gain.value = 0.62; this.fx.connect(comp); this.mus = c.createGain(); this.mus.gain.value = 0.46; this.mus.connect(comp);
       // eco barato que dá a sala de pedra
       const d = c.createDelay(1), r = c.createGain(), f = c.createBiquadFilter(); d.delayTime.value = 0.31; r.gain.value = 0.36; f.type = 'lowpass'; f.frequency.value = 1500; this.eco = c.createGain(); this.eco.gain.value = 0.5; this.eco.connect(d); d.connect(f); f.connect(r); r.connect(d); f.connect(this.mus);
@@ -31,7 +31,8 @@ export class Som {
   }
   suspender() { clearInterval(this.timer); this.timer = 0; this.ctx?.suspend().catch(() => {}); }
   retomar() { if (!this.ctx) return; this.ctx.resume().catch(() => {}); this._ligarRelogio(); }
-  definirMudo(v) { this.mudo = !!v; if (this.ctx) this.mestre.gain.setTargetAtTime(v ? 0 : 0.85, this.ctx.currentTime, 0.03); }
+  definirMudo(v) { this.mudo = !!v; if (this.ctx) this.mestre.gain.setTargetAtTime(v ? 0 : 0.85 * this.volume, this.ctx.currentTime, 0.03); }
+  definirVolume(v) { this.volume = Math.max(0, Math.min(1, Number(v) || 0)); this.definirMudo(this.mudo); }
 
   // --- blocos de síntese ---------------------------------------------------------
   tom(f, dur, { tipo = 'triangle', vol = 0.3, para = 0, t = 0, ataque = 0.004, saida = this.fx, eco = 0 } = {}) {

@@ -65,6 +65,16 @@ img{-webkit-user-drag:none;pointer-events:none}
 .aviso strong{display:block;font:700 25px/1.15 var(--titulo);color:#FFE3A0}
 .aviso span{display:block;margin-top:4px;font-size:15px}
 .aviso:has(span){animation-duration:2.9s}
+#dica{position:fixed;z-index:2;left:12px;right:12px;top:calc(124px + var(--sa-t));width:fit-content;max-width:calc(100vw - 24px);margin:0 auto;display:flex;align-items:center;gap:9px;min-height:40px;padding:5px 22px 5px 16px;font-size:14px;line-height:1.25;pointer-events:none;color:var(--branco);background:#141033E6;border-block:1.5px solid var(--turquesa);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);animation:surge .25s ease-out}
+#dica .ic{width:24px;height:24px;color:#8FF5E6;animation:gesto 1.1s ease-in-out infinite alternate}
+#feitos{position:fixed;z-index:5;left:16px;right:16px;top:max(25%,178px);pointer-events:none;display:grid;justify-items:center}
+#feitos.alto{top:calc(14px + var(--sa-t))}
+.feito{display:flex;align-items:center;gap:12px;max-width:350px;padding:10px 20px 11px 15px;animation:aviso 3s ease-out both}
+.feito>svg{flex:none;width:34px;height:34px;color:var(--cf,var(--dourado))}
+.feito p{display:grid;font-size:14px;line-height:1.25}
+.feito small{font-size:12px;color:var(--dourado)}
+.feito strong{font:700 17px/1.2 var(--titulo);color:#FFE3A0}
+@keyframes gesto{to{transform:translateX(4px)}}
 @keyframes aviso{0%{opacity:0;transform:scaleX(.7)}9%{opacity:1;transform:none}82%{opacity:1}100%{opacity:0}}
 @keyframes pulsa{to{filter:brightness(1.6)}}
 @media (max-width:345px){.h-botoes .redondo{width:46px}.h-topo{gap:5px}.h-linha{font-size:13px;gap:7px}}

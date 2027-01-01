@@ -14,7 +14,7 @@ export class Render {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.t = 0; this.cam = { x: 0, y: 0, pronta: false }; this.jogoVisto = null;
     this.bichos = new ArteInimigos(); this.fx = new ArteEfeitos(); this.cena = new CenaTitulo();
     this.rastro = new Float32Array(N_RASTRO * 4); this.iRastro = 0; this.rastroT = 0; this.andar = 0; this.luz = 0;
-    this.qualidade = 1; this.lentidao = 0;
+    this.qualidade = 1; this.lentidao = 0; this.tremor = 1; this.reduzido = false;
     this.est = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0 };
     this.redimensionar();
   }
@@ -25,6 +25,7 @@ export class Render {
     this.palAtual = null; limparSilhuetas(); this.bichos.preparar(this.esc); this.fx.preparar(this.esc);
     const v = this.vinheta = criarTela(64, 112), g = v.getContext('2d'), gr = g.createRadialGradient(32, 56, 26, 32, 56, 64); gr.addColorStop(0, 'rgba(193,39,45,0)'); gr.addColorStop(1, 'rgba(193,39,45,.85)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 112);
   }
+  definirConfig(c) { this.tremor = c.tremor ?? 1; this.reduzido = this.fx.reduzido = this.bichos.suave = !!c.efeitosReduzidos; this.fx.daltonico = !!c.daltonico; }
   // Resolução adaptativa: mede quadros lentos durante a ação e reduz a nitidez na próxima troca de andar ou tela.
   medir(dt) { this.lentidao = limitar(this.lentidao + (dt > 0.0215 ? dt : -dt * 1.5), 0, 4); }
   ajustarQualidade() { if (this.lentidao > 2.5 && this.qualidade > 0.55) { this.qualidade -= 0.2; this.lentidao = 0; this.redimensionar(); } }
@@ -40,7 +41,7 @@ export class Render {
     const ax = vw >= ARENA.w ? (ARENA.w - vw) / 2 : limitar(p.x - vw / 2, 0, ARENA.w - vw), ay = limitar(p.y - vh * 0.47, -TOPO, Math.max(-TOPO, ARENA.h + FOLGA_BASE - vh));
     if (!cam.pronta || this.jogoVisto !== j || Math.abs(ay - cam.y) > 420) { cam.x = ax; cam.y = ay; cam.pronta = true; this.jogoVisto = j; this.rastro.fill(0); }
     const k = 1 - Math.exp(-14 * dt); cam.x += (ax - cam.x) * k; cam.y += (ay - cam.y) * k;
-    const forca = (j.mods.tremor ?? 1) * j.tremor * j.tremor * 11, cx = cam.x + Math.sin(t * 71) * forca, cy = cam.y + Math.cos(t * 83) * forca;
+    const forca = this.tremor * j.tremor * j.tremor * 11, cx = cam.x + Math.sin(t * 71) * forca, cy = cam.y + Math.cos(t * 83) * forca;
     // piso em cache
     g.fillStyle = this.pal.vazio; g.fillRect(0, 0, W, H); g.setTransform(e, 0, 0, e, -cx * e, -cy * e);
     const s = this.escArena, x0 = Math.max(0, cx), y0 = Math.max(-TOPO, cy), x1 = Math.min(ARENA.w, cx + vw), y1 = Math.min(ARENA.h + BASE, cy + vh);
@@ -57,7 +58,7 @@ export class Render {
 
     if (j.andar.escadaAberta && cy > ESCADA.y + 40) this.seta(g, cx, cy, vw, t);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    const baixa = p.vida / p.vidaMax < 0.3 && !j.fim ? 0.24 + Math.sin(t * 5) * 0.1 : 0, al = j.fim === 'morte' ? 0.8 : Math.max(baixa, p.flash * 3);
+    const baixa = p.vida / p.vidaMax < 0.3 && !j.fim ? (this.reduzido ? 0.2 : 0.24 + Math.sin(t * 5) * 0.1) : 0, al = j.fim === 'morte' ? 0.8 : Math.max(baixa, p.flash * (this.reduzido ? 0.8 : 3));
     if (al > 0.01) { g.globalAlpha = Math.min(1, al); g.drawImage(this.vinheta, 0, 0, W, H); g.globalAlpha = 1; }
     if (j.transicao > 0 || j.subindo) this.cortina(g, W, H, j.subindo ? j.transicao / 0.45 : 1 - j.transicao / 0.45);
     if (joy?.ativo) this.joystick(g, joy, j.patrono.id);
@@ -81,7 +82,7 @@ export class Render {
     const v = Math.hypot(p.vx, p.vy); this.andar += (Math.min(1, v / 150) - this.andar) * Math.min(1, dt * 12);
     E.t = this.t; E.andar = this.andar; E.olhar = p.olhar; E.costas = p.dirY < -0.72 && this.andar > 0.3; E.vx = limitar(p.vx * p.olhar / 260, -1, 1); E.estica = p.dashT > 0 ? 1 : 0;
     // piscar: alterna entre cheio e translúcido, sem nunca sumir
-    g.globalAlpha = p.invisivel > 0 ? 0.45 : p.invT > 0 && p.dashT <= 0 && Math.sin(this.t * 42) > 0.1 ? 0.5 : 1;
+    g.globalAlpha = p.invisivel > 0 ? 0.45 : p.invT > 0 && p.dashT <= 0 && (this.reduzido || Math.sin(this.t * 42) > 0.1) ? 0.5 : 1;
     if (j.fim !== 'morte') desenharCacador(g, id, p.x, p.y + 13, 0.96, E);
     g.globalAlpha = 1;
     if (p.escudo > 0) this.fx.por(g, 'escudo', '#FFE3A0', p.x, p.y - 12, 37 + Math.sin(this.t * 4), this.t * 0.8, 0.95);

@@ -89,7 +89,7 @@ const BICHOS = {
 };
 
 export class ArteInimigos {
-  constructor() { this.esc = 0; this.sprites = new Map(); this.elites = new Map(); this.ordem = new Int16Array(256); this.chave = new Float32Array(256); }
+  constructor() { this.suave = false; this.esc = 0; this.sprites = new Map(); this.elites = new Map(); this.ordem = new Int16Array(256); this.chave = new Float32Array(256); }
   preparar(escala) { // refaz o cache quando a tela muda de tamanho
     if (escala === this.esc) return; this.esc = escala; this.sprites.clear(); this.elites.clear(); this._status();
     for (const t in BICHOS) this.obter(t);
@@ -141,7 +141,8 @@ export class ArteInimigos {
     const esq = e.olhar < 0, clarao = e.flash > 0, img = clarao ? (esq ? s.claroE[f] : s.claro[f]) : (esq ? s.esq[f] : s.dir[f]);
     const armando = e.estado === 'mira' || e.estado === 'carga' ? Math.sin(t * 60) * 1.3 : 0; // treme ao preparar ataque
     if (nasce < 1) { const hh = h * nasce; g.globalAlpha = 0.35 + nasce * 0.65; g.drawImage(img, 0, 0, img.width, Math.max(1, img.height * nasce), e.x - w / 2, e.y + chao - hh + 2, w, hh); g.globalAlpha = 1; return; }
-    g.drawImage(img, e.x - w / 2 + armando, e.y - s.cy * z, w, h);
+    if (clarao && this.suave) { g.drawImage(esq ? s.esq[f] : s.dir[f], e.x - w / 2 + armando, e.y - s.cy * z, w, h); g.globalAlpha = 0.35; } // clarão atenuado
+    g.drawImage(img, e.x - w / 2 + armando, e.y - s.cy * z, w, h); g.globalAlpha = 1;
     if (e.teia > 0) { const a = Math.max(20, Math.min(w, h) * 0.55); g.globalAlpha = 0.8; g.drawImage(this.teia, e.x - a, e.y - a * 0.9, a * 2, a * 2); g.globalAlpha = 1; }
     if (parado) { const a = Math.max(w, h) * 0.55; g.drawImage(this.preso, e.x - a, e.y - a, a * 2, a * 2); }
     if (e.queima > 0) { const a = 13 * Math.min(1.8, z * (s.r / 15)) * (1 + Math.sin(t * 22 + e.id) * 0.14); g.drawImage(this.fogo, e.x - a * 0.4, e.y - s.cy * z * 0.5 - a, a * 2, a * 2); g.drawImage(this.fogo, e.x - a * 1.7, e.y - a * 0.5, a * 1.5, a * 1.5); }
@@ -149,6 +150,12 @@ export class ArteInimigos {
       const l = Math.max(34, w * 0.62), x = e.x - l / 2, y = e.y - s.cy * z - 7; g.fillStyle = '#0B0820'; g.fillRect(x - 2, y - 2, l + 4, 8); g.fillStyle = e.elite ? '#E8B84B' : '#FF7BA8'; g.fillRect(x, y, l * limitar(e.vida / e.vidaMax, 0, 1), 4);
     }
   }
+}
+// Criatura parada num canvas da interface (códex). silhueta = ainda não vista.
+export function desenharBicho(c, arte, tipo, silhueta) {
+  const s = arte.obter(tipo).dir[0], g = c.getContext('2d'), k = Math.min(c.width / s.width, c.height / s.height), w = s.width * k, h = s.height * k;
+  g.clearRect(0, 0, c.width, c.height); g.drawImage(s, (c.width - w) / 2, (c.height - h) / 2, w, h);
+  if (silhueta) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#3A3070'; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over'; }
 }
 function espelhar(c) { const o = criarTela(c.width, c.height), g = o.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0); return o; }
 export const TIPOS_DESENHADOS = Object.keys(BICHOS);

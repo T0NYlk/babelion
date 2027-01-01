@@ -3,7 +3,9 @@ import { Jogo } from './jogo.js';
 import { tentarDash } from './jogador.js';
 import { Controles } from './controles.js';
 import { carregar, salvar } from './save.js';
-import { aplicarFimDeRun } from './progresso.js';
+import { aplicarFimDeRun, registrarVisto, verificarDeuses } from './progresso.js';
+import { verificarConquistas } from './conquistas.js';
+import { Tutorial } from './tutorial.js';
 import { Render } from './arte/render.js';
 import { Som } from './audio.js';
 import { UI } from './ui/ui.js';
@@ -16,7 +18,7 @@ class App {
     const canvas = document.getElementById('tela');
     this.render = new Render(canvas); this.som = new Som(); this.som.definirMudo(this.save.config.mudo);
     this.controles = new Controles(canvas, { aoDash: (x, y) => { if (this.jogo && !this.pausado) tentarDash(this.jogo, x, y); }, aoPausar: () => this.ui.alternarPausa() });
-    this.ui = new UI(this);
+    this.ui = new UI(this); this.aplicarConfig();
     addEventListener('pointerdown', () => this.som.iniciar(), { capture: true }); // política de áudio: só após toque
     addEventListener('keydown', () => this.som.iniciar(), { capture: true });
     addEventListener('resize', () => this.render.redimensionar());
@@ -26,17 +28,31 @@ class App {
   }
   salvar() { salvar(this.save); }
 
+  // Configurações → som, desenho, controles. Chamar após mudar save.config.
+  aplicarConfig() {
+    const c = this.save.config; this.som.definirMudo(c.mudo); this.som.definirVolume?.(c.volume); this.controles.joy.escala = c.joystick; this.render.definirConfig?.(c);
+    if (this.jogo) this.jogo.mods.tremor = c.tremor;
+  }
+  trocarSave(novo) { this.save = novo; this.salvar(); this.aplicarConfig(); } // importação
+
   novaRun(patronoId) {
-    this.pausado = false;
+    this.encerrarAbandonada(); this.pausado = false; registrarVisto(this.save, patronoId);
     this.jogo = new Jogo({ patronoId, save: this.save, som: (n) => this.som.tocar(n), avisar: (ev, d) => this.aoEvento(ev, d) });
+    this.jogo.tutorial = new Tutorial(this.save);
     this.ui.esconder(); this.controles.ligar(true); this.som.musica('andar'); this.sincronizarTela();
   }
-  voltarAoTitulo() { this.jogo = null; this.controles.ligar(false); this.som.musica('titulo'); this.ui.mostrar('titulo'); }
+  encerrarAbandonada() { if (this.jogo && !this.jogo.fim) { aplicarFimDeRun(this.save, { ...this.jogo.resumo(), motivo: 'abandono' }); this.salvar(); } }
+  voltarAoTitulo() { this.encerrarAbandonada(); this.jogo = null; this.controles.ligar(false); this.som.musica('titulo'); this.ui.mostrar('titulo'); }
 
   aoEvento(ev, d) {
     if (ev === 'salvar') this.salvar();
+    else if (ev === 'abate') registrarVisto(this.save, d.tipo);
+    else if (ev === 'visto') registrarVisto(this.save, d);
+    else if (ev === 'dano') { if (this.save.config.vibracao) navigator.vibrate?.(45); }
     else if (ev === 'tela') this.sincronizarTela();
     else if (ev === 'fim') { const extra = aplicarFimDeRun(this.save, d); this.salvar(); this.controles.ligar(false); this.som.musica('fim'); setTimeout(() => this.ui.mostrar('fim', { ...d, ...extra }), d.motivo === 'morte' ? 900 : 200); }
+    for (const c of verificarConquistas(this.save, ev, d)) { this.salvar(); this.ui.aoEvento('conquista', c); }
+    if (ev === 'andar' || ev === 'chefeMorreu' || ev === 'missao') for (const id of verificarDeuses(this.save, { andar: ev === 'andar' ? d : 0, chefe: ev === 'chefeMorreu' })) { this.salvar(); this.ui.aoEvento('deus', id); }
     if (ev === 'andar' || ev === 'tela') this.render.ajustarQualidade();
     this.ui.aoEvento?.(ev, d);
   }
@@ -56,7 +72,7 @@ class App {
     if (j && !this.pausado) {
       this.acum += dt; let n = 0;
       while (this.acum >= PASSO && n < 4) { j.atualizar(PASSO, this.controles.ler()); this.acum -= PASSO; n++; }
-      if (n === 4) this.acum = 0; // aparelho lento: desacelera em vez de travar
+      j.tutorial.atualizar(j); if (n === 4) this.acum = 0; // aparelho lento: desacelera em vez de travar
     }
     if (j && !this.pausado && j.rodando) this.render.medir(dt);
     this.render.desenhar(j, dt, this.controles.joy);

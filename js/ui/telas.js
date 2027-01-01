@@ -12,19 +12,17 @@ const n = (v) => Math.floor(v).toLocaleString('pt-BR');
 const mult = (v) => '×' + v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const cores = (d) => `--cd:${d.cor};--cdc:${d.corClara}`;
 export const deusLiberado = (save, d) => progresso.deusLiberado?.(save, d.id) ?? !d.desbloqueio;
-const condicao = (d) => (typeof d.desbloqueio === 'string' ? d.desbloqueio : d.desbloqueio?.texto) || 'Este deus ainda não ouviu seu nome.';
+export const condicao = (d) => (typeof d.desbloqueio === 'string' ? d.desbloqueio : d.desbloqueio?.texto) || 'Este deus ainda não ouviu seu nome.';
 
 export function titulo(save) {
-  const runa = (d) => {
-    const r = RUNAS[d.runa]; if (!r) return '';
-    return runaLiberada(save, d.runa) ? `<span class="t-runa livre">Runa ${r.nome}</span>` : `<span class="t-runa">Runa<b>${IC.essencia}${PRECO_RUNA_TEMATICA}</b></span>`;
-  };
-  const deuses = ORDEM_PATROCINADORES.map((id) => PATROCINADORES[id]).filter((d) => deusLiberado(save, d));
+  const ir = (tela, ic, nome) => `<button data-acao="abrir" data-id="${tela}">${ic}<span>${nome}</span></button>`;
+  const deuses = ORDEM_PATROCINADORES.map((id) => PATROCINADORES[id]);
   return `<section class="tela t-titulo"><header>${logotipo()}<p>Suba a torre. Honre o pacto.</p></header>
     <button class="redondo t-mudo" data-acao="mudo" aria-label="Som">${save.config.mudo ? IC.mudo : IC.som}</button>
     <div class="t-base"><div class="t-numeros"><span>${IC.torre}<i>Recorde</i><b>${save.recordeAndar ? 'Andar ' + save.recordeAndar : 'Nenhum'}</b></span><span>${IC.essencia}<i>Essência</i><b data-essencia>${n(save.essencia)}</b></span></div>
-    <div class="t-deuses n${deuses.length}">${deuses.map((d) => `<button class="t-deus moldura" style="${cores(d)}" data-acao="comprar" data-id="${d.id}" aria-label="${d.nome}: favor ${save.favor[d.id] || 0}. Runa ${RUNAS[d.runa]?.nome} ${runaLiberada(save, d.runa) ? 'liberada' : 'selada, custa ' + PRECO_RUNA_TEMATICA + ' de essência'}">${emblema(d.id)}<strong>${d.nome}</strong><span class="t-favor">${IC.favor}Favor ${save.favor[d.id] || 0}</span>${runa(d)}</button>`).join('')}</div>
-    <button class="botao grande" data-acao="jogar">Jogar</button></div></section>`;
+    <div class="t-deuses">${deuses.map((d) => { const ok = deusLiberado(save, d), f = save.favor[d.id] || 0; return `<button class="t-deus${ok ? '' : ' selado'}" style="${cores(d)}" data-acao="favor" data-id="${d.id}" aria-label="${d.nome}: ${ok ? 'favor ' + f : 'selado. ' + condicao(d)}"><span class="t-emblema">${emblema(d.id)}</span><small>${ok ? IC.favor + f : IC.cadeado}</small></button>`; }).join('')}</div>
+    <button class="botao grande" data-acao="jogar">Jogar</button>
+    <nav class="t-menu">${ir('loja', IC.loja, 'Loja')}${ir('codex', IC.codex, 'Códex')}${ir('estatisticas', IC.feitos, 'Feitos')}${ir('config', IC.ajustes, 'Ajustes')}</nav></div></section>`;
 }
 
 export function pacto(save, sel, icones) {
@@ -32,13 +30,13 @@ export function pacto(save, sel, icones) {
   return `<section class="tela t-pacto"><div class="p-retratos"></div><div class="p-veu"></div>
     <button class="redondo p-voltar" data-acao="titulo" aria-label="Voltar ao título">${IC.voltar}</button>
     <div class="p-corpo"><div class="p-detalhe" aria-live="polite">${detalhePacto(save, sel, icones)}</div>
-    <div class="p-deuses ${todos.length > 3 ? 'muitos' : ''}" role="group" aria-label="Deuses">${todos.map((d) => { const ok = deusLiberado(save, d); return `<button class="p-deus moldura${ok ? '' : ' selado'}" style="${cores(d)}" data-acao="selecionar" data-id="${d.id}" aria-pressed="${d.id === sel}"><span class="p-emblema">${ok ? emblema(d.id) : IC.cadeado}</span><strong>${d.nome}</strong><small>${ok ? d.estilo : 'Selado'}</small></button>`; }).join('')}</div>
-    <button class="botao grande" data-acao="firmar">Firmar pacto</button></div></section>`;
+    <div class="p-deuses ${todos.length > 3 ? 'muitos' : ''}" role="group" aria-label="Deuses">${todos.map((d) => { const ok = deusLiberado(save, d); return `<button class="p-deus moldura${ok ? '' : ' selado'}" style="${cores(d)}" data-acao="selecionar" data-id="${d.id}" aria-pressed="${d.id === sel}"><span class="p-emblema">${emblema(d.id)}${ok ? '' : `<em>${IC.cadeado}</em>`}</span><strong>${d.nome}</strong><small>${ok ? d.estilo : 'Selado'}</small></button>`; }).join('')}</div>
+    <button class="botao grande" data-acao="firmar"${deusLiberado(save, PATROCINADORES[sel]) ? '' : ' disabled'}>Firmar pacto</button></div></section>`;
 }
 export function detalhePacto(save, id, icones) {
   const d = PATROCINADORES[id], m = MAGIAS[d.magia], r = RUNAS[d.runa], ok = deusLiberado(save, d);
   const linha = (ic, rot, txt) => `<li>${ic}<p><b>${rot}</b> ${txt}</p></li>`;
-  return `<div class="p-nome"><h2 style="color:${d.corClara}">${d.nome}</h2><p>${d.titulo}</p></div><blockquote>${d.falas.pacto}</blockquote>
+  return `<div class="p-nome"><h2 style="color:${d.corClara}">${d.nome}</h2><p>${d.titulo}</p></div>${ok ? `<blockquote>${d.falas.pacto}</blockquote>` : ''}
     <div class="p-painel moldura" style="${cores(d)}"><ul>${ok ? linha(icones.magia(d.magia), m.nome + '.', m.desc) + linha(IC.olho, 'Passiva.', d.passiva) + linha(IC.missao, 'Missão.', d.missaoTexto)
     + linha(icones.runa(d.runa), `Runa ${r.nome}.`, runaLiberada(save, d.runa) ? `${r.desc} <em>Liberada</em>` : 'Cumpra a missão para liberar.') : linha(IC.cadeado, 'Selado.', condicao(d))}</ul></div>`;
 }
@@ -65,7 +63,7 @@ export function chefe(j) {
   return deus(d, { rotulo: `Andar ${j.andar.n} vencido`, titulo: 'A torre oferece saída', fala: d.falas.chefe, corpo: `<div class="moldura caixa d-dois"><p><i>Leva agora</i><b>${IC.essencia}${n(j.essencia)}</b></p><p><i>Ganho se subir</i><b>${mult(j.multEssencia + BONUS_ESSENCIA_POR_CHEFE)}</b></p></div><p class="nota risco">Se cair depois daqui, a essência desta run se perde.</p>`,
     acoes: `<button class="botao sec" data-acao="sair">Sair da torre</button><button class="botao" data-acao="subir">Continuar subindo</button>` });
 }
-export const pausa = (j) => `<section class="tela t-pausa veu"><div class="moldura caixa"><small>Andar ${j.andar.n}</small><h2>Pausa</h2><p class="nota" data-aviso>Respire. A torre espera.</p></div><div class="acoes"><button class="botao sec" data-acao="sairTitulo">Voltar ao título</button><button class="botao grande" data-acao="continuar">Continuar</button></div></section>`;
+export const pausa = (j) => `<section class="tela t-pausa veu"><div class="moldura caixa"><small>Andar ${j.andar.n}</small><h2>Pausa</h2><p class="nota" data-aviso>Respire. A torre espera.</p></div><div class="acoes"><button class="botao sec" data-acao="sairTitulo">Voltar ao título</button><button class="botao sec" data-acao="reiniciar">Reiniciar run</button><button class="botao sec" data-acao="abrir" data-id="config">Configurações</button><button class="botao grande" data-acao="continuar">Continuar</button></div></section>`;
 
 export function fim(d) {
   const p = PATROCINADORES[d.patrono], saiu = d.motivo === 'saida', r = RUNAS[d.runaLiberada];
