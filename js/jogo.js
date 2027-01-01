@@ -190,5 +190,5 @@ export class Jogo {
   }
 }
 
-export const xpParaNivel = (n) => Math.round(5 + n * 4.5 + Math.pow(n, 1.75) * 0.9);
+export const xpParaNivel = (n) => Math.round(4 + n * 3.6 + Math.pow(n, 1.75) * 0.9);
 export const ehAndarDeChefe = (n) => n % ANDARES_POR_CHEFE === 0;

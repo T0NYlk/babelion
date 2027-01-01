@@ -15,7 +15,7 @@ export function botMover(j, mem) {
   for (let i = 0; i < j.projInimigos.n; i++) { const e = j.projInimigos.itens[i]; if (!e.vivo) continue; const dx = p.x - e.x, dy = p.y - e.y, d = Math.max(4, Math.hypot(dx, dy)); if (d < 130) { ax += dx / (d * d); ay += dy / (d * d); perto = Math.min(perto, d); } }
   for (let i = 0; i < j.telegraphs.n; i++) { const g = j.telegraphs.itens[i]; if (!g.vivo) continue; if (g.tipo === 'linha') { const c = Math.cos(g.ang), s = Math.sin(g.ang), rx = p.x - g.x, ry = p.y - g.y, ao = rx * c + ry * s, lat = -rx * s + ry * c; if (ao > -30 && ao < g.comp + 30 && Math.abs(lat) < g.larg / 2 + 30) { const k = lat >= 0 ? 0.12 : -0.12; ax += -s * k; ay += c * k; } } else { const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1; if (d < g.r + 25) { ax += dx / d * 0.1; ay += dy / d * 0.1; } } }
   const cx = ARENA.w / 2, cy = (ARENA.y0 + ARENA.y1) / 2;
-  if (mem.estilo === 'parado' && perto > 46) return { x: 0, y: 0 };
+  if (mem.estilo === 'parado' && perto > 30 && p.vida > p.vidaMax * 0.45 && !(j.telegraphs.n && perto < 400 && (ax || ay) && Math.hypot(ax, ay) > 0.09)) return { x: 0, y: 0 };
   // gravidade para o centro + órbita + gema mais próxima
   ax += (cx - p.x) * 0.00002; ay += (cy - p.y) * 0.00002;
   const bx = Math.min(p.x - ARENA.x0, ARENA.x1 - p.x), by = Math.min(p.y - ARENA.y0, ARENA.y1 - p.y);
@@ -41,7 +41,7 @@ export function botTela(j, log) {
 }
 export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar }) {
   const log = { telas: {}, andares: [], picoInimigos: 0, picoProj: 0, missaoAndar: 0 };
-  const j = new Jogo({ patronoId, save, semente, mods, avisar: (ev, d) => { if (ev === 'andar') { log.andares.push({ n: d, t: +(j?.tempo ?? 0).toFixed(0), vida: Math.round(j?.jogador.vida ?? 100), nivel: j?.nivel ?? 1 }); aoAndar?.(j, d); } if (ev === 'missao') log.missaoAndar = j.andar.n; } });
+  let j = null; j = new Jogo({ patronoId, save, semente, mods, avisar: (ev, d) => { if (ev === 'andar') { log.andares.push({ n: d, t: +(j?.tempo ?? 0).toFixed(0), vida: Math.round(j?.jogador.vida ?? 100), nivel: j?.nivel ?? 1 }); aoAndar?.(j, d); } if (ev === 'missao') log.missaoAndar = j.andar.n; } });
   const mem = { x: 0, y: 0, estilo: patronoId === 'amaterasu' ? 'parado' : 'anda' };
   while (!j.fim && j.tempo < tempoMax && j.andar.n <= andarMax) {
     if (j.telas.length) { botTela(j, log); continue; }

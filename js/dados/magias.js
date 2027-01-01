@@ -5,7 +5,7 @@ export const MAGIAS = {
     id: 'dardo', nome: 'Dardo Arcano', forma: 'projetil', cor: '#B79CFF', inicial: null,
     sing: 'dardo', plur: 'dardos', g: 'm',
     desc: 'Projétil rápido no inimigo mais próximo.',
-    base: { dano: 14, intervalo: 0.62, vel: 460, raio: 7, qtd: 1, perfura: 0, dur: 1.3, alcance: 480 },
+    base: { dano: 19, intervalo: 0.6, vel: 460, raio: 7, qtd: 1, perfura: 0, dur: 1.3, alcance: 480 },
   },
   nova: {
     id: 'nova', nome: 'Nova', forma: 'nova', cor: '#FF9E6B', inicial: null,
@@ -29,13 +29,13 @@ export const MAGIAS = {
     id: 'teia', nome: 'Teia Viva', forma: 'zona', cor: '#C9A6FF', inicial: 'anansi',
     sing: 'teia', plur: 'teias', g: 'f',
     desc: 'Teias no chão que prendem e desaceleram inimigos.',
-    base: { dano: 7, intervalo: 1.9, vel: 1, raio: 78, qtd: 1, perfura: 0, dur: 5.2, alcance: 330 },
+    base: { dano: 6, intervalo: 1.7, vel: 1, raio: 96, qtd: 1, perfura: 0, dur: 6, alcance: 330 },
   },
   circulo: {
     id: 'circulo', nome: 'Círculo Solar', forma: 'aura', cor: '#FFC74A', inicial: 'amaterasu',
     sing: 'círculo de luz', plur: 'círculos de luz', g: 'm',
     desc: 'Luz ao seu redor queima inimigos. Parado, o dano cresce; mover-se zera.',
-    base: { dano: 7, intervalo: 0.4, vel: 1, raio: 108, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
+    base: { dano: 9.5, intervalo: 0.4, vel: 1, raio: 122, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
   },
   laminas: {
     id: 'laminas', nome: 'Lâminas de Vento', forma: 'projetil', cor: '#5FF0DC', inicial: 'quetzalcoatl',
