@@ -12,6 +12,11 @@ const AREAS = {
   brasileira: { modo: [0, 2, 4, 6, 7, 9, 10], tom: 3, bpm: 1.12, harpa: 'triangle', dur: 0.5, bumbo: [0, 6, 8, 14], aro: [0, 3, 6, 10, 13], dens: 1.15 },
   grega: { modo: [0, 1, 3, 5, 7, 8, 10], tom: 0, bpm: 0.96, harpa: 'triangle', dur: 0.9, bumbo: [0, 7, 10], aro: [4, 12], dens: 1 },
   egipcia: { modo: [0, 1, 4, 5, 7, 8, 11], tom: -1, bpm: 0.94, harpa: 'sawtooth', dur: 0.6, vol: 0.4, bumbo: [0, 2, 8, 10], aro: [4, 6, 12], dens: 1 },
+  // zigurate: escala arábica grave e solene; bosque: dórico em roda; vulcão: pentatônica com tambores; inverno: menor harmônica lenta
+  mesopotamica: { modo: [0, 1, 4, 5, 7, 8, 10], tom: -4, bpm: 0.9, harpa: 'sawtooth', dur: 1.2, vol: 0.36, bumbo: [0, 5, 8], aro: [3, 11, 14], dens: 0.95 },
+  celta: { modo: [0, 2, 3, 5, 7, 9, 10], tom: 2, bpm: 1.06, harpa: 'triangle', dur: 1.25, bumbo: [0, 6, 12], aro: [3, 9, 15], dens: 1.2 },
+  polinesia: { modo: [0, 2, 4, 7, 9, 12, 14], tom: -1, bpm: 1.1, harpa: 'sine', dur: 0.55, vol: 1.1, bumbo: [0, 3, 4, 8, 11, 12], aro: [2, 6, 10, 14], dens: 1 },
+  eslava: { modo: [0, 2, 3, 5, 7, 8, 11], tom: -2, bpm: 0.86, harpa: 'square', dur: 1.3, vol: 0.3, bumbo: [0, 10], aro: [6, 14], dens: 0.85 },
   hindu: { modo: [0, 1, 4, 6, 7, 9, 11], tom: 1, bpm: 1, harpa: 'sawtooth', dur: 1.1, vol: 0.38, bumbo: [0, 3, 8, 10, 13], aro: [4, 7, 12, 15], dens: 1.15 },
 };
 
@@ -127,6 +132,13 @@ const SONS = {
   area: (s) => { s.tom(146.8, 2.2, { tipo: 'sine', vol: 0.24, eco: 0.8 }); s.tom(220, 1.8, { tipo: 'sine', vol: 0.13, t: 0.1, eco: 0.8 }); arp(s, [0, 4, 7], 0.2, { dur: 1.6, vol: 0.11, t: 0.25 }); },
   morte: (s) => { [7, 5, 4, 1, 0].forEach((g, i) => s.tom(nota(grau(g, 50)), 0.95, { tipo: 'triangle', vol: 0.26, t: i * 0.19, eco: 0.6 })); s.tom(73, 2, { tipo: 'sawtooth', para: 36, vol: 0.17 }); },
   vitoria: (s) => { arp(s, [0, 2, 4, 7, 9, 11, 14], 0.1, { dur: 1.4, vol: 0.2 }); },
+  pagina: (s, v) => { s.sopro(0.11, { f: 1700 * v, para: 3400, q: 0.8, vol: 0.13, ataque: 0.03 }); }, // folha virando
+  compra: (s) => { [0, 4, 7].forEach((g, i) => s.tom(nota(grau(g, 74)), 0.16, { tipo: 'triangle', vol: 0.11, t: i * 0.05 })); s.sopro(0.08, { f: 5200, q: 2, vol: 0.12, t: 0.1 }); },
+  troca: (s) => { s.sopro(0.22, { f: 900, para: 3000, vol: 0.18, ataque: 0.06 }); s.tom(520, 0.14, { para: 780, vol: 0.11, t: 0.05 }); },
+  evento: (s) => { s.tom(392, 0.9, { tipo: 'sine', vol: 0.17, eco: 0.6 }); s.tom(588, 0.8, { tipo: 'sine', vol: 0.11, t: 0.16, eco: 0.6 }); },
+  // chamado de sinos pequenos, duas vezes: nada mais no jogo soa tão agudo
+  mensageiro: (s) => { for (const t of [0, 0.34]) [2093, 2637, 3136].forEach((f, i) => { s.tom(f, 0.34, { tipo: 'sine', vol: 0.12, t: t + i * 0.055, eco: 0.7 }); s.tom(f * 2.01, 0.12, { tipo: 'sine', vol: 0.03, t: t + i * 0.055 }); }); },
+  fase: (s) => { s.tom(70, 0.8, { tipo: 'sawtooth', para: 120, vol: 0.26, ataque: 0.05 }); s.sopro(0.6, { f: 300, para: 2200, vol: 0.26, ataque: 0.25 }); s.tom(104, 0.4, { tipo: 'sine', para: 38, vol: 0.45, t: 0.5 }); },
   toque: (s, v) => { s.tom(620 * v, 0.06, { tipo: 'sine', vol: 0.12 }); },
   encaixe: (s, v) => { s.sopro(0.05, { f: 2600, q: 3, vol: 0.2 }); s.tom(440 * v, 0.13, { vol: 0.15, para: 660 }); s.tom(1320 * v, 0.3, { tipo: 'sine', vol: 0.08, t: 0.06 }); },
   confirma: (s) => { s.tom(nota(grau(0, 62)), 0.18, { vol: 0.15 }); s.tom(nota(grau(4, 62)), 0.4, { vol: 0.15, t: 0.07, eco: 0.4 }); },

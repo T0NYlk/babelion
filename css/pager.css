@@ -1,0 +1,17 @@
+/* Páginas horizontais (js/ui/pager.js). A altura vem de quem usa; cada página rola por dentro com .m-rola. */
+.pager{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;overflow:clip;touch-action:pan-y}
+.pg-trilho{display:flex;flex:1;min-height:0;will-change:transform}
+.pg-pagina{position:relative;flex:0 0 100%;min-width:0;min-height:0;display:flex;flex-direction:column}
+.pg-pagina.pg-longe{visibility:hidden}
+.pg-arrasta,.pg-arrasta *{cursor:grabbing}
+.pager button,.pager [role=button]{touch-action:pan-y}
+/* Abas: o fio dourado acompanha o dedo */
+.pg-abas{position:relative;display:flex;flex:none;border-bottom:1.5px solid #E8B84B55}
+.pg-abas [data-pg]{flex:1 1 0;min-width:0;min-height:48px;padding:0 4px;font-size:15px;color:var(--lilas);transition:color .2s}
+.pg-abas [data-pg][aria-selected=true]{color:#FFE3A0;font-weight:700}
+.pg-fio{position:absolute;left:0;bottom:-1.5px;height:3px;background:linear-gradient(90deg,transparent 8%,var(--dourado) 26%,#FFE3A0 50%,var(--dourado) 74%,transparent 92%);pointer-events:none}
+/* Pontos em losango */
+.pg-pontos{display:flex;justify-content:center;align-items:center;gap:10px;flex:none;height:20px;pointer-events:none}
+.pg-pontos i{width:7px;height:7px;rotate:45deg;background:#4A4178;transition:scale .2s,background-color .2s}
+.pg-pontos i.at{background:var(--dourado);scale:1.45}
+@media (prefers-reduced-motion:reduce){.pg-pontos i,.pg-abas [data-pg]{transition:none}}

@@ -35,7 +35,7 @@ const pasta = process.argv[3]; let url = process.argv[2], srv;
   if ((await estado()).tela === 'montagem') await tocar('#telas button:has-text("Voltar à torre")'); ok('missão aparece no andar 2; cumprir abre recompensa');
   // Chefe, continuar, sair
   await p.evaluate(() => { const j = app.jogo; j.irParaAndar(5); j.jogador.vida = j.jogador.vidaMax = 1e6; }); await espera(6000); await foto('chefe_luta'); assert.ok(await p.evaluate(() => !!app.jogo.chefe));
-  const limpar = async () => { for (let i = 0; i < 12; i++) { const t = (await estado()).tela; if (t === 'nivel') await tocar('.escolha'); else if (t === 'montagem') await tocar('#telas button:has-text("Voltar à torre")'); else return t; await espera(250); } };
+  const limpar = async () => { for (let i = 0; i < 12; i++) { let t = (await estado()).tela; if (!t) { await espera(2400); t = (await estado()).tela; } if (t === 'nivel') await tocar('.escolha'); else if (t === 'montagem') await tocar('#telas button:has-text("Voltar à torre")'); else return t; await espera(250); } };
   await p.evaluate(() => { const j = app.jogo; j.matar(j.chefe); }); await espera(300); await limpar(); assert.equal((await estado()).tela, 'chefe'); await espera(400); await foto('decisao'); await tocar('[data-acao=subir]'); await limpar(); assert.ok((await estado()).mult >= 1.5);
   await p.evaluate(() => { app.jogo.irParaAndar(10); app.jogo.matar(app.jogo.chefe); }); await espera(300); await limpar(); await tocar('[data-acao=sair]'); await espera(900); await foto('saida'); assert.equal((await estado()).tela, 'fim'); ok('chefe, continuar com ×1,5 e sair com a essência');
   const s1 = await p.evaluate(() => structuredClone(app.save)); assert.ok(s1.essencia > 0 && s1.recordeAndar === 10 && s1.favor.quetzalcoatl >= 19);

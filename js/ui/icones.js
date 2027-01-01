@@ -1,3 +1,4 @@
+import { ICONES_RUNAS3 } from './icones_runas3.js';
 // Ícones vetoriais próprios da interface (nada de emoji). Emblemas dos deuses em 64×64, utilitários em 24×24.
 const u = (d) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const c = (d) => `<path d="${d}" fill="currentColor" stroke="none"/>`;
@@ -34,6 +35,20 @@ export const IC = {
   // rosto encapuzado do caçador, para o medalhão do HUD
   cacador: '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 40C4 20 8 8 16 4l-2-3c10 0 21 8 21 39z" fill="var(--cd)"/><path d="M24 5c7 5 11 16 11 35H24z" fill="#0006"/><path d="M11 31c-2-13 3-19 10-20 7 2 10 9 8 19-3 5-14 6-18 1z" fill="#07041A" stroke="#E8B84B" stroke-width="1.800"/><path d="M14.500 20.500l5 2.500-1 3-4-2zM26.500 20.500l-4 2.500 .6 3 3.400-2z" fill="var(--cdc)"/></svg>',
 };
+
+// Eventos de andar: um desenho por tipo. Usados no anúncio, na tela de evento e no HUD.
+const EVENTO = {
+  altar: u(c('M12 1.500c1 3 4 4.200 4 7a4 4 0 0 1-8 0c0-2 1.300-2.700 1.600-4.500 1 .6 1.300 1.200 1.400 2C12 5 12.300 3.500 12 1.500z') + '<path d="M4 15h16l-2 3H6zM8 18v4M16 18v4M5 22h14"/>'),
+  mercador: u('<path d="M12 6c5 1 8 5 8 9.500C20 20 16.500 22 12 22s-8-2-8-6.500C4 11 7 7 12 6zM9 2h6l-1.500 4h-3z"/>' + c('M12 10.500l1.300 3.200 3.200 1.300-3.200 1.300L12 19.500l-1.300-3.200L7.500 15l3.200-1.300z')),
+  fonte: u('<path d="M3 14h18c0 4-3.500 6-9 6s-9-2-9-6zM9 22h6M12 14V8M12 8c0-3-5-3-5 1M12 8c0-3 5-3 5 1"/>' + c('M12 1.500c1.500 2 2 2.800 2 3.800a2 2 0 0 1-4 0c0-1 .5-1.800 2-3.800z')),
+  desafio: u('<path d="M4 3l12 12M20 3L8 15M3 16l5 5M21 16l-5 5M5 19l-2 2M19 19l2 2"/>' + c('M12 7.500l2.500 2.500-2.500 2.500L9.500 10z')),
+  tempestade: u('<circle cx="12" cy="12" r="6"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4.200 4.200l2 2M17.800 17.800l2 2M4.200 19.800l2-2M17.800 6.200l2-2"/>' + c('M9 6.800a6 6 0 1 0 8.500 7.400A7 7 0 0 1 9 6.800z')),
+  chuva: u(c('M7 2l2 4.500L7 11 5 6.500zM17 1l2 4.500-2 4.500-2-4.500zM12 9l2.500 5.500L12 20l-2.500-5.500z') + '<path d="M5 15v3M19 14v3M8 20v2M16 20v2"/>'),
+  portal: u('<path d="M12 2c5 0 8 4.500 8 10s-3 10-8 10-8-4.500-8-10S7 2 12 2z"/><path d="M12 7c2.500 0 4 2 4 5s-2 4.500-4 4.500-3-1.500-3-3.500 1-3 2.500-3 2 1 2 2"/>'),
+  mensageiro: u(c('M12 8.500l3 5.500-3 8-3-8z') + '<circle cx="12" cy="4.500" r="2.300"/><path d="M9.500 12C7 12 3 10.500 1.500 5.500c3 .2 6 1.500 8 4M14.500 12c2.500 0 6.500-1.500 8-6.500-3 .2-6 1.500-8 4M4 14.500c1.500.8 3 1 4.500.8M20 14.500c-1.500.8-3 1-4.500.8"/>'),
+};
+export const iconeEvento = (tipo) => EVENTO[tipo] || IC.missao;
+export const IC_CANTIL = u('<path d="M9 6h6v2.500c3 1 4.500 3.500 4.500 6.500 0 4.500-3 7-7.500 7s-7.500-2.500-7.500-7C4.500 12 6 9.500 9 8.500zM10 2.500h4V6h-4z"/>' + c('M12 11c2 2.500 3 3.800 3 5.200a3 3 0 0 1-6 0c0-1.400 1-2.700 3-5.200z'));
 
 const E = (d) => `<svg class="emblema" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
 const gira = (n, f) => Array.from({ length: n }, (_, i) => f(i * 2 * Math.PI / n, i)).join('');
@@ -159,7 +174,7 @@ export const ICONES_MAGIA = {
   beijoRio: T('M3 11c3-4 6-5 9-2.500C15 6 18 7 21 11c-3 5-6 7-9 7s-6-2-9-7z') + T('M3 11c4-.5 6 .8 9 .8s5-1.300 9-.8') + T('M12 1.500c1.800 2 1.800 4 0 4s-1.800-2 0-4z', 1),
 };
 const GENERICO = T('M12 2l8 10-8 10-8-10z') + C(12, 12, 2.5, 1);
-export const iconeRuna = (id) => svg(ICONES_RUNA[id] ?? GENERICO, 'icone icone-runa');
+export const iconeRuna = (id) => svg(ICONES_RUNA[id] ?? ICONES_RUNAS3[id] ?? GENERICO, 'icone icone-runa');
 export const iconeMagia = (id) => svg(ICONES_MAGIA[id] ?? GENERICO, 'icone icone-magia');
 
 // Título em letras geométricas próprias: traço dourado talhado, com miolo em losango no A e no O.

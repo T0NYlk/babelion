@@ -1,0 +1,57 @@
+// Telas fora do combate, com toque de verdade (CDP): deslize troca, rolagem rola, botão é botão, nada se sobrepõe.
+// Uso: node testes/telas.cjs [url]. Sem url, sobe um servidor local. Precisa de Playwright global.
+const { chromium } = require('playwright'), { spawn } = require('child_process'), assert = require('assert/strict'), path = require('path');
+const SAVE = { versao: 3, essencia: 99740, recordeAndar: 128, favor: { loki: 34, iansa: 160 }, runasLiberadas: [], melhorias: { vida: 1 }, vistos: [], conquistas: [], tutorial: ['mover', 'dash', 'montagem', 'escada'], ultimaFala: {}, encontros: {}, ultimaRun: { deus: 'quetzalcoatl', andar: 14, motivo: 'morte', comentada: true }, estat: { runs: 1234, mortes: 9, saidas: 4, abates: 5120, tempo: 20400, chefes: 9, missoes: {} } };
+let url = process.argv[2], srv, b; const ok = (t) => console.log('ok  ' + t);
+async function abrir(w, h, save = SAVE) {
+  const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true }), p = await c.newPage(), erros = []; p.on('pageerror', (e) => erros.push(e.message));
+  await p.addInitScript((s) => { if (!sessionStorage.x) { sessionStorage.x = 1; localStorage.setItem('torre-assiste-save-v1', JSON.stringify(s)); } }, save);
+  await p.goto(url); await p.waitForSelector('[data-acao=jogar]'); await p.waitForTimeout(500); const cdp = await c.newCDPSession(p);
+  const toque = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+  const arrastar = async (x0, y0, x1, y1, { passos = 9, ms = 16 } = {}) => { await toque('touchStart', x0, y0); for (let i = 1; i <= passos; i++) { await toque('touchMove', x0 + (x1 - x0) * i / passos, y0 + (y1 - y0) * i / passos); await p.waitForTimeout(ms); } await toque('touchEnd'); await p.waitForTimeout(480); };
+  return { p, c, erros, arrastar, nome: () => p.evaluate(() => app.ui.nome) };
+}
+(async () => {
+  if (!url) { srv = spawn('python3', ['-m', 'http.server', '8307'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 900)); url = 'http://localhost:8307/'; }
+  b = await chromium.launch();
+  // 1) Início: nada cortado, nada por cima de nada
+  for (const [w, h] of [[390, 844], [360, 640], [320, 568]]) {
+    const { p, c, erros } = await abrir(w, h);
+    const r = await p.evaluate(() => {
+      const ret = (e) => { const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, r: q.right, b: q.bottom }; }, rola = document.querySelector('.in-rola'), falhas = [];
+      const bate = (a, c) => a.x < c.r - 1 && c.x < a.r - 1 && a.y < c.b - 1 && c.y < a.b - 1, um = (s) => document.querySelector(s);
+      const blocos = ['.in-palco .logo', '.in-palco header p', '.in-palco .t-mudo', '.in-numeros li:nth-child(1)', '.in-numeros li:nth-child(2)', '.in-numeros li:nth-child(3)', '.in-obj', '.in-deuses .pager', '.in-favor'].map((s) => [s, ret(um(s))]);
+      blocos.forEach(([s, a], i) => { if (a.x < -1 || a.r > innerWidth + 1) falhas.push('sai da tela: ' + s); blocos.slice(i + 1).forEach(([t, c]) => { if (bate(a, c)) falhas.push(s + ' x ' + t); }); });
+      const pe = ret(um('.in-pe')), barra = ret(um('.cs-barra')), area = ret(rola); if (bate(pe, barra)) falhas.push('jogar x barra'); if (area.b > pe.y + 1) falhas.push('conteúdo x jogar'); if (barra.b > innerHeight + 1) falhas.push('barra cortada');
+      for (const e of document.querySelectorAll('.in-numeros b,.in-numeros span,.in-obj strong,.in-obj p,.in-jogar,.cs-barra span')) if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') falhas.push('texto cortado: ' + e.textContent);
+      if (rola.scrollWidth > rola.clientWidth + 1) falhas.push('rola de lado'); rola.scrollTop = 1e5; if (ret(um('.in-favor')).b > pe.y + 1) falhas.push('fim do conteúdo inalcançável'); return falhas;
+    });
+    assert.deepEqual(r, [], `${w}x${h}`); assert.deepEqual(erros, []); await c.close(); ok(`início ${w}x${h}: sem sobreposição nem corte`);
+  }
+  const { p, erros, arrastar, nome } = await abrir(360, 640);
+  // 2) Casca: horizontal troca e a barra acompanha; vertical rola e não troca
+  await arrastar(300, 110, 60, 116); assert.equal(await nome(), 'loja'); assert.equal(await p.locator('.cs-barra [aria-selected=true]').textContent(), 'Loja'); ok('deslizar leva do Início à Loja e a barra acompanha');
+  const y = () => p.evaluate(() => document.querySelector('.cs-loja .m-rola').scrollTop); await arrastar(180, 500, 190, 200); assert.ok(await y() > 150, 'rolou ' + await y()); assert.equal(await nome(), 'loja'); ok('arrasto vertical rola a loja sem trocar de página');
+  // 3) Botão: arrastar por cima não compra; tocar compra
+  await p.evaluate(() => { document.querySelector('.cs-loja .m-rola').scrollTop = 0; }); await p.waitForTimeout(300); const bt = await p.locator('.cs-loja [data-acao=melhorar]').first().boundingBox(), cx = bt.x + bt.width / 2, cy = bt.y + bt.height / 2, nv = () => p.evaluate(() => app.save.melhorias.vida);
+  await arrastar(cx, cy, cx - 34, cy); assert.equal(await nv(), 1); assert.equal(await nome(), 'loja'); await p.touchscreen.tap(cx, cy); await p.waitForTimeout(300); assert.equal(await nv(), 2); ok('botão não dispara depois de arrastar e funciona ao toque');
+  assert.equal(await p.evaluate(async () => { const { RUNAS } = await import('./js/dados/runas.js'); return [...document.querySelectorAll('.cs-loja [data-acao=comprar]')].filter((e) => RUNAS[e.dataset.id].deus).length; }), 0); ok('nenhuma runa de deus à venda');
+  // 4) Aninhado: o de dentro consome até a ponta, depois o de fora assume
+  await p.locator('.cs-barra button', { hasText: 'Feitos' }).tap(); await p.waitForTimeout(500); const sub = () => p.evaluate(() => document.querySelector('.cs-estatisticas [data-sub]').pager.indice);
+  await arrastar(300, 300, 60, 300); assert.equal(await sub(), 1); assert.equal(await nome(), 'estatisticas'); await arrastar(300, 300, 60, 300); assert.equal(await nome(), 'config'); ok('páginas aninhadas: dentro primeiro, na ponta passa para fora');
+  // 5) Carrossel: deslizar escolhe, tocar abre o pacto naquele deus; no pacto, deslizar troca o deus
+  await p.locator('.cs-barra button', { hasText: 'Início' }).tap(); await p.waitForTimeout(500); await p.evaluate(() => { document.querySelector('.in-rola').scrollTop = 1e5; }); await p.waitForTimeout(200); const car = await p.locator('.in-deuses .pager').boundingBox(), fav = () => p.locator('.in-favor').textContent(), antes = await fav();
+  await arrastar(230, car.y + 35, 120, car.y + 35, { ms: 30 }); assert.equal(await nome(), 'titulo'); assert.notEqual(await fav(), antes); ok('carrossel dos deuses desliza sem trocar de tela');
+  const id = await p.locator('.in-deus.at').getAttribute('data-id'); await p.locator('.in-deus.at').tap(); await p.waitForTimeout(700); assert.equal(await nome(), 'pacto'); assert.equal(await p.evaluate(() => app.ui.sel), id);
+  await arrastar(280, 120, 80, 124); const outro = await p.evaluate(() => app.ui.sel); assert.notEqual(outro, id); assert.equal(await p.locator('.p-deus[aria-pressed=true]').getAttribute('data-id'), outro); ok('tocar num deus abre o pacto nele; deslizar no pacto troca o deus');
+  // 6) Ajustes na pausa não perde a run; fim em três páginas
+  await p.evaluate(() => { app.novaRun('loki'); const j = app.jogo; j.telas.length = 0; app.sincronizarTela(); app.ui.pausar(); }); await p.waitForTimeout(400); await p.locator('#telas [data-id=config]').tap(); await p.waitForTimeout(400); assert.equal(await nome(), 'config'); await p.locator('#telas [data-acao=voltar]').tap(); await p.waitForTimeout(300); assert.equal(await nome(), 'pausa'); assert.ok(await p.evaluate(() => !!app.jogo && !app.jogo.fim)); ok('ajustes abre da pausa e volta à mesma run');
+  await p.evaluate(() => { app.ui.alternarPausa(); app.jogo.telas.length = 0; app.jogo.terminar('morte'); }); await p.waitForFunction(() => app.ui.nome === 'fim'); await p.waitForTimeout(700); const pg = () => p.locator('.t-fim .pg-abas [aria-selected=true]').textContent();
+  assert.equal(await pg(), 'Resumo'); await arrastar(300, 380, 60, 380); assert.equal(await pg(), 'Dano por magia'); await arrastar(300, 380, 60, 380); assert.equal(await pg(), 'Missão e favor'); ok('resumo da run desliza pelas três páginas');
+  // 7) Nível e eventos cabem em 320×568
+  const q = await abrir(320, 568); await q.p.evaluate(() => { app.novaRun('loki'); const j = app.jogo; j.rerolls = 2; j.ganharXp(j.xpProx); }); await q.p.waitForTimeout(500);
+  const cabe = (n) => q.p.evaluate(() => { const s = document.querySelector('.t-nivel'), e = [...s.querySelectorAll('.escolha,.n-trocar,h2')].map((x) => x.getBoundingClientRect()); return { topo: Math.min(...e.map((r) => r.top)), base: Math.max(...e.map((r) => r.bottom)), sobra: s.scrollHeight - s.clientHeight }; }).then((r) => assert.ok(r.topo >= 0 && r.base <= 568 && r.sobra <= 1, n + JSON.stringify(r)));
+  await cabe('nível'); await q.p.locator('[data-acao=trocar]').tap(); await q.p.waitForTimeout(500); assert.match(await q.p.locator('[data-acao=trocar]').textContent(), /\(1\)/); await cabe('nível trocado');
+  for (const t of ['mercador', 'altar', 'fonte']) { await q.p.evaluate(async (t) => { const E = await import('./js/eventos.js'), j = app.jogo; j.telas.length = 0; j.concluirTela(); j.essencia = 45; j.irParaAndar(3); j.telas.length = 0; j.concluirTela(); j.jogador.vida = 80; E.iniciarEvento(j, t); j.jogador.x = j.evento.x; j.jogador.y = j.evento.y; }, t); await q.p.waitForFunction(() => app.ui.nome === 'evento', null, { timeout: 9000 }); await q.p.waitForTimeout(400); await cabe(t); }
+  ok('nível (com trocar opções) e eventos cabem em 320x568'); assert.deepEqual([...erros, ...q.erros], []); ok('sem erros de página');
+})().catch((e) => { console.error(e); process.exitCode = 1; }).finally(async () => { await b?.close(); srv?.kill(); });
