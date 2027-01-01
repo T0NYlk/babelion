@@ -85,6 +85,7 @@ export class Jogo {
   chefeMorreu(e) {
     this.chefesMortos++; this.chefe = null; this.hitstop = 0.12; this.tremor = 1;
     for (let i = 0; i < this.inimigos.n; i++) { const o = this.inimigos.itens[i]; if (o.vivo && o !== e) { o.vivo = false; this.explodirParticulas(o.x, o.y, '#E8B84B', 5); } }
+    for (let i = 0; i < this.gemas.n; i++) { const g = this.gemas.itens[i]; if (g.vivo && g.tipo === 'essencia') { g.vivo = false; this.ganharEssencia(g.valor); } } // entra já na conta da decisão
     this.projInimigos.limpar(); this.telegraphs.limpar(); this.som('chefeMorre'); this.avisar('chefeMorreu', e.tipo);
     this.abrirEscada(); this.pedirTela('chefe'); // decisão: sair ou continuar
   }
