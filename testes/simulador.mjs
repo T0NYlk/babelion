@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { Jogo } from '../js/jogo.js';
 import { savePadrao } from '../js/save.js';
 import { gerarEscolhas, aplicarEscolha, gerarRecompensas, aplicarRecompensa } from '../js/escolhas.js';
+import { aceitarMissao } from '../js/patrocinadores.js';
 import { aplicarAltar } from '../js/eventos.js';
 import { tentarDash } from '../js/jogador.js';
 import { ARENA, ESCADA } from '../js/config.js';
@@ -22,7 +23,7 @@ export function botMover(j, mem) {
   const bx = Math.min(p.x - ARENA.x0, ARENA.x1 - p.x), by = Math.min(p.y - ARENA.y0, ARENA.y1 - p.y);
   if (bx < 120) ax += (p.x < cx ? 1 : -1) * 0.03 * (1 - bx / 120); if (by < 120) ay += (p.y < cy ? 1 : -1) * 0.03 * (1 - by / 120);
   const rx = p.x - cx, ry = p.y - cy, rm = Math.hypot(rx, ry) || 1; ax += -ry / rm * 0.006; ay += rx / rm * 0.006;
-  let g0 = null, gd = 260; for (let i = 0; i < j.gemas.n; i++) { const g = j.gemas.itens[i]; if (!g.vivo) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < gd) { gd = d; g0 = g; } }
+  let g0 = null, gd = 260; for (let i = 0; i < j.gemas.n; i++) { const g = j.gemas.itens[i]; if (!g.vivo) continue; const d = Math.hypot(g.x - p.x, g.y - p.y); if (d < gd) { gd = Math.max(1, d); g0 = g; } }
   if (g0 && perto > 40) { ax += (g0.x - p.x) / gd * 0.014; ay += (g0.y - p.y) / gd * 0.014; }
   const m = Math.hypot(ax, ay) || 1; mem.x = mem.x * 0.75 + ax / m * 0.25; mem.y = mem.y * 0.75 + ay / m * 0.25; const q = Math.hypot(mem.x, mem.y) || 1;
   if (perto < 16 && p.cargas > 0 && p.invT <= 0) tentarDash(j, mem.x, mem.y);
@@ -31,17 +32,17 @@ export function botMover(j, mem) {
 const PREF = ['magia', 'runa', 'aprimorar', 'cura', 'essencia', 'bencao', 'desafio'];
 export function botTela(j, log) {
   const t = j.telas[0];
-  if (t.nome === 'nivel') {
+  if (t.nome === 'missao') aceitarMissao(j, log.dif); else if (t.nome === 'nivel') {
     const ops = gerarEscolhas(j), ferido = j.jogador.vida < j.jogador.vidaMax * 0.4;
     const e = (ferido && ops.find((o) => o.tipo === 'cura')) || [...ops].sort((a, b) => PREF.indexOf(a.tipo) - PREF.indexOf(b.tipo))[0]; aplicarEscolha(j, e);
     for (let m = 0; m < j.magias.length && j.runas.length; m++) for (let s = 0; s < 3 && j.runas.length; s++) if (!j.magias[m].slots[s]) j.encaixar(m, s, 0);
-  } else if (t.nome === 'recompensa') aplicarRecompensa(j, gerarRecompensas(j)[j.jogador.vida < 50 ? 1 : 0]);
+  } else if (t.nome === 'recompensa') { if (!t.dados.dificil) aplicarRecompensa(j, gerarRecompensas(j)[j.jogador.vida < 50 ? 1 : 0]); }
   else if (t.nome === 'chefe') j.continuarSubindo();
   else if (t.nome === 'altar') aplicarAltar(j, t.dados.ops[t.dados.ops.length - 1]);
   log.telas[t.nome] = (log.telas[t.nome] || 0) + 1; j.concluirTela();
 }
-export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar }) {
-  const log = { telas: {}, andares: [], picoInimigos: 0, picoProj: 0, missaoAndar: 0 };
+export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar, dif = 'facil' }) {
+  const log = { dif, telas: {}, andares: [], picoInimigos: 0, picoProj: 0, missaoAndar: 0 };
   let j = null; j = new Jogo({ patronoId, save, semente, mods, avisar: (ev, d) => { if (ev === 'andar') { log.andares.push({ n: d, t: +(j?.tempo ?? 0).toFixed(0), vida: Math.round(j?.jogador.vida ?? 100), nivel: j?.nivel ?? 1 }); aoAndar?.(j, d); } if (ev === 'missao') log.missaoAndar = j.andar.n; } });
   const mem = { x: 0, y: 0, estilo: patronoId === 'amaterasu' ? 'parado' : 'anda' };
   while (!j.fim && j.tempo < tempoMax && j.andar.n <= andarMax) {
@@ -53,7 +54,9 @@ export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const N = +process.argv[2] || 6, max = +process.argv[3] || 20;
+  const so = process.argv[5]?.split(','); // 4º argumento: só estes deuses
   for (const id of ORDEM_PATROCINADORES) {
+    if (so && !so.includes(id)) continue;
     const rs = Array.from({ length: N }, (_, i) => simular({ patronoId: id, semente: 100 + i * 7, andarMax: max }));
     const med = (f) => { const a = rs.map(f).sort((x, y) => x - y); return a[a.length >> 1]; };
     console.log(`${id.padEnd(13)} andares: ${rs.map((r) => r.andar).join(',')} | mediana ${med((r) => r.andar)} | tempo ${(med((r) => r.tempo) / 60).toFixed(1)} min | nível ${med((r) => r.nivel)} | pico ${Math.max(...rs.map((r) => r.picoInimigos))} inimigos, ${Math.max(...rs.map((r) => r.picoProj))} projéteis | missão em ${rs.filter((r) => r.missao).length}/${N} (andar ${rs.map((r) => r.missaoAndar || '-').join(',')})`);

@@ -2,6 +2,7 @@
 // j.evento = null | { tipo, x, y, r, estado:'espera'|'ativo'|'feito', t, progresso:0..1, premio }
 import { ARENA } from './config.js';
 import { RUNAS } from './dados/runas.js';
+import { INIMIGOS } from './dados/inimigos.js';
 import { criarInimigo } from './inimigos.js';
 import { sortearRuna } from './escolhas.js';
 import { curar } from './jogador.js';
@@ -36,17 +37,18 @@ export function iniciarEvento(j, tipo = null) {
   j.evento = { tipo, x, y: j.rng.entre(400, 760), r: 44, estado: 'espera', t: 0, progresso: 0, premio: '' };
 }
 
+const daArea = (j, ...papeis) => { for (const p of papeis) { const id = j.andar.area.inimigos.find((i) => INIMIGOS[i].papel === p); if (id) return id; } return 'perseguidor'; };
 function ativar(j, ev) {
   if (ev.tipo === 'altar') { ev.estado = 'feito'; j.pedirTela('altar', { ops: gerarAltar(j) }); }
   else if (ev.tipo === 'bau') {
-    const e = criarInimigo(j, 'brutamontes', ev.x + (ev.x < ARENA.w / 2 ? 160 : -160), ev.y, { elite: true }); if (!e) return; // arena lotada: tenta de novo
+    const e = criarInimigo(j, daArea(j, 'pesado', 'medio'), ev.x + (ev.x < ARENA.w / 2 ? 160 : -160), ev.y, { elite: true }); if (!e) return; // arena lotada: tenta de novo
     e.evento = true; e.nasce = 1; e.vida = e.vidaMax *= 0.6; ev.estado = 'ativo';
   } else {
-    const n = 20 + Math.min(20, j.andar.n * 2), vel = Math.round(n * 0.35);
-    for (let i = 0; i < n; i++) j.andar.fila.push({ tipo: i < vel ? 'veloz' : 'perseguidor', elite: i === 0, evento: true }); // o fim da fila surge primeiro
+    const n = 20 + Math.min(20, j.andar.n * 2), vel = Math.round(n * 0.35), leve = daArea(j, 'leve');
+    for (let i = 0; i < n; i++) j.andar.fila.push({ tipo: i < vel ? 'veloz' : i < vel + 3 ? leve : 'perseguidor', elite: i === 0, evento: true }); // o fim da fila surge primeiro
     ev.estado = 'ativo';
   }
-  j.som('missao'); j.avisar('evento', ev);
+  j.som('feito'); j.avisar('evento', ev);
 }
 
 function premiar(j, ev) {
@@ -55,7 +57,7 @@ function premiar(j, ev) {
   if (runa) { j.ganharRuna(runa); ev.premio = `Runa ${RUNAS[runa].nome}`; }
   if (dobro || !runa) { const v = dobro ? 30 + 8 * n : 15 + 4 * n; j.ganharEssencia(v); ev.premio += `${runa ? ' e ' : ''}+${v} essência`; }
   if (dobro) curar(j, j.jogador.vidaMax * 0.25);
-  j.texto(j.jogador.x, j.jogador.y - 52, ev.premio, '#E8B84B', 1.1); j.efeito('nivel', ev.x, ev.y, 80, 0.6, '#E8B84B'); j.som('missao'); j.avisar('evento', ev);
+  j.texto(j.jogador.x, j.jogador.y - 52, ev.premio, '#E8B84B', 1.1); j.efeito('nivel', ev.x, ev.y, 80, 0.6, '#E8B84B'); j.som('feito'); j.avisar('evento', ev);
 }
 
 export function atualizarEvento(j, dt) {

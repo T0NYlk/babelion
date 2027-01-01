@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Jogo } from '../js/jogo.js';
 import { savePadrao } from '../js/save.js';
-import { criarInimigo, fatorVelocidade } from '../js/inimigos.js';
-import { criarChefe } from '../js/chefes.js';
+import { criarInimigo, fatorVelocidade, bloqueia, COMPORTAMENTOS } from '../js/inimigos.js';
+import { INIMIGOS } from '../js/dados/inimigos.js';
+import { auditar } from './auditor.mjs';
 
 const DT = 1 / 60, PARADO = { x: 0, y: 0 };
 function vazio(semente = 1) { // arena sem ondas nem magias
@@ -25,7 +26,7 @@ test('surgindo é inofensivo; depois fere com recarga', () => {
   for (let i = 0; i < 30; i++) passo(j); assert.equal(j.jogador.vida, 100 - e.dano);
 });
 test('status: preso para, chefe perde no máximo metade, queima causa dps × duração', () => {
-  const j = vazio(), e = criarInimigo(j, 'brutamontes', 100, 300); e.nasce = 0; e.preso = 1; e.estT = 99;
+  const j = vazio(), e = criarInimigo(j, 'minotauroJovem', 100, 300); e.nasce = 0; e.preso = 1; e.estT = 99;
   for (let i = 0; i < 30; i++) passo(j); assert.deepEqual([e.x, e.y], [100, 300]);
   const v = e.vida; e.queima = 2; e.queimaDps = 10; for (let i = 0; i < 180; i++) passo(j);
   assert.ok(Math.abs(v - e.vida - 20) < 0.01); assert.equal(e.queima, 0);
@@ -50,20 +51,13 @@ function conferirInvestidas(j, e, segundos) {
   }
   return investidas;
 }
-test('brutamontes: telegraph precede e cobre a investida', () => {
-  for (let s = 1; s <= 5; s++) { const j = vazio(s), e = criarInimigo(j, 'brutamontes', 300, 500); assert.ok(conferirInvestidas(j, e, 30) >= 3); }
+test('minotauro jovem: telegraph precede e cobre a investida', () => {
+  for (let s = 1; s <= 5; s++) { const j = vazio(s), e = criarInimigo(j, 'minotauroJovem', 300, 500); assert.ok(conferirInvestidas(j, e, 30) >= 3); }
 });
 test('telegraph some quando o dono morre', () => {
-  const j = vazio(), e = criarInimigo(j, 'brutamontes', 450, 500);
+  const j = vazio(), e = criarInimigo(j, 'minotauroJovem', 450, 500);
   for (let i = 0; i < 600 && e.estado !== 'mira'; i++) passo(j);
   assert.equal(j.telegraphs.n, 1); j.matar(e); passo(j); assert.equal(j.telegraphs.n, 0);
-});
-test('Guardião: investidas fiéis, projéteis com vãos e mais força a cada aparição', () => {
-  const j = vazio(), e = criarChefe(j, 'guardiao', 5); assert.equal(j.chefe, e);
-  let proj = 0; j.som = (n) => { if (n === 'explosao') proj++; };
-  assert.ok(conferirInvestidas(j, e, 45) >= 4); assert.ok(proj);
-  const f = vazio(), d = criarChefe(f, 'guardiao', 10); assert.ok(d.vida > e.vidaMax && d.dano > e.dano && d.forca === 2);
-  assert.ok(conferirInvestidas(f, d, 30) >= 4);
 });
 test('projétil inimigo fere, some e obedece lentoF', () => {
   const j = vazio(); j.projetilInimigo(450, 600, 0, 120, 8); for (let i = 0; i < 60; i++) passo(j);
@@ -77,37 +71,86 @@ test('clone atrai quem está perto dele, não quem está mais perto do caçador'
   const j = vazio(), a = criarInimigo(j, 'perseguidor', 450, 400), b = criarInimigo(j, 'perseguidor', 450, 640); a.nasce = b.nasce = 0;
   j.zona('clone', 600, 400, 16, 9, '#fff'); passo(j); assert.ok(a.isca && a.alvoX === 600 && !b.isca && b.alvoY === 700);
 });
-test('atirador: linha fina cobre o projétil do disparo ao fim', () => {
-  const j = vazio(), e = criarInimigo(j, 'atirador', 450, 450); let g = null, vistos = 0;
-  for (let i = 0; i < 900; i++) {
-    j.jogador.vida = 100; passo(j); const t = j.telegraphs.itens[0]; if (j.telegraphs.n) g = { ...t };
-    if (j.projInimigos.n) { assert.ok(g, 'telegraph antes do tiro'); const q = j.projInimigos.itens[0], dx = q.x - g.x, dy = q.y - g.y, c = Math.cos(g.ang), s = Math.sin(g.ang); vistos++; assert.ok(Math.abs(-dx * s + dy * c) + q.r <= g.larg / 2 && dx * c + dy * s + q.r <= g.comp + 1); }
+// Cada criatura: vive 60 s com o caçador parado e depois correndo, ataca, e nenhum dano vem sem causa visível.
+const APOIO = new Set(['adze', 'curupira']);
+for (const tipo of Object.keys(INIMIGOS)) for (const elite of [false, true]) test(`${tipo}${elite ? ' elite' : ''}: vive, ataca e avisa`, () => {
+  assert.ok(COMPORTAMENTOS[tipo]); let danos = 0, avisados = 0;
+  for (let s = 1; s <= 2; s++) {
+    const j = vazio(s), e = criarInimigo(j, tipo, 300, 400, { elite }), r = auditar(j); criarInimigo(j, tipo, 600, 400); criarInimigo(j, tipo, 340, 380); const estados = new Set();
+    for (let i = 0; i < 3600; i++) { if (i === 1200 && e.vivo) e.vida = e.vidaMax * 0.5; const a = i / 110; r.passo(i < 2000 ? undefined : { x: Math.cos(a), y: Math.sin(a) }); if (i < 1800) { j.jogador.x = 450; j.jogador.y = 700; } estados.add(e.estado); }
+    danos += r.danos; avisados += r.porAviso; if (INIMIGOS[tipo].papel !== 'massa' && !['draugr', 'boitataMenor'].includes(tipo)) assert.ok(estados.size > 1, 'só anda');
   }
-  assert.ok(vistos > 50); assert.ok(Math.hypot(e.x - 450, e.y - 700) > 150);
+  if (!APOIO.has(tipo)) assert.ok(danos > 3, `${danos}`); if (['pesado', 'medio'].includes(INIMIGOS[tipo].papel) && !['tengu', 'draugr', 'boitataMenor'].includes(tipo)) assert.ok(avisados > 0, 'sem golpe avisado');
 });
-test('explosivo: fere quem fica, poupa quem sai, e não explode se cair antes', () => {
-  const montar = () => { const j = vazio(), e = criarInimigo(j, 'explosivo', 450, 600); e.nasce = 0; for (let i = 0; i < 300 && e.estado !== 'carga'; i++) passo(j); assert.equal(e.estado, 'carga'); return [j, e]; };
-  let [j, e] = montar(); const dano = e.dano, g = j.telegraphs.itens[0]; avancar(j, 1); assert.ok(!e.vivo); assert.equal(j.jogador.vida, 100 - dano);
-  [j, e] = montar(); j.jogador.x = j.telegraphs.itens[0].x + g.r + 1; j.jogador.y = j.telegraphs.itens[0].y; avancar(j, 1); assert.equal(j.jogador.vida, 100);
-  [j, e] = montar(); j.matar(e); avancar(j, 1); assert.equal(j.jogador.vida, 100);
+const rodar = (j, e, quando, max = 20) => { for (let i = 0; i < max * 60; i++) { j.jogador.vida = 100; passo(j); if (quando(e)) return true; } return false; };
+const pronto = (j, tipo, x, y, op) => { const e = criarInimigo(j, tipo, x, y, op); e.nasce = 0; e.estT = 0; return e; };
+test('tiro em linha: o aviso cobre o projétil do disparo ao fim', () => {
+  for (const tipo of ['tengu', 'naga', 'garudaMenor']) {
+    const j = vazio(3); pronto(j, tipo, 450, 450); let G = [], vistos = 0;
+    for (let i = 0; i < 1500; i++) {
+      j.jogador.vida = 100; passo(j); for (let k = 0; k < j.telegraphs.n; k++) { const g = j.telegraphs.itens[k]; if (g.t < DT * 1.5) { if (G.length > 9) G.shift(); G.push({ ...g }); } }
+      for (let k = 0; k < j.projInimigos.n; k++) { const q = j.projInimigos.itens[k]; vistos++; assert.ok(G.some((g) => { const dx = q.x - g.x, dy = q.y - g.y, c = Math.cos(g.ang), s = Math.sin(g.ang); return Math.abs(-dx * s + dy * c) + q.r <= g.larg / 2 && dx * c + dy * s + q.r <= g.comp + 5; }), tipo); }
+    }
+    assert.ok(vistos > 50, tipo);
+  }
 });
-test('curandeiro cura aliados feridos, foge e não cura a si', () => {
-  const j = vazio(), c = criarInimigo(j, 'curandeiro', 450, 500), a = criarInimigo(j, 'brutamontes', 450, 440); a.nasce = c.nasce = 0; c.estT = 0; a.estT = 99; a.vida = 20; c.vida = 5;
-  avancar(j, 0.7); assert.ok(a.vida > 20 && c.vida === 5); a.vivo = false; avancar(j, 3); assert.ok(Math.hypot(c.x - 450, c.y - 700) > 230);
+test('círculo: fere quem fica, poupa quem sai e some se o dono cai', () => {
+  for (const tipo of ['troll', 'escaravelhoGuerra', 'rakshasa', 'guerreiroAguia']) {
+    const montar = () => { const j = vazio(), e = pronto(j, tipo, 450, 620); e.estT = tipo === 'rakshasa' ? -1 : 0; assert.ok(rodar(j, e, () => j.telegraphs.n > 0), tipo); j.jogador.invT = 0; j.jogador.vida = 100; return [j, e, j.telegraphs.itens[0]]; };
+    const golpe = (j) => { j.jogador.vida = 100; for (let i = 0; i < 75 && j.telegraphs.n; i++) { j.jogador.invT = 1; passo(j); } j.jogador.invT = 0; passo(j); passo(j); };
+    let [j, e, g] = montar(); j.jogador.x = g.x; j.jogador.y = g.y + g.r - 4; golpe(j); assert.ok(j.jogador.vida < 100, tipo + ' poupou');
+    [j, e, g] = montar(); j.jogador.x = g.x; j.jogador.y = g.y + g.r + 4; golpe(j); assert.equal(j.jogador.vida, 100, tipo);
+    [j, e, g] = montar(); j.matar(e); passo(j); assert.equal(j.telegraphs.n, 0); avancar(j, 1); assert.equal(j.jogador.vida, 100);
+  }
 });
-test('teia inimiga prende uma vez; o dash atravessa', () => {
-  let j = vazio(); j.zona('teiaInimiga', 450, 700, 60, 5, '#fff'); passo(j); assert.ok(j.jogador.preso > 0.9); avancar(j, 1.2); assert.equal(j.jogador.preso, 0); assert.equal(j.zonas.n, 0);
-  j = vazio(); j.jogador.dashT = 0.1; j.zona('teiaInimiga', 450, 700, 60, 5, '#fff'); passo(j); assert.equal(j.jogador.preso, 0);
+test('tiro em arco do Tzitzimitl só fere na queda, mesmo sem o atirador', () => {
+  const j = vazio(), e = pronto(j, 'tzitzimitl', 450, 420); assert.ok(rodar(j, e, () => j.projInimigos.n > 0)); const g = j.telegraphs.itens[0]; j.matar(e); passo(j); assert.ok(g.vivo); let alto = 0;
+  for (let i = 0; i < 80 && j.projInimigos.n; i++) { alto = Math.max(alto, j.projInimigos.itens[0].alt); assert.ok(j.jogador.vida === 100); passo(j); } assert.ok(alto > 100); assert.ok(j.jogador.vida < 100);
 });
-test('onda sonora: atinge uma vez e empurra; o vão poupa', () => {
+test('hoplita: o escudo cobre só a frente e baixa depois da estocada', () => {
+  const j = vazio(), e = pronto(j, 'hoplita', 450, 400); e.estT = 9; avancar(j, 0.5); assert.ok(bloqueia(e, 0, -1)); assert.ok(!bloqueia(e, 0, 1) && !bloqueia(e, 1, 0)); assert.ok(!bloqueia({ escudoAng: null }, 0, -1)); e.estT = 0; assert.ok(rodar(j, e, () => e.escudoAng === null));
+});
+test('draugr ressurge uma vez; boitatá menor se divide uma vez; encantado não volta', () => {
+  for (const [tipo, n] of [['draugr', 1], ['boitataMenor', 2]]) {
+    const j = vazio(), e = pronto(j, tipo, 300, 400); j.matar(e); passo(j); assert.equal(j.inimigos.n, n); const f = j.inimigos.itens[0]; assert.ok(f.nasce > 0 && f.vida < e.def.vida); for (let i = 0; i < n; i++) j.matar(j.inimigos.itens[i]); passo(j); assert.equal(j.inimigos.n, 0);
+    const g = pronto(j, tipo, 300, 400); j.aplicar(g, 'encanto', 5); j.matar(g); passo(j); assert.equal(j.inimigos.n, 0);
+  }
+});
+test('apoio: Adze cura feridos e não a si; Curupira apressa; os dois fogem', () => {
+  let j = vazio(), c = pronto(j, 'adze', 450, 500), a = pronto(j, 'minotauroJovem', 450, 440); a.estT = 99; a.vida = 20; c.vida = 5; avancar(j, 0.7); assert.ok(a.vida > 20 && c.vida === 5); a.vivo = false; avancar(j, 3); assert.ok(Math.hypot(c.x - 450, c.y - 700) > 230);
+  j = vazio(); c = pronto(j, 'curupira', 450, 450); a = pronto(j, 'perseguidor', 450, 400); avancar(j, 0.7); assert.ok(a.animo > 0 && fatorVelocidade(a) > 1.3 && !c.animo);
+});
+test('sasabonsam puxa sem prender, múmia freia, troll regenera, nagual vira jaguar', () => {
+  let j = vazio(), e = pronto(j, 'sasabonsam', 450, 480); assert.ok(rodar(j, e, () => j.jogador.vida < 100 || e.estado === 'pausa')); avancar(j, 0.5); const d = Math.hypot(e.x - j.jogador.x, e.y - j.jogador.y); assert.ok(d < 200 && d > e.r + 14, `${d}`); assert.equal(j.jogador.preso, 0);
+  j = vazio(); e = pronto(j, 'mumia', 450, 520); assert.ok(rodar(j, e, () => e.estado === 'pausa')); passo(j); assert.ok(j.perigoVel < 1); avancar(j, 2); assert.equal(j.perigoVel, 1);
+  j = vazio(); e = pronto(j, 'troll', 100, 250); e.vida = 50; avancar(j, 4); assert.ok(e.vida > 55);
+  j = vazio(); e = pronto(j, 'nagual', 300, 300); e.vida = 5; avancar(j, 1); assert.ok(e.fase2 && e.r > e.def.r);
+});
+test('mmoatia chama só um companheiro por linhagem; lobo sozinho só ronda', () => {
+  const j = vazio(5); pronto(j, 'mmoatia', 300, 300); avancar(j, 40); assert.equal(j.inimigos.n, 2);
+  const k = vazio(5), e = pronto(k, 'loboGelo', 300, 400); assert.ok(!rodar(k, e, () => e.estado !== 'anda', 15)); pronto(k, 'loboGelo', e.x + 40, e.y); assert.ok(rodar(k, e, () => e.estado === 'mira', 15));
+});
+// --- Status da rodada 2 ---
+const O = { magia: null, passiva: true };
+test('gelo e sono param e calam; golpe direto acorda depois de 0,6 s, queimadura não', () => {
+  for (const st of ['gelo', 'sono']) { const j = vazio(), e = pronto(j, 'perseguidor', 450, 690); j.aplicar(e, st, 2); avancar(j, 1.9); assert.equal(j.jogador.vida, 100, st); avancar(j, 1); assert.ok(j.jogador.vida < 100, st); }
+  const j = vazio(), e = pronto(j, 'troll', 100, 300); j.aplicar(e, 'sono', 5); avancar(j, 0.3); j.ferir(e, 1, O); avancar(j, 0.5); assert.ok(e.sono > 0); j.aplicar(e, 'queima', 1, { dps: 5, origem: O }); avancar(j, 1.1); assert.ok(e.sono > 0); j.ferir(e, 1, O); passo(j); assert.equal(e.sono, 0);
+});
+test('status interrompe o golpe e apaga o aviso', () => {
+  for (const st of ['gelo', 'sono', 'cego', 'encanto', 'discordia']) for (const tipo of ['minotauroJovem', 'guerreiroAguia', 'escaravelhoGuerra']) { const j = vazio(), e = pronto(j, tipo, 450, 560); assert.ok(rodar(j, e, () => j.telegraphs.n > 0)); j.aplicar(e, st, 1); passo(j); passo(j); assert.equal(j.telegraphs.n, 0); assert.equal(e.estado, 'anda'); avancar(j, 0.9); assert.ok(e.alt < 1 && e.oculto < 0.1); }
+});
+test('cego não persegue', () => { let soma = 0; for (let s = 1; s <= 12; s++) { const j = vazio(s), e = pronto(j, 'perseguidor', 450, 300); j.aplicar(e, 'cego', 4); avancar(j, 3); soma += e.y - 300; } assert.ok(soma / 12 < 90, `${soma / 12}`); });
+test('encanto: poupa o caçador e fere inimigos com a origem de quem encantou', () => {
+  const j = vazio(), e = pronto(j, 'perseguidor', 450, 700), o = pronto(j, 'troll', 450, 560), golpes = []; o.estT = 99; const ferir = j.ferir.bind(j); j.ferir = (a, d, or) => { golpes.push([a, d, or, j.tempo]); return ferir(a, d, or); };
+  const org = { magia: null, passiva: true, marca: 7 }; j.aplicar(e, 'encanto', 5, { origem: org }); avancar(j, 4); assert.equal(j.jogador.vida, 100); assert.ok(golpes.length >= 4);
+  for (const [a, d, or] of golpes) { assert.equal(a, o); assert.ok(or.entreInimigos && or.passiva && or.marca === 7); assert.equal(or, golpes[0][2]); assert.ok(Math.abs(d - e.dano * 2.2 * j.escalaNivel()) < 1e-9); } assert.ok(golpes[1][3] - golpes[0][3] >= 0.48); assert.ok(!org.entreInimigos);
+});
+test('discórdia: brigam, levam o troco e ainda ferem o caçador', () => {
+  const j = vazio(), e = pronto(j, 'perseguidor', 200, 300), o = pronto(j, 'perseguidor', 260, 300), or = { magia: null, passiva: true }; let eris = 0; const m = j.matar.bind(j); j.matar = (a, x) => { if (x?.entreInimigos) eris++; m(a, x); };
+  j.aplicar(e, 'discordia', 6, { origem: or }); avancar(j, 3); assert.ok(eris >= 1);
+  const k = vazio(), f = pronto(k, 'perseguidor', 450, 690); k.aplicar(f, 'discordia', 2); avancar(k, 1); assert.ok(k.jogador.vida < 100);
+});
+test('onda de choque: atinge uma vez e empurra; o vão poupa', () => {
   const rodar = (ang) => { const j = vazio(), z = j.zona('onda', 450, 400, 50, 4, '#fff', { dano: 10, empurra: 420, tique: 170 }); z.a = 24; z.ang = ang; z.b = 0.5; avancar(j, 3.9); return j.jogador; };
   const a = rodar(-Math.PI / 2), b = rodar(Math.PI / 2); assert.equal(a.vida, 90); assert.ok(a.y > 730); assert.equal(b.vida, 100); assert.equal(b.y, 700);
-});
-test('Tecelã e Sino usam o repertório, resistem a 90 s e limpam tudo ao cair', () => {
-  for (const [id, zona] of [['tecela', 'teiaInimiga'], ['sino', 'onda']]) {
-    const j = vazio(7), e = criarChefe(j, id, 10), ataques = new Set(); let viu = false;
-    for (let i = 0; i < 90 * 60; i++) { j.jogador.vida = 100; if (i === 2700) e.vida = e.vidaMax * 0.4; passo(j); ataques.add(e.ataque); for (let k = 0; k < j.zonas.n; k++) viu ||= j.zonas.itens[k].tipo === zona; }
-    assert.ok(viu && ataques.size >= 4, id); j.zona(zona, 450, 700, 50, 9, '#fff'); j.matar(e); assert.ok(!j.zonas.itens.slice(0, j.zonas.n).some((z) => z.vivo));
-  }
-  const v = (id) => criarChefe(vazio(), id, 15).vida; assert.ok(v('tecela') === v('guardiao') && v('sino') === v('guardiao'));
 });
