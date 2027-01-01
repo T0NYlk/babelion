@@ -1,7 +1,7 @@
 // Cenário: a arena inteira é desenhada uma única vez por paleta; por quadro só copiamos a fatia visível.
 import { ARENA, ESCADA } from '../config.js';
 import { criarRng } from '../util.js';
-import { criarTela, poli, losango, circulo, mandala, faixa } from './formas.js';
+import { criarTela, poli, losango, circulo, estrela, mandala, faixa } from './formas.js';
 
 export const TOPO = 220, BASE = 210; // margens além da arena: o topo dá espaço para o HUD; a base some no escuro
 export const FOLGA_BASE = 215;      // quanto a câmera pode descer além da arena, para o polegar não cobrir o caçador
@@ -11,9 +11,34 @@ export const PALETAS_ARENA = {
   salao: { vazio: '#0B0820', piso: ['#1B1740', '#1E1A47', '#18143A', '#221D4E'], junta: '#100C2A', luz: '91,70,229', parede: '#191341', paredeClara: '#2A2163', paredeEscura: '#0E0A28', ouro: '#B98F3A', ouroVivo: '#E8B84B', vitral: ['#3E28A0', '#17706F', '#5B2EE5', '#1E5C7A'], chama: '#2EC4B6', chamaClara: '#C9FFF4' },
   jardim: { vazio: '#061A20', piso: ['#123A46', '#14414C', '#10343F', '#184954'], junta: '#08222A', luz: '46,196,182', parede: '#0E3038', paredeClara: '#1B5560', paredeEscura: '#071C22', ouro: '#B98F3A', ouroVivo: '#E8B84B', vitral: ['#1C8F86', '#2A5FA8', '#2EC4B6', '#5B2EE5'], chama: '#7BE38B', chamaClara: '#EAFFD8' },
   forja: { vazio: '#16060E', piso: ['#3A1830', '#401B33', '#34152B', '#481F38'], junta: '#1D0A19', luz: '193,39,45', parede: '#2E1023', paredeClara: '#551D36', paredeEscura: '#1A0814', ouro: '#C08A35', ouroVivo: '#F0B048', vitral: ['#7A1F34', '#A4512A', '#5A2468', '#C1272D'], chama: '#FF7A3D', chamaClara: '#FFE3A0' },
-  observatorio: { vazio: '#0A0B1E', piso: ['#2A2548', '#2F294E', '#262142', '#353056'], junta: '#15122C', luz: '232,184,75', parede: '#241D3C', paredeClara: '#453861', paredeEscura: '#120E24', ouro: '#D0A143', ouroVivo: '#FFD476', vitral: ['#8A6A24', '#2C4B94', '#C79A3B', '#4B2FA8'], chama: '#FFC74A', chamaClara: '#FFF6DC' },
+  observatorio: { vazio: '#0F0A0E', piso: ['#3A2D2B', '#41332D', '#332725', '#493A30'], junta: '#1A1211', luz: '232,184,75', parede: '#2D221C', paredeClara: '#5A452C', paredeEscura: '#170F0C', ouro: '#CFA043', ouroVivo: '#FFD476', vitral: ['#8A6A24', '#2C4B94', '#C79A3B', '#4B2FA8'], chama: '#FFC74A', chamaClara: '#FFF6DC' },
 };
 
+// Voltas completas da torre (intensidade 1+) deixam as mesmas cores mais saturadas; o piso não clareia, para o jogo seguir legível.
+function intensificar(hex, f, claro = 0) {
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255], m = (c[0] + c[1] + c[2]) / 3;
+  return '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, (m + (v - m) * f) * (1 + claro)))).toString(16).padStart(2, '0')).join('');
+}
+export function paletaDoAndar(bioma, intensidade = 0) {
+  const nome = PALETAS_ARENA[bioma] ? bioma : 'salao', p = { ...PALETAS_ARENA[nome], nome }; if (!intensidade) return p; const i = Math.min(3, intensidade);
+  p.piso = p.piso.map((c) => intensificar(c, 1 + 0.35 * i)); p.vitral = p.vitral.map((c) => intensificar(c, 1 + 0.3 * i, 0.1 * i)); for (const k of ['parede', 'paredeClara', 'junta']) p[k] = intensificar(p[k], 1 + 0.4 * i); p.ouro = p.ouroVivo; return p;
+}
+
+// Desenhos de piso próprios de cada bioma, sob a mandala e sempre de baixo contraste.
+const PISOS = {
+  jardim(g, pal, rng) { // rosáceas de vitral e hera
+    for (const [x, y, r] of [[175, 520, 62], [725, 520, 62], [175, 985, 62], [725, 985, 62], [450, 275, 50]]) { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (c - s * 0.5) * r * 0.7, y + (s + c * 0.5) * r * 0.7, x + c * r, y + s * r); g.quadraticCurveTo(x + (c + s * 0.5) * r * 0.7, y + (s - c * 0.5) * r * 0.7, x, y); g.globalAlpha = 0.3; g.fillStyle = pal.vitral[i % pal.vitral.length]; g.fill(); g.globalAlpha = 0.4; g.strokeStyle = pal.ouro; g.lineWidth = 1.8; g.stroke(); } circulo(g, x, y, r + 6); g.stroke(); }
+    for (let k = 0; k < 12; k++) { const e = k % 2, x0 = e ? 846 : 54; let x = x0, y = 250 + Math.floor(k / 2) * 185 + rng() * 40; for (let i = 0; i < 6; i++) { const nx = x + (e ? -1 : 1) * (9 + rng() * 8), ny = y + 15 - rng() * 8; g.globalAlpha = 0.55; g.strokeStyle = '#2F8F5B'; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); const l = i % 2 ? 1 : -1; poli(g, [nx, ny, nx + 8 * l, ny - 9, nx + 17 * l, ny - 2, nx + 7 * l, ny + 5], i % 3 ? '#2F8F5B' : '#4FBF77'); x = nx; y = ny; } }
+  },
+  forja(g, pal, rng) { // grelhas de ferro e veios de brasa
+    for (const [x, y] of [[175, 520], [725, 520], [175, 985], [725, 985]]) { g.globalAlpha = 0.5; g.fillStyle = pal.junta; g.fillRect(x - 52, y - 40, 104, 80); g.globalAlpha = 0.3; g.fillStyle = '#FF7A3D'; for (let i = 0; i < 5; i++) g.fillRect(x - 44, y - 31 + i * 14, 88, 6); g.globalAlpha = 0.5; g.strokeStyle = pal.ouro; g.lineWidth = 3; g.strokeRect(x - 52, y - 40, 104, 80); for (const a of [-45, 45]) for (const b of [-33, 33]) { circulo(g, x + a, y + b, 3); g.fillStyle = pal.ouro; g.fill(); } }
+    for (let k = 0; k < 12; k++) { const e = k % 2; let x = e ? 850 : 50, y = 255 + Math.floor(k / 2) * 180 + rng() * 50; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 5; i++) { x += (e ? -1 : 1) * (12 + rng() * 16); y += rng() * 34 - 12; g.lineTo(x, y); } g.globalAlpha = 0.85; g.strokeStyle = pal.junta; g.lineWidth = 7; g.stroke(); g.globalAlpha = 0.5; g.strokeStyle = '#E8622E'; g.lineWidth = 2.4; g.stroke(); }
+  },
+  observatorio(g, pal, rng) { // órbitas e constelações
+    g.strokeStyle = pal.ouro; for (const r of [430, 520, 610]) { g.globalAlpha = 0.28; g.lineWidth = 1.6; circulo(g, CX, CY, r); g.stroke(); for (let i = 0; i < 7; i++) { const a = i * 0.9 + r; circulo(g, CX + Math.cos(a) * r, CY + Math.sin(a) * r, 5); g.fillStyle = pal.ouro; g.globalAlpha = 0.4; g.fill(); } }
+    for (let k = 0; k < 10; k++) { const e = k % 2; let x = (e ? 690 : 90) + rng() * 70, y = 265 + Math.floor(k / 2) * 215 + rng() * 40; g.beginPath(); const P = []; for (let i = 0; i < 5; i++) { P.push(x, y); g.lineTo(x, y); x += rng() * 60 - 22; y += 18 + rng() * 22; } g.globalAlpha = 0.32; g.strokeStyle = '#9FC0FF'; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 0.6; g.fillStyle = '#FFE9B8'; for (let i = 0; i < P.length; i += 2) { const s = i % 4 ? 3.5 : 6; poli(g, [P[i], P[i + 1] - s, P[i] + s * 0.3, P[i + 1] - s * 0.3, P[i] + s, P[i + 1], P[i] + s * 0.3, P[i + 1] + s * 0.3, P[i], P[i + 1] + s, P[i] - s * 0.3, P[i + 1] + s * 0.3, P[i] - s, P[i + 1], P[i] - s * 0.3, P[i + 1] - s * 0.3]); g.fill(); } }
+  },
+};
 const CX = 450, CY = 752; // centro da mandala
 // y = boca do braseiro
 export const BRASEIROS = [[318, 150], [582, 150], [27, 470], [873, 470], [27, 1010], [873, 1010]];
@@ -45,6 +70,9 @@ function estandarte(g, x, y, pal) { // tapeçaria pendurada
   for (let i = 0; i < 3; i++) { losango(g, x, y + 24 + i * 26, 14 - (i % 2) * 5); g.stroke(); losango(g, x, y + 24 + i * 26, 5); g.fillStyle = pal.ouroVivo; g.fill(); }
 }
 function braseiro(g, x, y, pal) {
+  if (pal.nome === 'jardim') { poli(g, [x - 13, y, x + 13, y, x + 17, y + 12, x + 8, y + 30, x - 8, y + 30, x - 17, y + 12], '#1C8F86'); poli(g, [x, y, x + 13, y, x + 17, y + 12, x + 8, y + 30, x, y + 30], '#0D4A4E'); for (const s of [-1, 1]) poli(g, [x + s * 8, y, x + s * 24, y - 13, x + s * 18, y + 3], '#4FBF77'); g.fillStyle = pal.ouroVivo; g.fillRect(x - 16, y - 3, 32, 4); return; } // vaso
+  if (pal.nome === 'forja') { poli(g, [x - 21, y - 5, x + 21, y - 5, x + 15, y + 12, x + 9, y + 16, x + 14, y + 30, x - 14, y + 30, x - 9, y + 16, x - 15, y + 12], '#5E3038'); poli(g, [x, y - 5, x + 21, y - 5, x + 15, y + 12, x + 9, y + 16, x + 14, y + 30, x, y + 30], '#2A1018'); g.fillStyle = '#FF7A3D'; g.fillRect(x - 11, y + 3, 22, 4); g.fillStyle = pal.ouroVivo; g.fillRect(x - 23, y - 7, 46, 4); return; } // cadinho
+  if (pal.nome === 'observatorio') { poli(g, [x - 5, y + 6, x + 5, y + 6, x + 13, y + 30, x - 13, y + 30], pal.ouro); poli(g, [x, y + 6, x + 5, y + 6, x + 13, y + 30, x, y + 30], pal.paredeEscura); g.strokeStyle = pal.ouroVivo; g.lineWidth = 2.5; circulo(g, x, y - 13, 20); g.stroke(); g.lineWidth = 1.6; g.beginPath(); g.ellipse(x, y - 13, 20, 7, -0.4, 0, 6.3); g.stroke(); return; } // esfera armilar
   poli(g, [x - 16, y, x + 16, y, x + 10, y + 13, x + 7, y + 30, x - 7, y + 30, x - 10, y + 13], pal.ouro);
   poli(g, [x, y, x + 16, y, x + 10, y + 13, x + 7, y + 30, x, y + 30], pal.paredeEscura); g.fillStyle = pal.ouroVivo; g.fillRect(x - 19, y - 4, 38, 5);
 }
@@ -82,6 +110,7 @@ export function construirArena(pal, escala) {
   g.scale(escala, escala); g.translate(0, TOPO);
   g.fillStyle = pal.vazio; g.fillRect(0, -TOPO, ARENA.w, H);
   lajes(g, pal, rng);
+  if (PISOS[pal.nome]) { g.save(); g.beginPath(); g.rect(ARENA.x0, ARENA.y0, ARENA.x1 - ARENA.x0, ARENA.y1 - ARENA.y0); g.clip(); PISOS[pal.nome](g, pal, rng); g.restore(); g.globalAlpha = 1; } // >>> NÍVEL 3 <<<
   // luz suave no centro e penumbra nas bordas
   let gr = g.createRadialGradient(CX, CY, 40, CX, CY, 620); gr.addColorStop(0, `rgba(${pal.luz},.26)`); gr.addColorStop(0.55, `rgba(${pal.luz},.07)`); gr.addColorStop(1, 'rgba(6,4,20,.5)');
   g.fillStyle = gr; g.fillRect(0, ARENA.y0 - 20, ARENA.w, ARENA.y1 - ARENA.y0 + 40);
@@ -136,6 +165,7 @@ export function construirHalo(cor, r = 64) { // brilho radial barato de carimbar
   const c = criarTela(r * 2, r * 2), g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r); gr.addColorStop(0, cor); gr.addColorStop(0.35, cor + '66'); gr.addColorStop(1, cor + '00'); g.fillStyle = gr; circulo(g, r, r, r); g.fill(); return c;
 }
 export function desenharChama(g, x, y, t, pal, e = 1) {
+  if (pal.nome === 'observatorio') { const r = (11 + Math.sin(t * 3 + x) * 2) * e; for (let k = 0; k < 2; k++) { estrela(g, x, y - 10, r * (k ? 0.55 : 1), r * (k ? 0.22 : 0.4), k ? 4 : 8, t * (k ? -0.8 : 0.5)); g.fillStyle = k ? pal.chamaClara : pal.chama; g.fill(); } return; } // estrela presa na esfera
   for (let k = 0; k < 2; k++) {
     const s = (k ? 0.55 : 1) * e, a = Math.sin(t * 7 + x + k) * 4 * s, h = (34 + Math.sin(t * 11 + x * 2) * 5) * s;
     g.fillStyle = k ? pal.chamaClara : pal.chama; g.beginPath(); g.moveTo(x - 12 * s, y); g.quadraticCurveTo(x - 15 * s, y - h * 0.4, x - 3 * s + a * 0.5, y - h * 0.62); g.lineTo(x + a, y - h); g.quadraticCurveTo(x + 15 * s, y - h * 0.5, x + 12 * s, y); g.closePath(); g.fill();

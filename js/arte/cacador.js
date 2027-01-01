@@ -8,7 +8,7 @@ export const VESTES = {
   amaterasu: { manto: '#F7F1E4', sombra: '#CDBFC0', bainha: '#C1272D', forro: '#7E141D', olhos: '#FFC24A', contorno: '#FFF3D0', aro: '#FFD368', bota: '#4A0F18', acessorio: 'sol' },
   quetzalcoatl: { manto: '#14908B', sombra: '#0B6169', bainha: null, forro: '#06363F', olhos: '#9FFFF2', contorno: '#A8FFF2', aro: '#3CE0D0', bota: '#0A4650', acessorio: 'penas' },
   cronos: { manto: '#25469C', sombra: '#172E6E', bainha: '#A8713A', forro: '#0C1A45', olhos: '#BFE0FF', contorno: '#A9C6FF', aro: '#6F9BFF', bota: '#122254', acessorio: 'astrolabio' },
-  iansa: { manto: '#B8292E', sombra: '#7D1824', bainha: '#D9813A', forro: '#430C17', olhos: '#FFF08A', contorno: '#FFC1A0', aro: '#FF7B52', bota: '#4D1420', acessorio: 'raio' },
+  iansa: { manto: '#B8292E', sombra: '#7D1824', bainha: '#D9813A', forro: '#430C17', olhos: '#FFF08A', contorno: '#FFC1A0', aro: '#FF7B52', bota: '#4D1420', acessorio: 'fitas' },
   loki: { manto: '#1E8549', sombra: '#115832', bainha: null, forro: '#07301C', olhos: '#C8FF8A', contorno: '#B4FFC6', aro: '#52E08A', bota: '#0B3D24', acessorio: 'chifres' },
 };
 const PENA = ['#2EC4B6', '#7FF0E0', '#1E7FA8'];
@@ -36,6 +36,9 @@ export function desenharCacador(g, patronoId, x, y, escala = 1, estado = {}) {
   if (v.acessorio === 'sol') { sol(g, 0, -42, 19.5, 14, '#F2A531', '#C1272D', '#FFE3A0'); circulo(g, 0, -42, 11); g.strokeStyle = '#C1272D'; g.lineWidth = 1.4; g.stroke(); }
   if (v.acessorio === 'astrolabio') { g.strokeStyle = OURO; g.lineWidth = 1.8; circulo(g, 0, -43, 16.5); g.stroke(); g.lineWidth = 1; circulo(g, 0, -43, 13); g.stroke(); g.beginPath(); g.ellipse(0, -43, 16.5, 6, t * 0.6, 0, TAU); g.stroke(); for (let i = 0; i < 8; i++) { losango(g, Math.cos(i * TAU / 8 + t * 0.3) * 16.5, -43 + Math.sin(i * TAU / 8 + t * 0.3) * 16.5, 2); g.fillStyle = OURO; g.fill(); } }
   if (v.acessorio === 'penas') { pena(g, -6, -49, -1.15, 19, PENA[2]); pena(g, -5, -50, -0.75, 22, PENA[0]); pena(g, -3, -51, -0.32, 23, '#6A45C8'); pena(g, 0, -52, 0.08, 19, PENA[1]); }
+  if (v.acessorio === 'fitas') for (let i = 0; i < 4; i++) { // fitas ao vento, para trás
+    const y0 = -44 + i * 7.5, c = 25 - Math.abs(i - 1) * 3, o = Math.sin(t * 6 + i * 1.3) * 4, q = Math.sin(t * 6 + i * 1.3 + 1.6) * 5, sobe = 7 - i * 4; g.beginPath(); g.moveTo(-5, y0); g.quadraticCurveTo(-5 - c * 0.55, y0 - 7 + o - sobe, -6 - c, y0 - sobe + q); g.lineTo(-3 - c, y0 + 4.5 - sobe + q); g.quadraticCurveTo(-4 - c * 0.5, y0 - 1 + o - sobe * 0.6, -5, y0 + 5.5); g.closePath(); g.strokeStyle = '#5A0E18'; g.lineWidth = 2; g.stroke(); g.fillStyle = i % 2 ? '#FF9A4D' : '#F03A3A'; g.fill();
+  }
   // contorno claro único em volta da silhueta toda
   g.strokeStyle = v.contorno; g.lineWidth = 3.4; corpo(g); g.stroke(); capuz(g); g.stroke();
   // manto
@@ -63,8 +66,8 @@ export function desenharCacador(g, patronoId, x, y, escala = 1, estado = {}) {
   if (v.acessorio === 'aranha') {
     for (let c = 0; c < 2; c++) { g.strokeStyle = c ? '#FFD97A' : '#5B3A0C'; g.lineWidth = c ? 1.8 : 3.4; g.beginPath(); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const o = Math.sin(t * 10 + i * 2 + s) * (0.6 + and * 1.5); g.moveTo(s * 4, -28 + i); g.lineTo(s * (15 + i * 1.5), -35 + i * 7.5 + o); g.lineTo(s * (22.5 - i * 1.5), -25 + i * 9 + o); } g.stroke(); }
     if (!costas) { circulo(g, 1, -25.5, 3); g.fillStyle = OURO; g.fill(); losango(g, 1, -24.5, 1.5, 2.2); g.fillStyle = '#C9A6FF'; g.fill(); }
-  } else if (v.acessorio === 'raio') { poli(g, [-9, -60, 1, -69, -2, -62, 6, -63, -5, -53, -2, -59], '#FFE66B'); }
-  else if (v.acessorio === 'chifres') { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 7, -50); g.quadraticCurveTo(s * 18, -54, s * 14, -67); g.quadraticCurveTo(s * 9, -58, s * 2, -54); g.closePath(); g.fillStyle = OURO; g.fill(); g.strokeStyle = '#5B3A0C'; g.lineWidth = 0.8; g.stroke(); } }
+  } else if (v.acessorio === 'fitas') { poli(g, [-3, -49, 4, -60, 11, -48], OURO); losango(g, 4, -52, 1.8, 2.6); g.fillStyle = '#C1272D'; g.fill(); if (!costas) poli(g, [4, -25, -1, -17, 2.5, -17, 0.5, -10, 7, -19, 3.5, -19], '#FFE66B'); }
+  else if (v.acessorio === 'chifres') { for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 8 + 1, -49); g.quadraticCurveTo(s * 16 + 1, -52, s * 12 + 1, -62); g.quadraticCurveTo(s * 9 + 1, -56, s * 3.5 + 1, -53); g.closePath(); g.fillStyle = OURO; g.fill(); g.strokeStyle = '#5B3A0C'; g.lineWidth = 0.8; g.stroke(); } }
   if (!costas && v.acessorio !== 'aranha') { circulo(g, 1.5, -26, 2.1); g.fillStyle = OURO; g.fill(); if (v.acessorio === 'sol') poli(g, [0, -24, 3, -24, 3.6, -16, -0.6, -16], '#C1272D'); }
   g.restore();
 }
@@ -74,5 +77,11 @@ export function silhueta(id, escala) {
   const k = id + escala; let c = silhuetas.get(k); if (c) return c;
   c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); desenharCacador(g, id, 35, 78, 1, { andar: 0.6, t: 0.1 });
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = (VESTES[id] || VESTES.anansi).aro; g.fillRect(0, 0, c.width, c.height); silhuetas.set(k, c); return c;
+}
+// Cópia ilusória (Espelhos, Ilusão): figura chapada em duas cores, com faixas vazadas.
+export function fantasma(id, cor, escala) {
+  const k = 'f' + id + cor + escala; let c = silhuetas.get(k); if (c) return c;
+  c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); desenharCacador(g, id, 35, 78, 1, { t: 0.2 });
+  g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = cor; g.fillRect(0, 0, 70, 84); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; for (let y = 2; y < 84; y += 6) g.fillRect(0, y, 70, 1.8); silhuetas.set(k, c); return c;
 }
 export const limparSilhuetas = () => silhuetas.clear();

@@ -1,6 +1,7 @@
 // Criaturas de sombra. Cada tipo × quadro é desenhado uma vez em sprite (direita, esquerda e clarão); por quadro só há drawImage.
 import { TAU, limitar } from '../util.js';
 import { INIMIGOS, CHEFES } from '../dados/inimigos.js';
+import { BICHOS3 } from './nivel3.js'; // >>> NÍVEL 3 <<<
 import { criarTela, poli, circulo, estrela, teia, caminho } from './formas.js';
 
 const OSSO = '#F0E2BC', OSSO_S = '#B99A68';
@@ -88,15 +89,17 @@ const BICHOS = {
   },
 };
 
+Object.assign(BICHOS, BICHOS3); // >>> NÍVEL 3 <<<
+
 export class ArteInimigos {
   constructor() { this.suave = false; this.esc = 0; this.sprites = new Map(); this.elites = new Map(); this.ordem = new Int16Array(256); this.chave = new Float32Array(256); }
   preparar(escala) { // refaz o cache quando a tela muda de tamanho
     if (escala === this.esc) return; this.esc = escala; this.sprites.clear(); this.elites.clear(); this._status();
-    for (const t in BICHOS) this.obter(t);
+    for (const t in BICHOS) if (!CHEFES[t]) this.obter(t); // chefes são grandes: só quando aparecem
   }
   obter(tipo, elite = false) {
     const M = elite ? this.elites : this.sprites; let s = M.get(tipo); if (s) return s;
-    const b = BICHOS[tipo] || BICHOS.perseguidor, def = INIMIGOS[tipo] || CHEFES[tipo], k = Math.min(3.2, this.esc * b.u * (tipo === 'guardiao' ? 1.1 : elite ? 1.7 : 1.35));
+    const b = BICHOS[tipo] || BICHOS.perseguidor, def = INIMIGOS[tipo] || CHEFES[tipo], k = Math.min(3.2, this.esc * b.u * (CHEFES[tipo] ? 1.1 : elite ? 1.7 : 1.35));
     s = { b, r: def ? def.r : 15, w: b.larg * b.u, h: b.alt * b.u, cy: b.cy * b.u, dir: [], esq: [], claro: [], claroE: [] };
     for (let f = 0; f < QUADROS; f++) {
       const c = criarTela(b.larg * k, b.alt * k), g = c.getContext('2d'); g.scale(k, k); g.translate(b.larg / 2, b.cy); g.lineJoin = 'round';
@@ -115,9 +118,10 @@ export class ArteInimigos {
     const k = this.esc, R = 32, nova = (f) => { const c = criarTela(R * 2 * k, R * 2 * k), g = c.getContext('2d'); g.scale(k, k); g.translate(R, R); f(g); return c; };
     this.sombra = nova((g) => { g.scale(1, 0.42); circulo(g, 0, 0, 30); g.fillStyle = 'rgba(4,2,16,.5)'; g.fill(); });
     this.aura = nova((g) => { estrela(g, 0, 0, 31, 23, 12); g.fillStyle = 'rgba(232,184,75,.28)'; g.fill(); g.strokeStyle = '#FFD36E'; g.lineWidth = 2; g.stroke(); circulo(g, 0, 0, 20); g.lineWidth = 1.2; g.stroke(); });
+    const halo = (c) => nova((g) => { estrela(g, 0, 0, 31, 22, 14); g.globalAlpha = 0.4; g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.strokeStyle = c; g.lineWidth = 2; g.stroke(); }); this.halos = { cura: halo('#5FE39A'), invoca: halo('#B08CFF'), ataca: halo('#FF4B4F') };
     this.teia = nova((g) => { g.strokeStyle = '#F1E8FF'; g.lineWidth = 1.7; teia(g, 0, 0, 27, 8, 3); g.stroke(); });
     this.preso = nova((g) => { g.strokeStyle = '#2A1260'; g.lineWidth = 6; circulo(g, 0, 0, 24); g.stroke(); g.strokeStyle = '#D9BEFF'; g.lineWidth = 2.6; g.setLineDash([9, 5]); circulo(g, 0, 0, 24); g.stroke(); });
-    this.gelo = nova((g) => { g.scale(1, 0.45); g.strokeStyle = '#9CE8FF'; g.lineWidth = 3.5; circulo(g, 0, 0, 27); g.stroke(); g.fillStyle = 'rgba(120,220,255,.22)'; g.fill(); });
+    this.gelo = nova((g) => { g.scale(1, 0.45); g.strokeStyle = '#9CC8FF'; g.lineWidth = 2.6; circulo(g, 0, 0, 27); g.stroke(); g.fillStyle = 'rgba(120,170,255,.16)'; g.fill(); g.lineWidth = 4; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i * TAU / 4; g.moveTo(Math.cos(a) * 27, Math.sin(a) * 27); g.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); } g.stroke(); });
     this.fogo = nova((g) => { poli(g, [-9, 14, -12, 2, -5, -4, -3, -17, 5, -8, 11, -2, 9, 14], '#FF8A2B'); poli(g, [-4, 14, -6, 5, 0, -5, 6, 4, 4, 14], '#FFE48A'); });
     this.fenda = nova((g) => { g.scale(1, 0.5); estrela(g, 0, 0, 29, 17, 8); g.fillStyle = '#05020F'; g.fill(); g.strokeStyle = '#B79CFF'; g.lineWidth = 2.5; g.stroke(); });
   }
@@ -131,17 +135,19 @@ export class ArteInimigos {
     for (let i = 0; i < n; i++) this.um(g, P.itens[O[i]], t);
   }
   um(g, e, t) {
-    const s = this.obter(e.tipo, e.elite && !e.chefe), z = e.r / s.r, w = s.w * z, h = s.h * z, chao = s.b.chao * s.b.u * z, rs = s.b.raioSombra * s.b.u * z;
+    const s = this.obter(e.tipo, e.elite && !e.chefe), incha = e.tipo === 'explosivo' && e.estado === 'carga' ? 1 + 0.35 * limitar(1 - e.estT / 0.8, 0, 1) : 1, z = e.r / s.r * incha, w = s.w * z, h = s.h * z, chao = s.b.chao * s.b.u * z, rs = s.b.raioSombra * s.b.u * z;
     let nasce = 1;
     if (e.nasce > 0) { nasce = limitar(1 - e.nasce / 0.5, 0, 1); const f = Math.min(1, nasce * 2.2) * rs * 1.25; g.drawImage(this.fenda, e.x - f, e.y + chao - f, f * 2, f * 2); }
     else g.drawImage(this.sombra, e.x - rs, e.y + chao - rs, rs * 2, rs * 2);
     if (e.elite) { const a = rs * (1.5 + Math.sin(t * 5 + e.id) * 0.06); g.drawImage(this.aura, e.x - a, e.y + chao - a * 0.5, a * 2, a); }
     if (e.lento > 0) g.drawImage(this.gelo, e.x - rs * 1.15, e.y + chao - rs * 1.15, rs * 2.3, rs * 2.3);
-    const parado = e.preso > 0, f = parado ? 0 : Math.floor(t * (e.tipo === 'veloz' ? 14 : e.tipo === 'guardiao' ? 4 : 8) + e.id * 0.7) % QUADROS;
+    // Preparação visível no chão: carmim = vai atacar, violeta = invoca, verde = cura.
+    if (nasce === 1 && (e.estado === 'invoca' || e.estado === 'cura' || (e.chefe && (e.estado === 'carga' || e.estado === 'mira')))) { const a = rs * (1.35 + Math.sin(t * 14) * 0.08), h = e.estado === 'cura' ? this.halos.cura : e.estado === 'invoca' ? this.halos.invoca : this.halos.ataca; g.drawImage(h, e.x - a, e.y + chao - a * 0.5, a * 2, a); }
+    const parado = e.preso > 0, f = parado ? 0 : Math.floor(t * (s.b.ritmo || (e.tipo === 'veloz' ? 14 : e.tipo === 'guardiao' ? 4 : 8)) + e.id * 0.7) % QUADROS;
     const esq = e.olhar < 0, clarao = e.flash > 0, img = clarao ? (esq ? s.claroE[f] : s.claro[f]) : (esq ? s.esq[f] : s.dir[f]);
     const armando = e.estado === 'mira' || e.estado === 'carga' ? Math.sin(t * 60) * 1.3 : 0; // treme ao preparar ataque
     if (nasce < 1) { const hh = h * nasce; g.globalAlpha = 0.35 + nasce * 0.65; g.drawImage(img, 0, 0, img.width, Math.max(1, img.height * nasce), e.x - w / 2, e.y + chao - hh + 2, w, hh); g.globalAlpha = 1; return; }
-    if (clarao && this.suave) { g.drawImage(esq ? s.esq[f] : s.dir[f], e.x - w / 2 + armando, e.y - s.cy * z, w, h); g.globalAlpha = 0.35; } // clarão atenuado
+    if (clarao && (this.suave || e.chefe)) { g.drawImage(esq ? s.esq[f] : s.dir[f], e.x - w / 2 + armando, e.y - s.cy * z, w, h); g.globalAlpha = e.chefe ? 0.22 : 0.35; } // clarão atenuado: chefes apanham sem parar e não podem virar um borrão branco
     g.drawImage(img, e.x - w / 2 + armando, e.y - s.cy * z, w, h); g.globalAlpha = 1;
     if (e.teia > 0) { const a = Math.max(20, Math.min(w, h) * 0.55); g.globalAlpha = 0.8; g.drawImage(this.teia, e.x - a, e.y - a * 0.9, a * 2, a * 2); g.globalAlpha = 1; }
     if (parado) { const a = Math.max(w, h) * 0.55; g.drawImage(this.preso, e.x - a, e.y - a, a * 2, a * 2); }

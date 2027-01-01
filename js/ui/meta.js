@@ -10,6 +10,7 @@ import { deusLiberado, condicao } from './telas.js';
 import { CAL } from '../controles.js';
 import { formatarTempo } from '../util.js';
 import { IC, emblema } from './icones.js';
+import { iconeReliquia } from './reliquias.js';
 
 const n = (v) => Math.floor(v || 0).toLocaleString('pt-BR');
 const lista = (o) => (Array.isArray(o) ? o : Object.values(o));
@@ -39,7 +40,7 @@ export function itensCodex(save, aba, icones, reliquias) {
   if (aba === 'magias') return lista(MAGIAS).map((m) => ({ id: m.id, nome: m.nome, cor: m.cor, visto: viu(m.id), arte: icones.magia(m.id), sub: m.inicial ? `Magia de ${PATROCINADORES[m.inicial]?.nome ?? 'um deus'}` : 'Magia comum', desc: m.desc, falta: 'Aprenda esta magia numa run.' }));
   if (aba === 'runas') return lista(RUNAS).map((r) => ({ id: r.id, nome: r.nome, cor: r.cor, visto: viu(r.id), arte: icones.runa(r.id), sub: `${r.raridade === 'rara' ? 'Rara' : 'Comum'}${r.evento ? ', runa de evento' : ''}${r.tematica ? `, de ${PATROCINADORES[r.tematica]?.nome ?? 'um deus'}` : ''}`, desc: r.desc, falta: 'Encontre esta runa numa run.' }));
   if (aba === 'inimigos') return [...lista(INIMIGOS), ...lista(CHEFES)].map((e) => ({ id: e.id, nome: e.nome, cor: '#CFC4EE', visto: viu(e.id), bicho: true, sub: CHEFES[e.id] ? 'Chefe' : `Vida ${e.vida}, dano ${e.dano}`, desc: e.desc + (CHEFES[e.id] ? '' : ` ${ELITE.nome}: versão maior, com aura dourada.`), falta: 'Encontre esta criatura na torre.' }));
-  return lista(reliquias || {}).map((r) => ({ id: r.id, nome: r.nome, cor: r.cor, visto: viu(r.id), arte: IC.reliquia, sub: 'Relíquia', desc: r.desc, falta: 'Chefes e eventos guardam relíquias.' }));
+  return lista(reliquias || {}).map((r) => ({ id: r.id, nome: r.nome, cor: r.cor, visto: viu(r.id), arte: iconeReliquia(r.id), sub: 'Relíquia', desc: r.desc, falta: 'Chefes e eventos guardam relíquias.' }));
 }
 export function codex(save, aba, sel, icones, reliquias) {
   const itens = itensCodex(save, aba, icones, reliquias), at = itens.find((i) => i.id === sel) || itens.find((i) => i.visto) || itens[0], vistos = itens.filter((i) => i.visto).length;

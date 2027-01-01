@@ -45,5 +45,50 @@ export const PATROCINADORES = {
       saida: 'O vento voltou ao mar com as mãos cheias. Vá em paz.',
     },
   },
+  loki: {
+    id: 'loki', nome: 'Loki', titulo: 'O Que Muda de Rosto', origem: 'Mitologia nórdica',
+    cor: '#1F9E5A', corClara: '#8FF0B4', retrato: 'assets/retratos/loki.webp', foco: '50% 28%',
+    magia: 'espelhos', runa: 'ilusao', desbloqueio: 'Cumpra as missões de 2 deuses diferentes.', estilo: 'Engano',
+    passiva: 'Ao tomar dano, 50% de chance de deixar um clone no lugar e ficar invisível por 1 s.',
+    missaoTexto: 'Faça clones explodirem em 50 inimigos.', missaoAlvo: 50,
+    falas: {
+      pacto: 'Não sou de confiança. Mas repare: fui o único a avisar.',
+      missao: 'Cinquenta vão abraçar você e descobrir que não era você. Quero ver as caras.',
+      recompensa: 'Enganou todos eles. Enganou até a mim, por um segundo. Tome, antes que eu mude de ideia.',
+      chefe: 'Fugir agora seria esperto. Ficar seria divertido. Não vou dizer qual eu faria.',
+      saida: 'Saiu pela porta da frente, com os bolsos cheios. Que truque deselegante. Adorei.',
+      morte: 'Tem certeza de que era você? Eu não teria.',
+    },
+  },
+  iansa: {
+    id: 'iansa', nome: 'Iansã', titulo: 'Senhora dos Ventos e das Tempestades', origem: 'Orixá, tradição iorubá',
+    cor: '#C1502D', corClara: '#FFB98A', retrato: 'assets/retratos/iansa.webp', foco: '46% 34%',
+    magia: 'tempestade', runa: 'tormenta', desbloqueio: 'Derrote o chefe do andar 5.', estilo: 'Ímpeto',
+    passiva: 'Mover-se junta até 10 cargas de vento: cada uma dá +3% de dano e +1,5% de velocidade.',
+    missaoTexto: 'Derrote 80 inimigos com raios da Tempestade.', missaoAlvo: 80,
+    falas: {
+      pacto: 'Eu não espero o tempo virar. Eu viro o tempo.',
+      missao: 'Oitenta devem cair pelo raio. Vá em frente, que a ventania abre caminho.',
+      recompensa: 'O céu respondeu a você. Receba com a cabeça erguida.',
+      chefe: 'O gigante caiu e o vento ainda sopra. Decida com coragem, seja qual for o rumo.',
+      saida: 'Voltou inteiro, com a tempestade às costas. Assim se volta de uma batalha.',
+      morte: 'Não tenha medo. Eu conheço este caminho e vou com você.',
+    },
+  },
+  cronos: {
+    id: 'cronos', nome: 'Cronos', titulo: 'O Titã das Horas', origem: 'Mitologia grega',
+    cor: '#3E6BD6', corClara: '#A9C4FF', retrato: 'assets/retratos/cronos.webp', foco: '50% 32%',
+    magia: 'ampulheta', runa: 'atraso', desbloqueio: 'Alcance o andar 10.', estilo: 'Domínio do tempo',
+    passiva: 'O dash recarrega 30% mais rápido. Com a vida baixa, o tempo desacelera por um instante.',
+    missaoTexto: 'Mantenha 40 inimigos desacelerados ao mesmo tempo.', missaoAlvo: 40,
+    falas: {
+      pacto: 'Você já fez esta escolha antes. Eu me lembro. Faça de novo.',
+      missao: 'Quarenta correm para o fim. Segure todos no mesmo grão de areia.',
+      recompensa: 'Um instante, alongado até virar vitória. Guarde-o.',
+      chefe: 'Eis a hora em que muitos erram. Uns cedo demais, outros tarde.',
+      saida: 'Saiu na hora exata. É mais raro do que pensa.',
+      morte: 'A areia acabou. Eu apenas viro a ampulheta.',
+    },
+  },
 };
-export const ORDEM_PATROCINADORES = ['anansi', 'amaterasu', 'quetzalcoatl'];
+export const ORDEM_PATROCINADORES = ['anansi', 'amaterasu', 'quetzalcoatl', 'loki', 'iansa', 'cronos'];

@@ -12,4 +12,8 @@ export const RUNAS = {
   prisao: { id: 'prisao', nome: 'Prisão', cor: '#9B6BFF', raridade: 'rara', tematica: 'anansi', evento: false, desc: 'Chance de prender o alvo no lugar.' },
   queimadura: { id: 'queimadura', nome: 'Queimadura', cor: '#FFC74A', raridade: 'rara', tematica: 'amaterasu', evento: false, desc: 'Alvos atingidos queimam por alguns segundos.' },
   vendaval: { id: 'vendaval', nome: 'Vendaval', cor: '#2EC4B6', raridade: 'rara', tematica: 'quetzalcoatl', evento: false, desc: 'Impactos empurram inimigos para longe.' },
+  // --- Nível 2 da expansão: runas temáticas dos deuses novos ---
+  ilusao: { id: 'ilusao', nome: 'Ilusão', cor: '#8EE06B', raridade: 'rara', tematica: 'loki', evento: false, nivelExp: 2, desc: 'Impactos podem deixar um clone que atrai e explode.' },
+  tormenta: { id: 'tormenta', nome: 'Tempestade', cor: '#FFD76B', raridade: 'rara', tematica: 'iansa', evento: false, nivelExp: 2, desc: 'Impactos chamam um raio sobre o alvo.' },
+  atraso: { id: 'atraso', nome: 'Atraso', cor: '#7FB2FF', raridade: 'rara', tematica: 'cronos', evento: false, nivelExp: 2, desc: 'Alvos atingidos ficam lentos.' },
 };

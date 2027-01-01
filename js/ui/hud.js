@@ -1,6 +1,7 @@
 // HUD do topo. Só toca no DOM quando um valor exibido muda.
 import { textoMissao } from '../patrocinadores.js';
 import { IC } from './icones.js';
+import { filaReliquias, carregarReliquias } from './reliquias.js'; // >>> NÍVEL 3 <<<
 
 export class Hud {
   constructor(raiz) {
@@ -10,10 +11,11 @@ export class Hud {
       <div class="h-botoes"><button class="redondo" data-acao="montar" aria-label="Montagem de runas">${IC.runas}<em data-e="livres" hidden></em></button><button class="redondo" data-acao="mudo" aria-label="Som"></button><button class="redondo" data-acao="pausar" aria-label="Pausar">${IC.pausa}</button></div></div>
       <div class="h-linha"><strong data-e="andar"></strong><span data-e="onda"></span><span class="h-ess">${IC.essencia}<b data-e="essencia"></b></span></div>
       <div class="h-missao" hidden>${IC.missao}<span data-e="missao"></span></div>
+      <div class="h-reliquias" hidden></div>
       <div class="h-chefe" hidden><span data-e="chefe"></span><div><i></i></div></div>`;
     this.el = {}; for (const e of raiz.querySelectorAll('[data-e]')) this.el[e.dataset.e] = e;
     this.bVida = raiz.querySelector('.h-vida i'); this.bXp = raiz.querySelector('.h-xp i'); this.bChefe = raiz.querySelector('.h-chefe i');
-    this.cMissao = raiz.querySelector('.h-missao'); this.cChefe = raiz.querySelector('.h-chefe'); this.cVida = raiz.querySelector('.h-vida'); this.bMudo = raiz.querySelector('[data-acao=mudo]');
+    this.cReliquias = raiz.querySelector('.h-reliquias'); this.cMissao = raiz.querySelector('.h-missao'); this.cChefe = raiz.querySelector('.h-chefe'); this.cVida = raiz.querySelector('.h-vida'); this.bMudo = raiz.querySelector('[data-acao=mudo]');
   }
   mostrar(v) { if (v !== this.visivel) { this.visivel = v; this.raiz.hidden = !v; } }
   mudo(v) { if (this.v.mudo !== v) { this.v.mudo = v; this.bMudo.innerHTML = v ? IC.mudo : IC.som; } }
@@ -32,6 +34,7 @@ export class Hud {
     const es = Math.floor(j.essencia); if (this.muda('es', es)) this.el.essencia.textContent = es;
     const livres = j.runas.length; if (this.muda('rl', livres)) { this.el.livres.textContent = livres; this.el.livres.hidden = !livres; }
     const tm = j.missao ? textoMissao(j) : ''; if (this.muda('tm', tm)) { this.cMissao.hidden = !tm; this.el.missao.textContent = tm; this.cMissao.classList.toggle('feita', !!j.missao?.cumprida); }
+    const rl = j.reliquias ? j.reliquias.join() : ''; if (this.muda('rel', rl)) { const pinta = () => { this.cReliquias.innerHTML = filaReliquias(rl.split(',')); }; this.cReliquias.hidden = !rl; if (rl) { pinta(); carregarReliquias(() => { if (this.v.rel === rl) pinta(); }); } } // >>> NÍVEL 3 <<<
     const c = j.chefe; if (this.muda('ch', c ? c.tipo : '')) { this.cChefe.hidden = !c; if (c) this.el.chefe.textContent = c.def?.nome || 'Guardião do Andar'; }
     if (c) this.barra('cv', this.bChefe, c.vida / c.vidaMax);
   }

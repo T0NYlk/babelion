@@ -1,10 +1,11 @@
 // Passivas e missões de cada deus. Ganchos chamados por js/jogo.js, js/jogador.js e js/magias.js.
 import { PATROCINADORES } from './dados/patrocinadores.js';
 import { limitar } from './util.js';
+import { criarClone } from './magias.js';
 
 const TOLERANCIA_PARADO = 0.22; // s de toque acidental que não conta como "mover-se" para Amaterasu
 
-// Ganchos opcionais: atualizar(j,dt), multDano(j,e,origem), aoDash(j), aoReceberDano(j,d), aoMatar(j,e,origem),
+// Ganchos opcionais: iniciarRun(j), atualizar(j,dt), multDano(j,e,origem), aoDash(j), aoReceberDano(j,d), aoMatar(j,e,origem),
 // aoAcertar(j,e,origem), inicioAndar(j), fimAndar(j). `missao` = {atualizar?, aoMatar?, aoAcertar?, inicioAndar?, fimAndar?}
 const REGRAS = {
   anansi: {
@@ -49,6 +50,36 @@ const REGRAS = {
       atualizar(j, m) { if (j.jogador.parado > 1 && m.valendo && !j.andar.escadaAberta) { m.valendo = false; } },
       fimAndar(j, m) { if (m.valendo) m.prog = 1; },
       texto: (j, m) => (m.valendo ? 'Sem parar: valendo neste andar' : 'Parou demais: tente no próximo andar'),
+    },
+  },
+  loki: {
+    aoReceberDano(j) {
+      if (j.fim || j.rng() > 0.5) return; const p = j.jogador;
+      criarClone(j, p.x, p.y, { dano: 26 * j.escalaNivel(), dur: 3 }); p.invisivel = 1; p.invT = Math.max(p.invT, 0.9);
+    },
+    missao: { aoAcertar(j, m, e, o) { if (o?.clone) m.prog++; } },
+  },
+  iansa: {
+    iniciarRun(j) { j.jogador.vento = 0; },
+    atualizar(j, dt) {
+      const p = j.jogador; p.vento = p.movendo > 0 ? Math.min(10, p.vento + dt * 1.6) : Math.max(0, p.vento - dt * 5);
+      p.velBonus = Math.floor(p.vento) * 0.015; p.escudoCarga = p.vento / 10; // o arco do escudo mostra as cargas
+    },
+    multDano: (j) => 1 + Math.floor(j.jogador.vento) * 0.03,
+    missao: { aoMatar(j, m, e, o) { if (o?.magia?.id === 'tempestade') m.prog++; } },
+  },
+  cronos: {
+    iniciarRun(j) { j.mods.recargaDash *= 0.7; j.lentoT = 0; j.lentoCd = 0; },
+    atualizar(j, dt) { // dt já vem desacelerado; a recarga conta tempo de jogo
+      const p = j.jogador; j.lentoCd -= dt;
+      if (j.lentoT > 0) { j.lentoT -= dt; if (j.lentoT <= 0) j.escalaTempo = 1; }
+      else if (p.vida < p.vidaMax * 0.3 && j.lentoCd <= 0) { j.lentoT = 1.1; j.lentoCd = 18; j.escalaTempo = 0.4; j.efeito('nova', p.x, p.y, 260, 0.5, '#A9C4FF'); j.som('escudo'); }
+    },
+    missao: {
+      atualizar(j, m) {
+        let n = 0; const P = j.inimigos; for (let i = 0; i < P.n; i++) { const e = P.itens[i]; if (e.vivo && e.lento > 0) n++; }
+        m.agora = n; if (n > m.prog) m.prog = n;
+      },
     },
   },
 };

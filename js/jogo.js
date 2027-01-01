@@ -33,7 +33,7 @@ export class Jogo {
     this.tempo = 0; this.abates = 0; this.essencia = 0; this.essenciaMissao = 0; this.multEssencia = 1; this.chefesMortos = 0; this.favorGanho = 0; this.runaLiberada = null;
     this.tremor = 0; this.escalaTempo = 1; this.hitstop = 0; this.fim = null; this.telas = []; this.transicao = 0; this.subindo = false; this.chefe = null; this.ultimoDano = '';
     this.andar = { n: 0, escadaAberta: false };
-    this.aprender(this.patrono.dados.magia);
+    this.patrono.iniciarRun?.(this); this.aprender(this.patrono.dados.magia);
     this.irParaAndar(1);
   }
 
@@ -58,8 +58,9 @@ export class Jogo {
     if (this.hitstop > 0) { this.hitstop -= dt; return; }
     this.transicao = Math.max(0, this.transicao - dt); this.tremor = Math.max(0, this.tremor - dt * 2.6);
     if (this.subindo) { if (this.transicao <= 0) this.irParaAndar(this.andar.n + 1); return; } // escurecendo para subir
+    const dtJogador = dt * Math.max(this.escalaTempo, 0.75); // no tempo lento, o caçador é quem menos sente
     dt *= this.escalaTempo; this.tempo += dt;
-    atualizarJogador(this, dt, entrada);
+    atualizarJogador(this, dtJogador, entrada);
     this.grade.montar(this.inimigos);
     this.patrono.atualizar?.(this, dt);
     atualizarInimigos(this, dt); if (this.fim) return;

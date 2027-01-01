@@ -4,7 +4,7 @@ const MODO = [0, 1, 4, 5, 7, 8, 10]; // frígio dominante sobre ré: antigo e mi
 const grau = (g, base = 50) => base + 12 * Math.floor(g / 7) + MODO[((g % 7) + 7) % 7];
 
 // Intervalo mínimo entre repetições (s), para a horda não virar ruído.
-const LIMITE = { disparo: 0.07, acerto: 0.06, morteInimigo: 0.085, xp: 0.05, essencia: 0.06, explosao: 0.08, telegraph: 0.12, investida: 0.12, dano: 0.1, escudo: 0.15, toque: 0.03 };
+const LIMITE = { disparo: 0.07, acerto: 0.06, morteInimigo: 0.085, xp: 0.05, essencia: 0.06, explosao: 0.08, raio: 0.09, sino: 0.3, cura: 0.2, telegraph: 0.12, investida: 0.12, dano: 0.1, escudo: 0.15, toque: 0.03 };
 const ESTADOS = { // bpm, drone, densidade da harpa, bateria, oitava
   titulo: { bpm: 66, drone: 0.5, harpa: 0.42, bat: 0, tenso: 0 },
   andar: { bpm: 92, drone: 0.42, harpa: 0.34, bat: 0.55, tenso: 0 },
@@ -100,6 +100,9 @@ const SONS = {
   investida: (s, v) => { s.tom(92 * v, 0.34, { tipo: 'sawtooth', para: 205, vol: 0.19 }); s.sopro(0.32, { f: 240, para: 950, vol: 0.24 }); },
   telegraph: (s, v) => { s.tom(466 * v, 0.1, { tipo: 'square', vol: 0.055 }); s.tom(440 * v, 0.14, { tipo: 'square', vol: 0.055, t: 0.11 }); },
   explosao: (s, v) => { s.sopro(0.36, { f: 950 * v, para: 90, tipo: 'lowpass', vol: 0.42 }); s.tom(118 * v, 0.3, { tipo: 'sine', para: 36, vol: 0.3 }); },
+  raio: (s, v) => { s.sopro(0.12, { f: 3600 * v, para: 700, q: 0.6, vol: 0.42 }); s.tom(1500 * v, 0.07, { tipo: 'sawtooth', para: 180, vol: 0.15 }); s.sopro(0.42, { f: 420, para: 70, tipo: 'lowpass', vol: 0.45, t: 0.05, ataque: 0.03 }); },
+  sino: (s) => { for (const [r, v, d] of [[0.5, 0.3, 2.6], [1, 0.26, 2.1], [1.19, 0.16, 1.7], [1.52, 0.1, 1.2], [2.02, 0.13, 1], [2.74, 0.06, 0.6]]) s.tom(146.8 * r, d, { tipo: 'sine', vol: v, eco: 0.6 }); s.sopro(0.05, { f: 1800, q: 2, vol: 0.2 }); }, // >>> NÍVEL 3: sino e cura
+  cura: (s, v) => { [0, 2, 4].forEach((g, i) => s.tom(nota(grau(g, 74)) * v, 0.3, { tipo: 'sine', vol: 0.11, t: i * 0.06, eco: 0.3 })); },
   missao: (s) => { arp(s, [0, 4, 7, 9, 11], 0.11, { dur: 1.1, vol: 0.22 }); arp(s, [7, 11, 14], 0, { dur: 1.7, vol: 0.09, t: 0.6 }); },
   morte: (s) => { [7, 5, 4, 1, 0].forEach((g, i) => s.tom(nota(grau(g, 50)), 0.95, { tipo: 'triangle', vol: 0.26, t: i * 0.19, eco: 0.6 })); s.tom(73, 2, { tipo: 'sawtooth', para: 36, vol: 0.17 }); },
   vitoria: (s) => { arp(s, [0, 2, 4, 7, 9, 11, 14], 0.1, { dur: 1.4, vol: 0.2 }); },

@@ -60,6 +60,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 .h-chefe>div::before{content:"";position:absolute;inset:1.5px;background:#1A0D28;clip-path:inherit}
 .h-chefe i{clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,6px 100%,0 50%)}
 
+/* >>> NÍVEL 3 */.h-reliquias{display:flex;gap:2px;margin-top:5px}.h-reliquias span{display:grid;place-items:center;width:28px;height:28px;background:#141033E0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}.h-reliquias .ic{width:17px;height:17px}/* <<< */
 #avisos{position:fixed;z-index:4;left:16px;right:16px;top:max(25%,178px);pointer-events:none;display:grid;justify-items:center}
 .aviso{max-width:340px;padding:12px 30px 13px;text-align:center;background:linear-gradient(90deg,transparent,#141033EE 18%,#141033EE 82%,transparent);border-block:1.5px solid;border-image:linear-gradient(90deg,transparent,var(--dourado) 25%,var(--dourado) 75%,transparent) 1;animation:aviso 1.9s ease-out both}
 .aviso strong{display:block;font:700 25px/1.15 var(--titulo);color:#FFE3A0}

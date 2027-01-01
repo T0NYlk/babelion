@@ -4,38 +4,45 @@
 // de índice maior, então nenhuma combinação entra em laço infinito.
 import { RUNAS } from './dados/runas.js';
 
-const QTD_MAX = 6;
-
-// ctx: { def, spec, fase (atual), cadencia(f), evento(tipo) → nova fase atual }
+// ctx: { def, spec, fase (atual), cadencia(f), evento(tipo, forma, muda) → nova fase atual }
 // Runa nova = uma entrada aqui + uma em dados/runas.js + (se tiver efeito próprio) leitura do campo em js/magias.js.
+const contador = (campo) => ({ fase }) => { fase[campo] = (fase[campo] || 0) + 1; };
+// Perfuração nata pertence ao disparo: saltos e fragmentos só levam a que veio de runas.
+const semNata = (def, fase, nova) => { if (!fase.solta) nova.perfura -= def.base.perfura; nova.solta = true; };
+
 export const TRANSFORMACOES = {
-  dividir: ({ fase }) => { if (fase.qtd < QTD_MAX) { fase.qtd++; fase.danoMult *= 0.82; } },
+  dividir: ({ fase }) => { if (fase.qtd < fase.qtdMax) { fase.qtd++; fase.danoMult *= 0.82; } },
   perfurar: ({ fase }) => { fase.perfura += 2; },
-  perseguir: ({ fase }) => { fase.persegue++; },
+  perseguir: contador('persegue'),
   ampliar: ({ fase, cadencia }) => { fase.areaMult *= 1.35; fase.danoMult *= 1.3; cadencia(1.25); },
   acelerar: ({ fase, cadencia }) => { fase.velMult *= 1.3; fase.danoMult *= 0.9; cadencia(0.72); },
-  rastro: ({ fase }) => { fase.rastro++; },
-  prisao: ({ fase }) => { fase.prisao++; },
-  queimadura: ({ fase }) => { fase.queimadura++; },
-  vendaval: ({ fase }) => { fase.vendaval++; },
+  rastro: contador('rastro'),
+  prisao: contador('prisao'),
+  queimadura: contador('queimadura'),
+  vendaval: contador('vendaval'),
   ricochete: ({ def, fase, evento }) => {
-    const nova = evento('ricochete', 'salto'); fase.aoAcertar = { tipo: 'ricochete', fase: nova.i };
-    nova.danoMult *= 0.7; if (fase.i === 0) nova.perfura -= def.base.perfura; // perfuração nata é do disparo, não do salto
+    const nova = evento('ricochete', 'salto', 1); fase.aoAcertar = { tipo: 'ricochete', fase: nova.i };
+    nova.danoMult *= 0.7; semNata(def, fase, nova);
   },
   explodir: ({ spec, evento }) => { // vale para mortes de todas as fases até aqui
-    const nova = evento('explodir', 'explosao');
+    const nova = evento('explodir', 'explosao', 1);
     for (const f of spec.fases) if (f !== nova && !f.aoMatar) f.aoMatar = { tipo: 'explodir', fase: nova.i };
   },
+  // --- Nível 2 da expansão ---
+  ilusao: contador('ilusao'),
+  tormenta: contador('tormenta'),
+  atraso: contador('atraso'),
 };
+const CONTINUAS = new Set(['orbita', 'aura', 'dreno']); // nunca "disparam": existem o tempo todo
 
 export function compilar(def, slots, { nivel = 1 } = {}) {
   const b = def.base;
   const spec = { forma: def.forma, nivel, danoNivel: 1 + (nivel - 1) * 0.22, areaNivel: 1 + (nivel - 1) * 0.04, intervaloMult: 1, fases: [] };
-  let fase = { i: 0, evento: null, forma: def.forma, qtd: b.qtd, danoMult: 1, areaMult: 1, velMult: 1, perfura: b.perfura, persegue: 0, rastro: 0, prisao: 0, queimadura: 0, vendaval: 0, runas: [], aoAcertar: null, aoMatar: null };
+  let fase = { i: 0, evento: null, forma: def.forma, qtd: b.qtd, qtdMax: b.qtd + 3, danoMult: 1, areaMult: 1, velMult: 1, perfura: b.perfura, solta: false, persegue: 0, rastro: 0, prisao: 0, queimadura: 0, vendaval: 0, ilusao: 0, tormenta: 0, atraso: 0, drenar: 0, crescer: 0, runas: [], aoAcertar: null, aoMatar: null, aoDisparar: null };
   spec.fases.push(fase);
   const cadencia = (f) => { spec.intervaloMult *= fase.i === 0 ? f : 1 + (f - 1) / 2; };
-  const evento = (tipo, forma) => {
-    fase = { ...fase, i: spec.fases.length, evento: tipo, forma, qtd: 1, runas: [], aoAcertar: null, aoMatar: null };
+  const evento = (tipo, forma, qtd) => {
+    fase = { ...fase, i: spec.fases.length, evento: tipo, forma, qtd, qtdMax: qtd + 3, runas: [], aoAcertar: null, aoMatar: null, aoDisparar: null };
     spec.fases.push(fase); return fase;
   };
   for (const id of slots) {
@@ -47,66 +54,86 @@ export function compilar(def, slots, { nivel = 1 } = {}) {
 }
 
 // --- Descrição em pt-BR gerada da spec --------------------------------------
-const ABERTURA = {
-  projetil: 'Dispara', nova: 'Emite', orbita: 'Ao seu redor giram', corrente: 'Lança', zona: 'Tece', aura: 'Projeta ao seu redor',
-};
+// Verbo de abertura; as magias da expansão trazem o seu em def.verbo.
+const ABERTURA = { projetil: 'Dispara', nova: 'Emite', orbita: 'Ao seu redor giram', corrente: 'Lança', zona: 'Tece', aura: 'Projeta ao seu redor' };
+const PROJETEIS = new Set(['projetil', 'salto', 'espinhos', 'fragmento', 'dreno']); // Perfurar = atravessar
 const VEZES = ['', '', 'duplamente ', 'triplamente '];
 const ORDINAL = ['primeiro', 'segundo', 'terceiro'];
 const juntar = (l) => (l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1]);
 const contar = (f, id) => f.runas.reduce((n, r) => n + (r === id), 0);
 const inimigos = (n) => (n === 1 ? '1 inimigo' : `até ${n} inimigos`);
 
-// Verbos de efeito de uma fase. v(sing, plur) escolhe a concordância; alvo muda com a forma.
+// O que a forma já faz sem runas. v(singular, plural) escolhe a concordância.
+const NATO = {
+  corrente: (def, f, v) => `${v('salta', 'saltam')} até ${def.base.saltos + f.perfura + f.persegue} vezes`,
+  zona: (def, f, v) => (def.zona === 'ampulheta' ? `${v('desacelera', 'desaceleram')} inimigos e projéteis` : `${v('prende', 'prendem')} quem entra`),
+  aura: (def, f, v) => `${v('fere', 'ferem')} mais enquanto você fica parado`,
+  clone: (def, f, v) => [`${v('atrai', 'atraem')} inimigos`, v('explode ao ser tocado', 'explodem ao ser tocados')],
+  tempestade: (def, f, v) => `${v('causa', 'causam')} mais dano enquanto você se move`,
+};
+const PERSEGUIR = {
+  orbita: (v) => `se ${v('estica', 'esticam')} até os inimigos`,
+  corrente: (v) => `${v('alcança', 'alcançam')} inimigos mais distantes`,
+  explosao: () => 'busca o inimigo mais próximo',
+  clone: (v) => `${v('corre', 'correm')} até os inimigos`,
+  tempestade: (v) => `${v('procura', 'procuram')} os maiores grupos`,
+};
+
+// Verbos de efeito de uma fase.
 function efeitos(def, f, v, unico) {
-  const l = [], F = f.forma, n = (id) => contar(f, id), muito = (id) => (n(id) > 1 ? ' com muita força' : '');
-  const alvo = unico ? 'o alvo' : 'os alvos', area = F !== 'projetil' && F !== 'salto';
-  if (f.i === 0) {
-    if (F === 'corrente') l.push(`${v('salta', 'saltam')} até ${def.base.saltos + f.perfura + f.persegue} vezes`);
-    else if (F === 'zona') l.push(`${v('prende', 'prendem')} quem entra`);
-    else if (F === 'aura') l.push(`${v('fere', 'ferem')} mais enquanto você fica parado`);
+  const l = [], T = [], F = f.forma, n = (id) => contar(f, id), muito = (id) => (n(id) > 1 ? ' com muita força' : ''), nato = f.i === 0;
+  // T: verbos sobre o alvo [verbo, complemento]; juntos no fim citam o alvo uma vez só ("persegue, queima e empurra o alvo").
+  const alvo = unico ? 'o alvo' : 'os alvos', proj = PROJETEIS.has(F);
+  if (nato && NATO[F]) l.push(...[NATO[F](def, f, v)].flat());
+  if (proj ? n('perfurar') > 0 || (nato && f.perfura > 0) : n('perfurar') > 0) {
+    if (proj) l.push(`${v('atravessa', 'atravessam')} ${inimigos(f.perfura)}`);
+    else if (F !== 'corrente') l.push(`${v('causa', 'causam')} ${n('perfurar') > 1 ? 'muito ' : ''}dano extra`);
+    else if (!nato) l.push(`${v('salta', 'saltam')} mais vezes`);
   }
-  if (F === 'projetil' ? f.perfura > 0 : n('perfurar') > 0) {
-    if (!area) l.push(`${v('atravessa', 'atravessam')} ${inimigos(f.perfura)}`);
-    else if (F !== 'corrente') l.push(`${v('causa', 'causam')} ${n('perfurar') > 1 ? 'muito ' : ''}mais dano`);
-  }
-  if (n('perseguir')) {
-    l.push(F === 'orbita' ? `se ${v('estica', 'esticam')} até os inimigos` : F === 'corrente' ? `${v('alcança', 'alcançam')} inimigos mais distantes`
-      : F === 'explosao' ? 'busca o inimigo mais próximo' : area ? `${v('desliza', 'deslizam')} até os inimigos` : `${v('persegue', 'perseguem')} ${alvo}`);
-  }
+  if (n('perseguir')) { if (proj && !PERSEGUIR[F]) T.push([v('persegue', 'perseguem'), '']); else l.push(PERSEGUIR[F] ? PERSEGUIR[F](v) : `${v('desliza', 'deslizam')} até os inimigos`); }
   if (n('rastro')) l.push(`${v('deixa', 'deixam')} um rastro que fere`);
-  if (n('prisao')) l.push(F === 'zona' ? `${v('pode', 'podem')} prender de novo a cada ferida` : `${v('pode', 'podem')} prender ${alvo}`);
-  if (n('queimadura')) l.push(`${v('queima', 'queimam')} ${alvo}${muito('queimadura')}`);
-  if (n('vendaval')) l.push(`${v('empurra', 'empurram')} ${alvo}${f.i === 0 && def.base.empurra ? ' com muita força' : muito('vendaval')}`);
-  else if (f.i === 0 && def.base.empurra) l.push(`${v('empurra', 'empurram')} ${alvo}`);
+  if (n('prisao')) { if (F === 'zona' && def.zona !== 'ampulheta') l.push(`${v('pode', 'podem')} prender de novo a cada ferida`); else T.push([`${v('pode', 'podem')} prender`, '']); }
+  if (n('queimadura')) T.push([v('queima', 'queimam'), muito('queimadura')]);
+  if (n('atraso')) { if (nato && F === 'zona' && def.zona === 'ampulheta') l.push(`${v('mantém', 'mantêm')} a lentidão depois da saída`); else T.push([v('desacelera', 'desaceleram'), n('atraso') > 1 ? ' com muita força' : '']); }
+  if (n('tormenta')) l.push(`${v('chama', 'chamam')} ${n('tormenta') > 1 ? 'muitos raios' : 'raios'} sobre ${alvo}`);
+  if (n('ilusao')) l.push(`${v('pode', 'podem')} deixar clones explosivos no impacto`);
+  const empurra = def.base.empurra && (nato || F === 'projetil') ? 1 : 0;
+  if (n('vendaval')) T.push([v('empurra', 'empurram'), empurra ? ' com muita força' : muito('vendaval')]);
+  else if (nato && empurra) T.push([v('empurra', 'empurram'), '']);
+  T.forEach(([verbo, resto], i) => l.push(i < T.length - 1 && !resto ? verbo : `${verbo} ${alvo}${resto}`));
   return l;
+}
+// O evento de acerto que esta fase dispara.
+function gatilho(f, v) {
+  const g = f.aoAcertar?.tipo, proj = PROJETEIS.has(f.forma) && f.forma !== 'dreno'; if (!g) return null;
+  if (f.forma === 'salto') return 'salta de novo para outro inimigo';
+  return proj ? `${v('ricocheteia', 'ricocheteiam')} para outro inimigo` : `${v('lança', 'lançam')} ricochetes dos atingidos para outros inimigos`;
 }
 
 export function descrever(def, slots) {
   const { fases, intervaloMult } = compilar(def, slots), f0 = fases[0], um = f0.qtd === 1;
-  const v = (s, p) => (um ? s : p);
+  const v = (s, p) => (um ? s : p), sing = (s) => s;
   const adj = []; for (const [id, raiz] of [['ampliar', 'ampliad'], ['acelerar', 'acelerad']]) {
     const n = contar(f0, id); if (n) adj.push((VEZES[n] ?? 'muito ') + raiz + (def.g === 'f' ? 'a' : 'o') + (um ? '' : 's'));
   }
-  const l0 = efeitos(def, f0, v, um && def.forma === 'projetil');
-  if (f0.aoAcertar) l0.push(def.forma === 'projetil' ? `${v('ricocheteia', 'ricocheteiam')} para outro inimigo` : `${v('lança', 'lançam')} ricochetes dos atingidos para outros inimigos`);
-  const abre = def.forma === 'orbita' && um ? 'Ao seu redor gira' : ABERTURA[def.forma] ?? 'Cria';
+  const l0 = efeitos(def, f0, v, um && def.forma === 'projetil'), g0 = gatilho(f0, v); if (g0) l0.push(g0);
+  const abre = def.verbo ?? (def.forma === 'orbita' && um ? 'Ao seu redor gira' : ABERTURA[def.forma] ?? 'Cria');
   let t = `${abre} ${f0.qtd} ${um ? def.sing : def.plur}${adj.length ? ' ' + juntar(adj) : ''}${l0.length ? ' que ' + juntar(l0) : ''}`;
 
-  const s = (a) => a, nRic = fases.filter((f) => f.evento === 'ricochete').length; let ric = 0, exp = 0;
+  const total = (ev) => fases.filter((f) => f.evento === ev).length, vistos = { ricochete: 0, explodir: 0, eco: 0, fragmentar: 0 };
   for (let i = 1; i < fases.length; i++) {
-    const f = fases[i], l = [], boom = f.evento === 'explodir';
+    const f = fases[i], ev = f.evento, k = vistos[ev]++, l = [], boom = ev === 'explodir', w = ev === 'fragmentar' ? (s, p) => p : sing;
     if (f.qtd > 1) l.push(boom ? `acontece ${f.qtd} vezes` : `divide-se em ${f.qtd}`);
-    if (contar(f, 'ampliar')) l.push(boom ? 'é maior e mais forte' : 'fica maior e mais forte');
-    if (contar(f, 'acelerar')) l.push(boom ? 'vem mais rápido' : 'fica mais veloz');
-    l.push(...efeitos(def, f, s, !boom));
-    if (f.aoAcertar) l.push(boom ? 'lança ricochetes dos atingidos para outros inimigos' : 'salta de novo para outro inimigo');
+    if (contar(f, 'ampliar')) l.push(w(boom ? 'é maior e mais forte' : 'fica maior e mais forte', 'ficam maiores e mais fortes'));
+    if (contar(f, 'acelerar')) l.push(w(boom ? 'vem mais rápido' : 'fica mais veloz', 'ficam mais velozes'));
+    l.push(...efeitos(def, f, w, ev === 'ricochete' || (ev === 'eco' && f.forma === 'projetil' && f.qtd === 1)));
+    const g = gatilho(f, w); if (g) l.push(g);
     if (boom) {
-      const qual = exp ? 'a segunda explosão' : 'a explosão';
-      t += (exp === 0 ? '; inimigos mortos explodem' : exp === 1 ? '; quem morre na explosão também explode' : '; quem morre na segunda explosão explode de novo') + (l.length ? `, e ${exp > 1 ? 'a última explosão' : qual} ${juntar(l)}` : ''); exp++;
-    } else { if (l.length) t += `; no ${nRic > 1 ? ORDINAL[ric] + ' ' : ''}ricochete, ${juntar(l)}`; ric++; }
+      t += (k === 0 ? '; inimigos mortos explodem' : k === 1 ? '; quem morre na explosão também explode' : '; quem morre na segunda explosão explode de novo') + (l.length ? `, e ${k > 1 ? 'a última explosão' : k ? 'a segunda explosão' : 'a explosão'} ${juntar(l)}` : '');
+    } else if (l.length) t += `; no ${total(ev) > 1 ? ORDINAL[k] + ' ' : ''}ricochete, ${juntar(l).replace(/^se parte /, 'parte-se ')}`;
   }
   t += '.';
-  const fere = def.forma === 'orbita' || def.forma === 'aura';
+  const fere = CONTINUAS.has(def.forma);
   if (intervaloMult > 1.04) t += fere ? ' Fere com menos frequência.' : ' Cadência menor.';
   else if (intervaloMult < 0.96) t += fere ? ' Fere com mais frequência.' : ' Cadência maior.';
   return t;

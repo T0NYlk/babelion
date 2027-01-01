@@ -183,6 +183,16 @@
 .g-save textarea{display:block;width:100%;margin:8px 0;padding:9px;font:12px/1.35 ui-monospace,monospace;color:var(--branco);background:#0E0A28;border:1.5px solid #8A76C8;border-radius:0;resize:none;user-select:text;-webkit-user-select:text;touch-action:pan-y;word-break:break-all}
 .g-save .nota{display:block;margin-top:12px}.g-aviso-save{min-height:20px;margin-top:8px;color:#8FF5E6}.g-aviso-save.ruim{color:#FFB3A6}
 
+/* >>> NÍVEL 3: altar e relíquias */
+.t-altar.veu::before{background:radial-gradient(80% 48% at 50% 26%,#4A1F86E8,#0B0820F4 82%)}
+.t-altar .a-altar svg{width:min(150px,21vh);height:auto}
+.t-nivel.t-altar header h2{font-size:28px;margin:4px 0 6px}
+.t-altar header p{font-size:14px;color:var(--lilas)}
+.t-altar .escolha:last-child{min-height:60px}
+.r-ganha{display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.3}.r-ganha>span{flex:none;width:36px;height:36px;color:var(--cd)}.r-ganha .ic{width:100%;height:100%}.r-ganha small{display:block}.r-ganha strong{display:block;font:700 17px/1.2 var(--titulo);color:var(--cd)}
+.r-fila{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px}.r-fila .ic{display:block;width:23px;height:23px}.r-fila small{margin-right:3px}
+/* <<< NÍVEL 3 */
+
 @media (max-height:700px){
   .p-nome h2{font-size:26px}.p-painel ul{font-size:13px;gap:5px;padding:9px 11px}.p-emblema{width:38px;height:38px}.p-deus{padding-block:6px}.t-pacto blockquote{font-size:14px}.p-corpo{gap:8px;max-height:82%}
   .botao.grande{min-height:54px;font-size:19px}.t-nivel header h2{font-size:48px}.escolha{min-height:86px}

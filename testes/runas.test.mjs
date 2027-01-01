@@ -27,7 +27,7 @@ test('todas as combinações: gatilhos só apontam para frente e a descrição �
   const ops = [null, ...IDS];
   for (const def of Object.values(MAGIAS)) for (const a of ops) for (const b of ops) for (const c of ops) {
     const s = compilar(def, [a, b, c]); assert.ok(s.fases.length <= 4);
-    for (const f of s.fases) { for (const g of [f.aoAcertar, f.aoMatar]) if (g) assert.ok(g.fase > f.i && g.fase < s.fases.length); assert.ok(f.qtd <= 6 && Number.isFinite(f.danoMult)); }
+    for (const f of s.fases) { for (const g of [f.aoAcertar, f.aoMatar, f.aoDisparar]) if (g) assert.ok(g.fase > f.i && g.fase < s.fases.length); assert.ok(f.qtd <= f.qtdMax && Number.isFinite(f.danoMult)); }
     const t = descrever(def, [a, b, c]); assert.match(t, /^[A-Z][^]*\.$/); assert.doesNotMatch(t, /undefined|NaN|null| {2}| ,|que ;|que \./, t);
   }
 });

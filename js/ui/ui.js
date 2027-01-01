@@ -10,9 +10,12 @@ import * as T from './telas.js';
 import * as M from './meta.js';
 import { IC, emblema } from './icones.js';
 import { Hud } from './hud.js';
+import { CHEFES } from '../dados/inimigos.js';
+import { aplicarAltar } from '../eventos.js'; // >>> NÍVEL 3 <<<
+import { reliquias, carregarReliquias, iconeReliquia } from './reliquias.js'; // >>> NÍVEL 3 <<<
 
 const GUARDA_MS = 320; // telas abertas em combate ignoram toques por este tempo
-const DE_COMBATE = new Set(['nivel', 'montagem', 'missao', 'recompensa', 'chefe', 'fim']);
+const DE_COMBATE = new Set(['nivel', 'montagem', 'missao', 'recompensa', 'chefe', 'altar', 'fim']);
 const COBRE_AVISO = new Set([...DE_COMBATE, 'pausa', 'config']);
 const META = new Set(['loja', 'codex', 'estatisticas', 'config']);
 const CONFIRMAR = { sairTitulo: 'Abandonar a run?', reiniciar: 'Recomeçar do andar 1?' };
@@ -23,7 +26,7 @@ export class UI {
     this.app = app; this.raiz = document.getElementById('telas'); this.avisos = document.getElementById('avisos'); this.hudEl = new Hud(document.getElementById('hud'));
     this.nome = ''; this.ops = null; this.sel = ORDEM_PATROCINADORES[0]; this.livreEm = 0; this.toqueRuim = false; this.travada = false; this.temChefe = false; this.confirma = '';
     this.pend = null; this.visto = null; this.montagem = null; this.icones = { runa: () => IC.runas, magia: () => IC.missao };
-    this.de = 'titulo'; this.aba = { codex: 'deuses', estatisticas: 'feitos' }; this.verbete = ''; this.novoSave = null; this.reliquias = null; this.feitos = []; this.feitoT = 0; this.dicaTxt = '';
+    this.de = 'titulo'; this.aba = { codex: 'deuses', estatisticas: 'feitos' }; this.verbete = ''; this.novoSave = null; this.feitos = []; this.feitoT = 0; this.dicaTxt = '';
     this.caixaFeito = document.getElementById('feitos'); this.dicaEl = document.getElementById('dica');
     import('./montagem.js').then((m) => { this.montagem = m; this.icones = { runa: m.iconeRuna, magia: m.iconeMagia }; if (this.nome === 'pacto') this.selecionar(this.sel, true); }, () => {});
     const cedo = (e) => {
@@ -47,7 +50,8 @@ export class UI {
     else if (nome === 'nivel') { this.ops = gerarEscolhas(j); h = T.nivel(j, this.ops, this.icones); }
     else if (nome === 'missao') h = T.missao(j);
     else if (nome === 'recompensa') { this.ops = gerarRecompensas(j); h = T.recompensa(j, this.ops, this.icones); }
-    else if (nome === 'chefe') h = T.chefe(j);
+    else if (nome === 'chefe') h = T.chefe(j, dados);
+    else if (nome === 'altar') { this.ops = dados.ops; h = T.altar(dados.ops, this.icones); } // >>> NÍVEL 3 <<<
     else if (nome === 'pausa') h = T.pausa(j);
     else if (nome === 'fim') h = T.fim(dados);
     else if (META.has(nome)) h = this.htmlMeta(nome);
@@ -81,6 +85,7 @@ export class UI {
     else if (a === 'continuar') this.alternarPausa();
     else if (a === 'escolher') {
       const o = this.ops[+b.dataset.i]; this.som('confirma'); b.classList.add('eleita');
+      if (this.nome === 'altar') { aplicarAltar(j, o); j.concluirTela(); return; } // >>> NÍVEL 3 <<<
       if (this.nome === 'recompensa') aplicarRecompensa(j, o); else aplicarEscolha(j, o);
       if (o.tipo === 'runa' || o.tipo === 'magia' || j.runas.length) this.abrirMontagem(() => j.concluirTela()); else j.concluirTela();
     }
@@ -106,9 +111,9 @@ export class UI {
   // --- Telas fora da run: loja, códex, feitos, configurações ----------------------
   htmlMeta(nome) {
     const s = this.app.save;
-    if (nome === 'codex' && this.reliquias === null) { this.reliquias = undefined; import('../dados/reliquias.js').then((m) => { this.reliquias = m.RELIQUIAS; if (this.nome === 'codex') this.refazer(); }, () => {}); } // só ao abrir, e sem exigir o arquivo
+    if (nome === 'codex' && !reliquias()) carregarReliquias(() => { if (this.nome === 'codex') this.refazer(); });
     if (nome === 'loja') return M.loja(s, this.icones);
-    if (nome === 'codex') return M.codex(s, this.aba.codex, this.verbete, this.icones, this.reliquias);
+    if (nome === 'codex') return M.codex(s, this.aba.codex, this.verbete, this.icones, reliquias());
     if (nome === 'estatisticas') return M.estatisticas(s, this.aba.estatisticas);
     return M.config(s, !!this.app.jogo && !this.app.jogo.fim);
   }
@@ -202,7 +207,17 @@ export class UI {
     this.avisos.replaceChildren(e); setTimeout(() => e.remove(), s ? 2900 : 1900);
   }
   aoEvento(ev, d) {
-    if (ev === 'andar') { this.avisar('Andar ' + d, ehAndarDeChefe(d) ? 'Um guardião tranca a escada' : ''); }
+    if (ev === 'andar') {
+      const a = this.app.jogo?.andar, j = a?.n === d ? this.app.jogo : null, chefe = CHEFES[a?.plano?.chefe]?.nome;
+      this.avisar('Andar ' + d, ehAndarDeChefe(d) ? `${j && chefe ? (/^[OA] /.test(chefe) ? chefe : 'O ' + chefe) : 'Um guardião'} tranca a escada` : { altar: 'Há um altar neste andar', bau: 'Há um baú neste andar', desafio: 'Há um desafio neste andar' }[j?.evento?.tipo] || '');
+    }
+    // >>> NÍVEL 3
+    else if (ev === 'evento') {
+      if (d.estado === 'feito') { if (d.premio) this.avisar(d.tipo === 'bau' ? 'Baú aberto' : 'Desafio vencido', d.premio); }
+      else if (d.tipo === 'bau') this.avisar('O baú tem guarda', 'Derrube-o para abrir'); else if (d.tipo === 'desafio') this.avisar('Desafio aceito', 'Sobreviva à onda extra');
+    }
+    else if (ev === 'reliquia') carregarReliquias(() => { const r = reliquias()[d]; if (r && this.nome !== 'chefe') { this.feitos.push({ rotulo: 'Relíquia', nome: r.nome, desc: r.desc, icone: iconeReliquia(d), cor: r.cor }); if (!this.feitoT) this.proximoFeito(); } });
+    // <<< NÍVEL 3
     else if (ev === 'escada') this.avisar('A escada se abriu', 'Suba quando quiser');
     else if (ev === 'deus') { const q = PATROCINADORES[d]; this.feitos.push({ rotulo: 'Novo deus no pacto', nome: q.nome, desc: q.titulo, icone: emblema(d), cor: q.corClara }); if (!this.feitoT) this.proximoFeito(); }
     else if (ev === 'conquista') { this.feitos.push(d); if (!this.feitoT) this.proximoFeito(); }

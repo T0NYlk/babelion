@@ -2,7 +2,8 @@
 import { ARENA, ESCADA, VISTA_W, PALETA } from '../config.js';
 import { limitar, TAU } from '../util.js';
 import { criarTela, losango, circulo } from './formas.js';
-import { PALETAS_ARENA, TOPO, BASE, FOLGA_BASE, BRASEIROS, ABERTO, construirArena, construirAberto, construirHalo, desenharChama, desenharSetas } from './arena.js';
+import { desenharOndas, desenharAltos3, desenharEvento, rotularEvento, indicarEvento, desenharAmbiente } from './nivel3.js'; // >>> NÍVEL 3 <<<
+import { paletaDoAndar, TOPO, BASE, FOLGA_BASE, BRASEIROS, ABERTO, construirArena, construirAberto, construirHalo, desenharChama, desenharSetas } from './arena.js';
 import { desenharCacador, silhueta, limparSilhuetas, VESTES } from './cacador.js';
 import { ArteInimigos } from './inimigos.js';
 import { ArteEfeitos } from './efeitos.js';
@@ -29,14 +30,14 @@ export class Render {
   // Resolução adaptativa: mede quadros lentos durante a ação e reduz a nitidez na próxima troca de andar ou tela.
   medir(dt) { this.lentidao = limitar(this.lentidao + (dt > 0.0215 ? dt : -dt * 1.5), 0, 4); }
   ajustarQualidade() { if (this.lentidao > 2.5 && this.qualidade > 0.55) { this.qualidade -= 0.2; this.lentidao = 0; this.redimensionar(); } }
-  cenario(nome) {
-    if (this.palAtual === nome) return; this.palAtual = nome; this.pal = PALETAS_ARENA[nome] || PALETAS_ARENA.salao;
+  cenario(bioma, intensidade) {
+    if (this.palAtual === bioma && this.intAtual === intensidade) return; this.palAtual = bioma; this.intAtual = intensidade; this.pal = paletaDoAndar(bioma, intensidade);
     this.escArena = Math.min(1.5, this.esc); this.arena = construirArena(this.pal, this.escArena); this.aberto = construirAberto(this.pal, this.escArena); this.haloChama = construirHalo(this.pal.chama);
   }
   desenhar(j, dt, joy) {
     const g = this.g, W = this.c.width, H = this.c.height; this.t += dt; const t = this.t; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
     if (!j) { this.cam.pronta = false; this.jogoVisto = null; this.cena.desenhar(g, W, H, dt, this.dpr); return; }
-    this.cenario(j.andar.bioma || 'salao');
+    this.cenario(j.andar.bioma || 'salao', j.andar.intensidade || 0);
     const e = this.esc, p = j.jogador, vw = W / e, vh = H / e, cam = this.cam;
     const ax = vw >= ARENA.w ? (ARENA.w - vw) / 2 : limitar(p.x - vw / 2, 0, ARENA.w - vw), ay = limitar(p.y - vh * 0.47, -TOPO, Math.max(-TOPO, ARENA.h + FOLGA_BASE - vh));
     if (!cam.pronta || this.jogoVisto !== j || Math.abs(ay - cam.y) > 420) { cam.x = ax; cam.y = ay; cam.pronta = true; this.jogoVisto = j; this.rastro.fill(0); }
@@ -50,13 +51,17 @@ export class Render {
     if (this.luz > 0.01) { g.globalAlpha = this.luz * (0.9 + Math.sin(t * 3.4) * 0.1); g.drawImage(this.aberto, ABERTO.x, ABERTO.y, ABERTO.w, ABERTO.h); g.globalAlpha = 1; if (cy < 300) desenharSetas(g, t); }
     for (const b of BRASEIROS) { if (b[1] < cy - 60 || b[1] > cy + vh + 60) continue; const r = 78 + Math.sin(t * 9 + b[0]) * 4; g.globalAlpha = 0.3; g.drawImage(this.haloChama, b[0] - r, b[1] - 18 - r, r * 2, r * 2); g.globalAlpha = 1; desenharChama(g, b[0], b[1] - 3, t, this.pal); }
 
-    const fx = this.fx; fx.zonas(g, j.zonas, t); fx.telegraphs(g, j.telegraphs, t); fx.gemas(g, j.gemas, t);
+    const fx = this.fx;
+    if (!this.reduzido) desenharAmbiente(fx, g, this.pal.nome, cx, cy, vw, vh, t, j.andar.intensidade || 0); // >>> NÍVEL 3 <<<
+    fx.zonas(g, j.zonas, t); if (j.evento) desenharEvento(fx, g, j.evento, t); /* NÍVEL 3 */ fx.telegraphs(g, j.telegraphs, t); desenharOndas(g, j.zonas, t, fx.daltonico); /* NÍVEL 3 */ fx.gemas(g, j.gemas, t);
     this.chao(g, j, p, t);
-    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh);
+    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh); fx.clones(g, j.zonas, t, j.patrono.id);
     this.cacador(g, j, p, dt);
+    desenharAltos3(fx, g, j.zonas, t); // >>> NÍVEL 3 <<<
     fx.projeteis(g, j.projeteis, t); fx.efeitos(g, j.efeitos); fx.particulas(g, j.particulas); fx.projInimigos(g, j.projInimigos, t); fx.textos(g, j.textos);
 
     if (j.andar.escadaAberta && cy > ESCADA.y + 40) this.seta(g, cx, cy, vw, t);
+    if (j.evento) { rotularEvento(g, j.evento, p); const u = this.dpr / e; indicarEvento(fx, g, j.evento, cx, cy + 150 * u, cx + vw, cy + vh * 0.66, t); } // >>> NÍVEL 3 <<<
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
     const baixa = p.vida / p.vidaMax < 0.3 && !j.fim ? (this.reduzido ? 0.2 : 0.24 + Math.sin(t * 5) * 0.1) : 0, al = j.fim === 'morte' ? 0.8 : Math.max(baixa, p.flash * (this.reduzido ? 0.8 : 3));
     if (al > 0.01) { g.globalAlpha = Math.min(1, al); g.drawImage(this.vinheta, 0, 0, W, H); g.globalAlpha = 1; }
@@ -81,13 +86,14 @@ export class Render {
     for (let i = 0; i < N_RASTRO; i++) { const a = R[i * 4 + 3]; if (a <= 0) continue; R[i * 4 + 3] = a - dt * 3.4; g.save(); g.translate(R[i * 4], R[i * 4 + 1]); g.scale(R[i * 4 + 2], 1); g.globalAlpha = a * 0.42; g.drawImage(sil, -35, 13 - 78, 70, 84); g.restore(); }
     const v = Math.hypot(p.vx, p.vy); this.andar += (Math.min(1, v / 150) - this.andar) * Math.min(1, dt * 12);
     E.t = this.t; E.andar = this.andar; E.olhar = p.olhar; E.costas = p.dirY < -0.72 && this.andar > 0.3; E.vx = limitar(p.vx * p.olhar / 260, -1, 1); E.estica = p.dashT > 0 ? 1 : 0;
+    if (p.preso > 0) this.fx.por(g, 'teiaInimiga', '', p.x, p.y + 4, 38 + Math.sin(this.t * 20), 0.3, 0.9); // >>> NÍVEL 3 <<<
     // piscar: alterna entre cheio e translúcido, sem nunca sumir
     g.globalAlpha = p.invisivel > 0 ? 0.45 : p.invT > 0 && p.dashT <= 0 && (this.reduzido || Math.sin(this.t * 42) > 0.1) ? 0.5 : 1;
     if (j.fim !== 'morte') desenharCacador(g, id, p.x, p.y + 13, 0.96, E);
     g.globalAlpha = 1;
     if (p.escudo > 0) this.fx.por(g, 'escudo', '#FFE3A0', p.x, p.y - 12, 37 + Math.sin(this.t * 4), this.t * 0.8, 0.95);
-    else if (p.escudoCarga > 0.03) { g.beginPath(); g.arc(p.x, p.y - 12, 36, -Math.PI / 2, -Math.PI / 2 + TAU * p.escudoCarga); g.strokeStyle = '#FFE3A0'; g.lineWidth = 3; g.globalAlpha = 0.8; g.stroke(); }
-    if (p.preso > 0) { this.fx.por(g, 'teia', '#F1E8FF', p.x, p.y - 8, 32, 0.3, 0.9); }
+    else if (p.escudoCarga > 0.03) { g.beginPath(); g.arc(p.x, p.y - 12, 36, -Math.PI / 2, -Math.PI / 2 + TAU * p.escudoCarga); g.strokeStyle = id === 'amaterasu' ? '#FFE3A0' : VESTES[id].aro; g.lineWidth = 3; g.globalAlpha = 0.8; g.stroke(); }
+    if (p.preso > 0) { this.fx.por(g, 'teia', '#F0E6D2', p.x, p.y - 8, 28, 0.3, 0.75); }
     g.globalAlpha = 1;
   }
   seta(g, cx, cy, vw, t) {

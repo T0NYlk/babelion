@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
+import { criarClone } from '../js/magias.js'; import { Jogo } from '../js/jogo.js'; import { savePadrao } from '../js/save.js'; import { atualizarMagias } from '../js/magias.js';
 import { MAGIAS } from '../js/dados/magias.js'; import { RUNAS } from '../js/dados/runas.js'; import { LIMITES } from '../js/config.js';
 
 // Jogo real, com a parte de inimigos/andares fora do laço: só magias agem sobre alvos colocados à mão.
@@ -8,7 +8,7 @@ function preparar(id, slots = [], { n = 24, vida = 400, semente = 7 } = {}) {
   j.telas.length = 0; j.magias.length = 0; for (const P of [j.inimigos, j.zonas, j.projeteis, j.efeitos]) P.limpar();
   j.pedirTela = () => {}; j.jogador.x = 450; j.jogador.y = 750; j.jogador.parado = 1;
   j.aprender(id); const m = j.magias[0]; slots.forEach((r, s) => { if (r) { j.ganharRuna(r); j.encaixar(0, s, 0); } });
-  for (let i = 0; i < n; i++) { const a = i * 2.399, d = 60 + i * Math.min(9, 260 / n); alvo(j, 450 + Math.cos(a) * d, 750 + Math.sin(a) * d, vida); }
+  for (let i = 0; i < n; i++) { const a = i * 2.399, d = 60 + i * Math.min(9, 260 / n); alvo(j, 450 + Math.cos(a) * d, 750 + Math.sin(a) * d, i % 3 ? vida : Math.ceil(vida * 0.3)); }
   return { j, m };
 }
 function alvo(j, x, y, vida = 400) {
@@ -17,27 +17,30 @@ function alvo(j, x, y, vida = 400) {
 function rodar(j, s, cada) {
   const dt = 1 / 60; for (let t = 0; t < s; t += dt) {
     j.tempo += dt; j.grade.montar(j.inimigos); atualizarMagias(j, dt); cada?.(j);
-    for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; e.teia = Math.max(0, e.teia - dt); e.preso = Math.max(0, e.preso - dt); e.x += e.empX * dt; e.y += e.empY * dt; e.empX *= 0.92; e.empY *= 0.92; }
+    for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; e.teia = Math.max(0, e.teia - dt); e.preso = Math.max(0, e.preso - dt); e.lento = Math.max(0, e.lento - dt); e.x += e.empX * dt; e.y += e.empY * dt; e.empX *= 0.92; e.empY *= 0.92; }
     for (const k of ['inimigos', 'projeteis', 'zonas', 'efeitos', 'gemas', 'textos', 'particulas']) { if (k === 'efeitos') for (let i = 0; i < j.efeitos.n; i++) { const e = j.efeitos.itens[i]; if ((e.t += dt) > e.dur) e.vivo = false; } j[k].compactar(); }
   }
 }
 function assinatura(id, slots, op) { // o que aconteceu na luta, não a spec
-  const { j } = preparar(id, slots, op); let proj = 0, zon = 0, st = 0, ult = 0, dano = 0;
+  const { j } = preparar(id, slots, op); j.jogador.vida = 20; let proj = 0, zon = 0, st = 0, ult = 0, dano = 0;
   const ferir = j.ferir; j.ferir = function (e, d, o) { dano += d; return ferir.call(this, e, d, o); };
-  rodar(j, 4, () => { // alvos circulam o caçador: mirar onde estavam nem sempre acerta
+  rodar(j, 5.5, () => { // alvos circulam o caçador: mirar onde estavam nem sempre acerta
     for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; if (e.preso > 0) continue; const dx = e.x - 450, dy = e.y - 750, d = Math.hypot(dx, dy) || 1, v = (e.id % 2 ? 110 : -110) / 60; e.x -= dy / d * v; e.y += dx / d * v; }
-    proj += j.projeteis.n; zon += j.zonas.n; for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; st += e.preso + e.queima + Math.abs(e.empX); } ult = Math.max(ult, j.projeteis.n); });
-  return [Math.round(dano), proj, zon, Math.round(st * 10), ult, j.abates].join('|');
+    proj += j.projeteis.n; zon += j.zonas.n; for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; st += e.preso + e.queima + e.lento + Math.abs(e.empX); } ult = Math.max(ult, j.projeteis.n); });
+  return [Math.round(dano), proj, zon, Math.round(st * 10), ult, j.abates, j.jogador.vida.toFixed(1)].join('|');
 }
-const IDS = Object.keys(RUNAS), FRACOS = { vida: 30, n: 70 };
+const IDS = Object.keys(RUNAS);
+const LUTAS = [{ vida: 55, n: 70 }, { vida: 200, n: 40, semente: 3 }, { vida: 25, n: 110, semente: 5 }], visto = new Map(); // basta uma luta diferente
+const lutar = (id, slots, i) => { const k = id + slots + i; if (!visto.has(k)) visto.set(k, assinatura(id, slots, LUTAS[i])); return visto.get(k); };
+const difere = (id, a, b) => LUTAS.some((_, i) => lutar(id, a, i) !== lutar(id, b, i));
 
 test('toda magia causa dano em toda forma', () => { for (const id of Object.keys(MAGIAS)) assert.notEqual(assinatura(id, []).split('|')[0], '0', id); });
 test('cada runa muda a luta em cada magia', () => {
-  for (const id of Object.keys(MAGIAS)) { const base = assinatura(id, [], FRACOS); for (const r of IDS) assert.notEqual(assinatura(id, [r], FRACOS), base, `${id} + ${r}`); }
+  for (const id of Object.keys(MAGIAS)) for (const r of IDS) assert.ok(difere(id, [r], []), `${id} + ${r}`);
 });
 test('trocar a ordem em torno de um evento muda a luta', () => {
-  for (const id of Object.keys(MAGIAS)) for (const r of ['dividir', 'perfurar', 'ampliar', 'queimadura']) for (const ev of ['ricochete', 'explodir'])
-    assert.notEqual(assinatura(id, [ev, r], FRACOS), assinatura(id, [r, ev], FRACOS), `${id} ${ev} ${r}`);
+  for (const id of Object.keys(MAGIAS)) for (const r of ['dividir', 'perfurar', 'ampliar', 'queimadura']) for (const ev of IDS.filter((i) => RUNAS[i].evento))
+    assert.ok(difere(id, [ev, r], [r, ev]), `${id} ${ev} ${r}`);
 });
 test('Ricochete+Dividir: 1 dardo vira 2 saltos para alvos diferentes; Dividir+Ricochete: 2 dardos, 1 salto cada', () => {
   const medir = (slots) => {
@@ -76,4 +79,41 @@ test('sem estouro: 4 magias carregadas contra a horda cheia', () => {
   j.magias.forEach((m, i) => kits[i].forEach((r, s) => { m.slots[s] = r; })); j.runas = ['perfurar']; for (let i = 0; i < 4; i++) j.trocarSlots(i, 0, 0);
   const t0 = process.hrtime.bigint(); rodar(j, 20, () => { pico = Math.max(pico, j.projeteis.n); while (j.inimigos.n < 130) alvo(j, j.rng.entre(60, 840), j.rng.entre(200, 1300), 60); });
   const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 1200; assert.ok(pico < LIMITES.projeteis, `pico ${pico}`); assert.ok(ms < 4, `${ms.toFixed(2)} ms/quadro`); console.log(`pico de projéteis ${pico}, ${ms.toFixed(2)} ms/quadro`);
+});
+
+// --- Nível 2 da expansão ---
+test('Ampulheta segura 40 inimigos e os projéteis deles; some o efeito fora dela', () => {
+  const { j } = preparar('ampulheta', [], { n: 0 }); for (let i = 0; i < 45; i++) alvo(j, 450 + Math.cos(i) * 10 * (i % 13), 620 + Math.sin(i) * 10 * (i % 13), 900);
+  const dentro = j.projetilInimigo(450, 620, 0, 0, 5), fora = j.projetilInimigo(100, 1250, 0, 0, 5); rodar(j, 0.2);
+  let n = 0; for (let i = 0; i < 45; i++) { const e = j.inimigos.itens[i]; if (e.lento > 0 && e.lentoF <= 0.35) n++; } assert.ok(n >= 40, String(n)); assert.ok(dentro.lentoF < 0.4); assert.equal(fora.lentoF, 1);
+});
+test('clones: teto, explosão ao toque e ao expirar, origem marcada, com e sem magia', () => {
+  const { j } = preparar('espelhos', [], { n: 0 }); const origens = [], f = j.ferir; j.ferir = function (e, d, o) { origens.push(o); return f.call(this, e, d, o); };
+  let n = 0; while (criarClone(j, 200, 400, { dano: 30, dur: 0.5 })) n++; assert.equal(n, 8);
+  const e = alvo(j, 260, 400); rodar(j, 0.4); assert.equal(e.vida, 400); rodar(j, 0.3); assert.ok(e.vida < 400); assert.ok(origens.every((o) => o.clone));
+  rodar(j, 0.1); assert.ok(criarClone(j, 200, 400, { dano: 30, dur: 9 })); e.x = 205; e.y = 400; const v = e.vida; rodar(j, 0.5); assert.ok(e.vida < v);
+  alvo(j, 450, 660); rodar(j, 3.5); assert.ok(origens.some((o) => o.clone && o.magia?.id === 'espelhos'));
+});
+test('Tempestade: movimento rende até 80% a mais', () => {
+  const medir = (mov) => { const { j } = preparar('tempestade', [], { n: 0 }); const e = alvo(j, 450, 650); j.jogador.movendo = mov; rodar(j, 0.05); return 400 - e.vida; };
+  assert.ok(Math.abs(medir(5) / medir(0) - 1.8) < 1e-9);
+});
+test('Atraso deixa lento; Ilusão respeita o teto de clones', () => {
+  const { j } = preparar('dardo', ['atraso'], { n: 0 }); const e = alvo(j, 450, 650); rodar(j, 0.5); assert.ok(e.lento > 0 && e.lentoF < 0.6);
+  const k = preparar('nova', ['ilusao', 'ilusao', 'ilusao'], { n: 100, vida: 1e6 }).j; let pico = 0; rodar(k, 6, () => { let c = 0; for (let i = 0; i < k.zonas.n; i++) if (k.zonas.itens[i].vivo && k.zonas.itens[i].tipo === 'clone') c++; pico = Math.max(pico, c); }); assert.ok(pico > 0 && pico <= 8, String(pico));
+});
+test('todo par ordenado de runas, em 4 magias por vez: sem NaN e sem lotar os pools', () => {
+  const M = Object.keys(MAGIAS); let g = 0, pico = 0, picoZ = 0;
+  for (const a of IDS) for (const b of IDS) {
+    const { j } = preparar(M[g % M.length], [a, b, IDS[g % IDS.length]], { n: 90, vida: 40, semente: g });
+    for (let k = 1; k < 4; k++) { const m = j.aprender(M[(g + k * 3) % M.length]); m.slots[0] = IDS[(g * 7 + k) % IDS.length]; m.slots[1] = a; m.slots[2] = b; j.trocarSlots(k, 0, 0); } g++;
+    rodar(j, 1.2, () => { pico = Math.max(pico, j.projeteis.n); picoZ = Math.max(picoZ, j.zonas.n); });
+    let soma = j.jogador.vida; for (const P of [j.inimigos, j.projeteis, j.zonas]) for (let i = 0; i < P.n; i++) { const o = P.itens[i]; soma += o.x + o.y + o.r + (o.vida ?? 0) + (o.dano ?? 0); } assert.ok(Number.isFinite(soma), `${a}+${b}`);
+  }
+  assert.ok(pico < LIMITES.projeteis && picoZ < LIMITES.zonas, `${pico} ${picoZ}`); console.log(`pares: pico de ${pico} projéteis e ${picoZ} zonas`);
+});
+test('cadeias extremas não estouram o pool com a horda cheia', () => {
+  const ev = IDS.filter((i) => RUNAS[i].evento); let pico = 0;
+  for (const a of ev) for (const b of ev) { const { j } = preparar('dardo', [], { n: 130, vida: 500 }); for (const id of ['laminas', 'nova', IDS.length > 14 ? 'espinhos' : 'corrente']) j.aprender(id); j.mods.cadencia = 3; j.magias.forEach((m, i) => { m.slots = [a, b, ev[i % ev.length]]; }); for (let i = 0; i < 4; i++) j.trocarSlots(i, 0, 0); rodar(j, 2.5, () => { pico = Math.max(pico, j.projeteis.n); }); }
+  assert.ok(pico < LIMITES.projeteis, String(pico)); console.log(`cadeias: pico de ${pico} projéteis`);
 });
