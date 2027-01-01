@@ -9,11 +9,13 @@ import { tentarDash } from '../js/jogador.js';
 import { ARENA, ESCADA } from '../js/config.js';
 import { ORDEM_PATROCINADORES } from '../js/dados/patrocinadores.js';
 
-// Bot mediano: foge da soma das ameaças, circula a arena, pega XP. `estilo` imita o jeito de jogar de cada deus.
+// Bot mediano: foge da soma das ameaças, circula a arena, pega XP. `estilo` imita o jeito de jogar: 'anda' mantém distância, 'parado' (Amaterasu) planta o pé, 'perto' cola no chefe. Compare deuses no MESMO estilo: 'perto' soma uns 4 andares a qualquer um.
 export function botMover(j, mem) {
   const p = j.jogador; let ax = 0, ay = 0, perto = 1e9;
   if (j.andar.escadaAberta) { const dx = ESCADA.x - p.x, dy = (p.y > ARENA.y0 + 60 && Math.abs(dx) > 50 ? ARENA.y0 + 40 : ESCADA.y) - p.y, m = Math.hypot(dx, dy) || 1; return { x: dx / m, y: dy / m }; }
-  for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; if (!e.vivo) continue; const dx = p.x - e.x, dy = p.y - e.y, d = Math.max(1, Math.hypot(dx, dy) - e.r - p.r); perto = Math.min(perto, d); if (d < 240) { const f = 1 / (d * d) * (e.chefe ? 5 : 1); ax += dx * f; ay += dy * f; } }
+  for (let i = 0; i < j.inimigos.n; i++) { const e = j.inimigos.itens[i]; if (!e.vivo) continue; const dx = p.x - e.x, dy = p.y - e.y, d = Math.max(1, Math.hypot(dx, dy) - e.r - p.r); perto = Math.min(perto, d);
+    if (e.chefe && mem.estilo === 'perto' && p.vida > p.vidaMax * 0.45 && d > 24) { const c = Math.hypot(dx, dy) || 1; if (c > mem.alcance) { ax -= dx / c * 0.02; ay -= dy / c * 0.02; } continue; } // encosta no chefe até a magia curta alcançar
+    if (d < 240) { const f = 1 / (d * d) * (e.chefe ? 5 : 1); ax += dx * f; ay += dy * f; } }
   for (let i = 0; i < j.projInimigos.n; i++) { const e = j.projInimigos.itens[i]; if (!e.vivo) continue; const dx = p.x - e.x, dy = p.y - e.y, d = Math.max(4, Math.hypot(dx, dy)); if (d < 130) { ax += dx / (d * d); ay += dy / (d * d); perto = Math.min(perto, d); } }
   for (let i = 0; i < j.telegraphs.n; i++) { const g = j.telegraphs.itens[i]; if (!g.vivo) continue; if (g.tipo === 'linha') { const c = Math.cos(g.ang), s = Math.sin(g.ang), rx = p.x - g.x, ry = p.y - g.y, ao = rx * c + ry * s, lat = -rx * s + ry * c; if (ao > -30 && ao < g.comp + 30 && Math.abs(lat) < g.larg / 2 + 30) { const k = lat >= 0 ? 0.12 : -0.12; ax += -s * k; ay += c * k; } } else { const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1; if (d < g.r + 25) { ax += dx / d * 0.1; ay += dy / d * 0.1; } } }
   const cx = ARENA.w / 2, cy = (ARENA.y0 + ARENA.y1) / 2;
@@ -41,10 +43,10 @@ export function botTela(j, log) {
   else if (t.nome === 'altar') aplicarAltar(j, t.dados.ops[t.dados.ops.length - 1]);
   log.telas[t.nome] = (log.telas[t.nome] || 0) + 1; j.concluirTela();
 }
-export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar, dif = 'facil' }) {
+export function simular({ patronoId, semente = 1, andarMax = 20, tempoMax = 3600, save = savePadrao(), mods, aoAndar, dif = 'facil', estilo }) {
   const log = { dif, telas: {}, andares: [], picoInimigos: 0, picoProj: 0, missaoAndar: 0 };
   let j = null; j = new Jogo({ patronoId, save, semente, mods, avisar: (ev, d) => { if (ev === 'andar') { log.andares.push({ n: d, t: +(j?.tempo ?? 0).toFixed(0), vida: Math.round(j?.jogador.vida ?? 100), nivel: j?.nivel ?? 1 }); aoAndar?.(j, d); } if (ev === 'missao') log.missaoAndar = j.andar.n; } });
-  const mem = { x: 0, y: 0, estilo: patronoId === 'amaterasu' ? 'parado' : 'anda' };
+  const mem = { x: 0, y: 0, estilo: estilo ?? (patronoId === 'amaterasu' ? 'parado' : 'anda'), alcance: 130 };
   while (!j.fim && j.tempo < tempoMax && j.andar.n <= andarMax) {
     if (j.telas.length) { botTela(j, log); continue; }
     j.atualizar(1 / 60, botMover(j, mem)); log.picoInimigos = Math.max(log.picoInimigos, j.inimigos.n); log.picoProj = Math.max(log.picoProj, j.projeteis.n);

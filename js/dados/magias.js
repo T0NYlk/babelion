@@ -33,13 +33,13 @@ export const MAGIAS = {
     id: 'teia', nome: 'Teia Viva', forma: 'zona', arq: 'zona', cor: '#C9A6FF', inicial: 'anansi',
     sing: 'teia', plur: 'teias', g: 'f',
     desc: 'Teias no chão que prendem e desaceleram inimigos.',
-    base: { dano: 5, intervalo: 1.9, vel: 1, raio: 88, qtd: 1, perfura: 0, dur: 5, alcance: 330 },
+    base: { dano: 4, intervalo: 2.2, vel: 1, raio: 88, qtd: 1, perfura: 0, dur: 4, alcance: 330 },
   },
   circulo: {
     id: 'circulo', nome: 'Círculo Solar', forma: 'aura', arq: 'zona', cor: '#FFC74A', inicial: 'amaterasu',
     sing: 'círculo de luz', plur: 'círculos de luz', g: 'm',
     desc: 'Luz ao seu redor queima inimigos. Parado, o dano cresce; mover-se zera.',
-    base: { dano: 10.5, intervalo: 0.4, vel: 1, raio: 126, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
+    base: { dano: 14, intervalo: 0.4, vel: 1, raio: 136, qtd: 1, perfura: 0, dur: 0, alcance: 0 },
   },
   laminas: {
     id: 'laminas', nome: 'Lâminas de Vento', forma: 'projetil', arq: 'projetil', cor: '#5FF0DC', inicial: 'quetzalcoatl',

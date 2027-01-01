@@ -36,14 +36,14 @@ export const MAGIAS_DEUSES = Object.fromEntries([
     ['envelhece quem pisa, com dano cada vez maior', 'envelhecem quem pisa, com dano cada vez maior'], { dano: 7, intervalo: 3.9, raio: 104, dur: 6, alcance: 320 }),
   // Bastet
   m('garras', 'Garras do Nilo', 'bastet', 'explosao', '#FFCB52', 'f', 'garra dourada', 'garras douradas', 'Golpeia com', 'Três unhas de ouro rasgam quem chega perto.',
-    ['rasga de perto', 'rasgam de perto'], { dano: 24, intervalo: 0.6, raio: 58, dur: 0.24, alcance: 175 }),
+    ['rasga de perto', 'rasgam de perto'], { dano: 24, intervalo: 0.6, raio: 64, dur: 0.24, alcance: 200 }),
   m('olhoBastet', 'Olho de Bastet', 'bastet', 'invocacao', '#2FD8C4', 'm', 'olho', 'olhos', 'Abre', 'Marca o inimigo mais forte, que passa a sofrer 40% a mais.',
     ['marca o inimigo mais forte', 'marcam os inimigos mais fortes'], { dano: 19, intervalo: 5.5, raio: 36, dur: 5.5, alcance: 420 }),
   m('gatos', 'Dança dos Gatos', 'bastet', 'invocacao', '#7FF0DA', 'm', 'gato espectral', 'gatos espectrais', 'Chama', 'Gatos espectrais saltam de um inimigo para o outro.',
     ['salta de inimigo em inimigo', 'saltam de inimigo em inimigo'], { dano: 8, intervalo: 6.5, vel: 330, raio: 28, dur: 6.5, alcance: 330, qtd: 2 }),
   // Shiva
   m('danca', 'Dança da Destruição', 'shiva', 'explosao', '#FF7A3C', 'm', 'pulso de fogo', 'pulsos de fogo', 'Marca o ritmo com', 'Pulsos de fogo em ritmo de dança; o terceiro é o mais forte.',
-    ['fere em roda; a cada três, um vem maior', 'ferem em roda; a cada três, um vem maior'], { dano: 22, intervalo: 1.1, raio: 130, dur: 0.42, alcance: 0 }),
+    ['fere em roda; a cada três, um vem maior', 'ferem em roda; a cada três, um vem maior'], { dano: 23, intervalo: 1.1, raio: 140, dur: 0.42, alcance: 0 }),
   m('terceiroOlho', 'Terceiro Olho', 'shiva', 'feixe', '#FFA24D', 'm', 'feixe incandescente', 'feixes incandescentes', 'Abre', 'Um feixe incinera tudo em linha reta.',
     ['incinera uma linha inteira', 'incineram uma linha inteira'], { dano: 14, intervalo: 2.7, raio: 17, dur: 0.85, alcance: 440 }),
   m('cinzasLotus', 'Cinzas e Lótus', 'shiva', 'zona', '#F08AB8', 'f', 'nuvem de cinzas', 'nuvens de cinzas', 'Espalha', 'A cinza fere; depois vira um lótus que cura ao toque.',
@@ -71,7 +71,7 @@ export const MAGIAS_DEUSES = Object.fromEntries([
     ['caça e esmurra quem se aproxima', 'caçam e esmurram quem se aproxima'], { dano: 15, intervalo: 9, vel: 165, raio: 46, dur: 9, alcance: 320, qtd: 2 }),
   // Iara
   m('canto', 'Canto da Iara', 'iara', 'explosao', '#46E0C0', 'f', 'onda de canto', 'ondas de canto', 'Entoa', 'Fere quem ouve e encanta até dois para lutar por você.',
-    ['fere em volta e encanta os 2 primeiros a ouvir', 'ferem em volta e encantam os 2 primeiros a ouvir'], { dano: 22, intervalo: 1.6, raio: 158, dur: 0.6, alcance: 0, encantos: 2, encanta: 4.5 }),
+    ['fere em volta e encanta os 2 primeiros a ouvir', 'ferem em volta e encantam os 2 primeiros a ouvir'], { dano: 23, intervalo: 1.6, raio: 168, dur: 0.6, alcance: 0, encantos: 2, encanta: 4.5 }),
   m('correnteza', 'Correnteza', 'iara', 'zona', '#3EA8F0', 'm', 'rio', 'rios', 'Abre', 'Um rio atravessa a arena e arrasta quem estiver nele.',
     ['atravessa a arena e arrasta inimigos', 'atravessam a arena e arrastam inimigos'], { dano: 11, intervalo: 4.3, raio: 56, dur: 2.8, alcance: 380 }),
   m('beijoRio', 'Beijo do Rio', 'iara', 'invocacao', '#FF8FB0', 'm', 'beijo', 'beijos', 'Manda', 'Encanta o inimigo mais forte para lutar por você.',
