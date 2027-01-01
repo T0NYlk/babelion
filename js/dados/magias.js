@@ -45,7 +45,7 @@ export const MAGIAS = {
     id: 'laminas', nome: 'Lâminas de Vento', forma: 'projetil', arq: 'projetil', cor: '#5FF0DC', inicial: 'quetzalcoatl',
     sing: 'lâmina de vento', plur: 'lâminas de vento', g: 'f',
     desc: 'Lâminas que atravessam inimigos e os empurram.',
-    base: { dano: 17, intervalo: 0.9, vel: 380, raio: 17, qtd: 1, perfura: 4, dur: 1.05, alcance: 420, empurra: 150 },
+    base: { dano: 20, intervalo: 0.9, vel: 380, raio: 17, qtd: 1, perfura: 4, dur: 1.05, alcance: 420, empurra: 150 },
   },
   // --- Nível 2 da expansão: magias iniciais dos deuses novos ---
   espelhos: {

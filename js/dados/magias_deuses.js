@@ -16,7 +16,7 @@ export const MAGIAS_DEUSES = Object.fromEntries([
     ['cega e queima', 'cegam e queimam'], { dano: 34, intervalo: 4.6, raio: 185, dur: 0.55, alcance: 0 }),
   // Quetzalcóatl
   m('serpenteVento', 'Serpente de Vento', 'quetzalcoatl', 'projetil', '#3FE0B8', 'f', 'serpente de vento', 'serpentes de vento', 'Solta', 'Uma serpente emplumada cruza a arena e leva tudo no caminho.',
-    ['cruza a arena e empurra quem toca', 'cruzam a arena e empurram quem tocam'], { dano: 52, intervalo: 3, vel: 360, raio: 34, dur: 3.2, alcance: 420 }),
+    ['cruza a arena e empurra quem toca', 'cruzam a arena e empurram quem tocam'], { dano: 60, intervalo: 3, vel: 360, raio: 34, dur: 3.2, alcance: 420 }),
   m('penas', 'Chuva de Penas', 'quetzalcoatl', 'zona', '#4FD6F0', 'f', 'chuva de penas', 'chuvas de penas', 'Derrama', 'Penas afiadas caem sem parar sobre um grupo.',
     ['crava penas em quem está embaixo', 'cravam penas em quem está embaixo'], { dano: 14, intervalo: 2.7, raio: 92, dur: 1.9, alcance: 340 }),
   // Loki
