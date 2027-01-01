@@ -3,7 +3,7 @@ import { Jogo } from './jogo.js';
 import { tentarDash } from './jogador.js';
 import { Controles } from './controles.js';
 import { carregar, salvar } from './save.js';
-import { aplicarFimDeRun, registrarVisto, verificarDeuses } from './progresso.js';
+import { aplicarFimDeRun, registrarVisto } from './progresso.js';
 import { verificarConquistas } from './conquistas.js';
 import { Tutorial } from './tutorial.js';
 import { Render } from './arte/render.js';
@@ -36,7 +36,7 @@ class App {
   trocarSave(novo) { this.save = novo; this.salvar(); this.aplicarConfig(); } // importação
 
   novaRun(patronoId) {
-    this.encerrarAbandonada(); this.pausado = false; registrarVisto(this.save, patronoId);
+    this.encerrarAbandonada(); this.pausado = false; registrarVisto(this.save, patronoId); this.save.encontros[patronoId] = (this.save.encontros[patronoId] || 0) + 1; this.salvar();
     this.jogo = new Jogo({ patronoId, save: this.save, som: (n) => this.som.tocar(n), avisar: (ev, d) => this.aoEvento(ev, d) });
     this.jogo.tutorial = new Tutorial(this.save);
     this.ui.esconder(); this.controles.ligar(true); this.som.musica('andar'); this.sincronizarTela();
@@ -52,7 +52,6 @@ class App {
     else if (ev === 'tela') this.sincronizarTela();
     else if (ev === 'fim') { const extra = aplicarFimDeRun(this.save, d); this.salvar(); this.controles.ligar(false); this.som.musica('fim'); setTimeout(() => this.ui.mostrar('fim', { ...d, ...extra }), d.motivo === 'morte' ? 900 : 200); }
     for (const c of verificarConquistas(this.save, ev, d)) { this.salvar(); this.ui.aoEvento('conquista', c); }
-    if (ev === 'andar' || ev === 'chefeMorreu' || ev === 'missao') for (const id of verificarDeuses(this.save, { andar: ev === 'andar' ? d : 0, chefe: ev === 'chefeMorreu' })) { this.salvar(); this.ui.aoEvento('deus', id); }
     if (ev === 'andar' || ev === 'tela') this.render.ajustarQualidade();
     this.ui.aoEvento?.(ev, d);
   }
@@ -75,7 +74,7 @@ class App {
       j.tutorial.atualizar(j); if (n === 4) this.acum = 0; // aparelho lento: desacelera em vez de travar
     }
     if (j && !this.pausado && j.rodando) this.render.medir(dt);
-    this.render.desenhar(j, dt, this.controles.joy);
+    if (!this.ui.cobre) this.render.desenhar(j, dt, this.controles.joy); // tela opaca por cima: nada a desenhar
     if (j) this.ui.hud(j);
   }
 }

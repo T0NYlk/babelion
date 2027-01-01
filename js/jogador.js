@@ -24,16 +24,16 @@ export function atualizarJogador(j, dt, entrada) {
   if (p.dashT > 0) {
     p.dashT -= dt; p.vx = p.dashX * JOGADOR.dashVel; p.vy = p.dashY * JOGADOR.dashVel;
   } else {
-    const v = p.preso > 0 ? 0 : JOGADOR.vel * j.mods.vel * (1 + p.velBonus), k = Math.min(1, dt * 16);
+    const v = p.preso > 0 ? 0 : JOGADOR.vel * j.mods.vel * (1 + p.velBonus) * j.perigoVel, k = Math.min(1, dt * 16 * (1 - 0.85 * j.perigoAtrito)); // gelo: demora a virar e a parar
     p.vx += (ix * v - p.vx) * k; p.vy += (iy * v - p.vy) * k;
   }
   const f = Math.exp(-7 * dt); p.empX *= f; p.empY *= f;
-  p.x += (p.vx + p.empX) * dt; p.y += (p.vy + p.empY) * dt;
+  p.x += (p.vx + p.empX + j.perigoEmpX) * dt; p.y += (p.vy + p.empY + j.perigoEmpY) * dt;
   // Com a escada aberta, o vão dela também é chão.
   const noVao = j.andar.escadaAberta && Math.abs(p.x - ESCADA.x) < ESCADA.w / 2 - p.r;
   p.x = limitar(p.x, ARENA.x0 + p.r, ARENA.x1 - p.r);
   p.y = limitar(p.y, (noVao ? ESCADA.y : ARENA.y0) + p.r, ARENA.y1 - p.r);
-  p.distancia += Math.hypot(p.x - ox, p.y - oy);
+  if (m > 0.05 || p.dashT > 0) p.distancia += Math.hypot(p.x - ox, p.y - oy); // ser levado pelo vento não conta como correr
   if (m > 0.05 || p.dashT > 0) {
     p.movendo += dt; p.parado = 0;
     const d = p.dashT > 0 ? 1 : m, dx = p.dashT > 0 ? p.dashX : ix, dy = p.dashT > 0 ? p.dashY : iy;
@@ -52,7 +52,7 @@ export function tentarDash(j, x, y) {
 export function ferirJogador(j, dano, fonte = '') {
   const p = j.jogador; if (!j.rodando || p.invT > 0 || p.vida <= 0) return false;
   if (p.escudo > 0) {
-    p.escudo = 0; p.escudoCarga = 0; p.parado = 0; p.invT = 0.6; j.efeito('escudo', p.x, p.y, 46, 0.4, '#FFE3A0'); j.som('escudo'); return false;
+    p.escudo = 0; p.escudoCarga = 0; p.parado = 0; p.invT = 0.6; j.efeito('escudo', p.x, p.y, 46, 0.4, '#FFE3A0'); j.som('escudo'); j.patrono.aoQuebrarEscudo?.(j); return false;
   }
   p.vida -= dano * j.mods.danoRecebido; p.invT = JOGADOR.invAposDano; p.flash = 0.25; j.tremor = Math.min(1, j.tremor + 0.55); j.ultimoDano = fonte;
   j.som('dano'); j.avisar('dano', dano); ganchoReliquias(j, 'aoReceberDano', dano); j.patrono.aoReceberDano?.(j, dano);
