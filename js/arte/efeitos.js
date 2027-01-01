@@ -1,8 +1,10 @@
 // Magias, zonas, avisos de perigo, gemas e partículas. Formas repetidas vêm de carimbos em cache por cor.
 import { TAU, limitar } from '../util.js';
 import { CARIMBOS3, PX3, ZONAS3, EFEITOS3, HOSTIS } from './nivel3.js'; // >>> NÍVEL 3 <<<
+import { CARIMBOS4, PX4, METADE4, ZONAS4, HOSTIS4 } from './mundo3.js';
 import * as NOVAS from './magias_novas.js';
 import * as DEUSES from './magias_deuses.js';
+import { desenharCabecaDullahan } from './criaturas_chefes.js';
 import { fantasma } from './cacador.js';
 import { criarTela, poli, losango, circulo, estrela, teia, sol } from './formas.js';
 
@@ -36,14 +38,16 @@ DESENHOS.ampulheta = (g, c) => {
   g.globalAlpha = 0.5; g.lineWidth = 0.014; g.beginPath(); g.moveTo(-0.16, -0.24); g.lineTo(0.16, -0.24); g.lineTo(-0.16, 0.24); g.lineTo(0.16, 0.24); g.closePath(); g.stroke(); poli(g, [-0.1, 0.24, 0.1, 0.24, 0, 0.1], '#FFE0A0'); g.globalAlpha = 1;
 };
 DESENHOS.ponteiro = (g, c) => { poli(g, [0, -0.045, 0.62, -0.02, 0.8, 0, 0.62, 0.02, 0, 0.045], c); losango(g, 0.6, 0, 0.07); g.fill(); };
-Object.assign(DESENHOS, CARIMBOS3, NOVAS.CARIMBOS, DEUSES.CARIMBOS); // >>> NÍVEL 3 <<<
+for (const h of HOSTIS4) HOSTIS.add(h);
+Object.assign(DESENHOS, CARIMBOS3, CARIMBOS4, NOVAS.CARIMBOS, DEUSES.CARIMBOS); // >>> NÍVEL 3 <<<
 const EM_PE = new Set(['torreta', 'automato', 'gato', 'mascaras', 'sonho', 'martelo', 'familiar', 'totem']);
 const ZONAS_R2 = { ...NOVAS.ZONAS, ...DEUSES.ZONAS }, EFEITOS_R2 = { ...NOVAS.EFEITOS, ...DEUSES.EFEITOS };
-const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, ...NOVAS.PX, ...DEUSES.PX, xp: 16, essencia: 18, lamina: 36 };
-const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, poca: 1.02, geloLiso: 1.02, areiaMovedica: 1.02, brasaChao: 1.02, nivel: 1.03, faisca: 1 };
+const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, ...PX4, ...NOVAS.PX, ...DEUSES.PX, xp: 16, essencia: 18, lamina: 36 };
+const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, poca: 1.02, geloLiso: 1.02, areiaMovedica: 1.02, brasaChao: 1.02, nivel: 1.03, faisca: 1, ...METADE4 };
 
 export class ArteEfeitos {
   constructor() { this.reduzido = false; this.daltonico = false; this.cache = new Map(); this.esc = 1; }
+  tem(nome) { return !!DESENHOS[nome]; }
   preparar(escala) { if (escala !== this.esc) { this.esc = escala; this.cache.clear(); } }
   carimbo(nome, cor) { // Map aninhado: evita criar string de chave a cada quadro
     let m = this.cache.get(nome); if (!m) this.cache.set(nome, m = new Map());
@@ -64,6 +68,7 @@ export class ArteEfeitos {
       else if (z.tipo === 'ampulheta') { this.por(g, 'ampulheta', z.cor, z.x, z.y, r, 0, 0.8 * fim); this.por(g, 'ponteiro', z.cor, z.x, z.y, r, t * 0.5 + z.ang, 0.4 * fim); this.por(g, 'ponteiro', z.cor, z.x, z.y, r * 0.66, t * 0.07 + z.ang, 0.4 * fim); for (let q = 0; q < 6; q++) { const k = (t * 0.22 + q / 6) % 1, a = q * 2.4 + z.ang; this.por(g, 'faisca', '#FFE0A0', z.x + Math.cos(a) * r * 0.6, z.y + Math.sin(a) * r * 0.5 + (k - 0.5) * 60, 2.6, 0, Math.sin(k * Math.PI) * 0.55 * fim); } }
       else if (z.tipo === 'clone' || z.tipo === 'onda' || z.tipo === 'feixe') continue; // desenhados em outra camada
       else if (ZONAS_R2[z.tipo]) ZONAS_R2[z.tipo](this, g, z, t, fim);
+      else if (ZONAS4[z.tipo]) ZONAS4[z.tipo](this, g, z, t, fim);
       else if (ZONAS3[z.tipo]) ZONAS3[z.tipo](this, g, z, t, fim); // >>> NÍVEL 3 <<<
       else if (z.tipo === 'tornado') this.por(g, 'tornado', z.cor, z.x, z.y, r, t * 9 + z.ang, 0.75 * fim);
       else this.por(g, 'rastro', z.cor, z.x, z.y, r, z.ang, 0.8 * fim);
@@ -114,7 +119,11 @@ export class ArteEfeitos {
   }
   gemas(g, P, t) {
     for (let i = 0; i < P.n; i++) {
-      const q = P.itens[i]; if (!q.vivo) continue; const y = q.y + Math.sin(t * 4 + q.x) * 2;
+      const q = P.itens[i]; if (!q.vivo) continue; let y = q.y + Math.sin(t * 4 + q.x) * 2;
+      if (q.expira > 0) { // chuva de essência: cai com um risco de luz, brilha no chão e pisca nos 2 s finais
+        const cai = limitar(1 - q.t / 0.4, 0, 1), resta = q.expira - q.t; if (cai > 0) { const h = cai * cai * 240; g.globalAlpha = 0.5 * cai; g.fillStyle = '#FFE9A8'; g.fillRect(q.x - 2, y - h - 70, 4, 70); y -= h; } else if (!this.reduzido) this.por(g, 'clarao', '#FFC74A', q.x, y, 15 + Math.sin(t * 5 + q.x) * 2.5, t * 0.7, 0.5);
+        const al = resta < 2 && Math.sin(t * 20) < 0 ? 0.25 : 1; this.por(g, 'essencia', '#FFC74A', q.x, y, q.valor >= 5 ? 11 : 9, 0, al); continue;
+      }
       if (q.tipo === 'xp') this.por(g, 'xp', '#3BE0CC', q.x, y, q.valor >= 20 ? 12 : q.valor >= 4 ? 9 : 6.5); else this.por(g, 'essencia', '#F2B93F', q.x, y, q.valor >= 5 ? 10 : 7.5);
     }
   }
@@ -140,6 +149,7 @@ export class ArteEfeitos {
     for (let i = 0; i < P.n; i++) {
       const p = P.itens[i]; if (!p.vivo) continue; const alt = p.bomba > 0 ? p.alt || 0 : 0, r = p.r * (1.12 + Math.sin(t * 16 + i) * 0.1) * (1 + alt * 0.003);
       if (p.bomba > 0) { g.globalAlpha = 0.5; g.fillStyle = '#05020F'; g.beginPath(); g.ellipse(p.x, p.y, p.r * 1.2, p.r * 0.6, 0, 0, TAU); g.fill(); this.por(g, this.daltonico ? nome : 'bomba', p.cor, p.x, p.y - alt, r * 1.15, t * 6); }
+      else if (p.r === 16 && p.cor === '#D8FFB0') { this.por(g, nome, '#E3323A', p.x, p.y, r * 1.5, t * 5); desenharCabecaDullahan(g, p.x, p.y, p.t, p.r * 1.35); } // sobre o brilho vermelho de tiro: continua lendo como perigo
       else if (p.guia > 0) this.por(g, 'fogoFatuo', this.daltonico ? '#FFE23D' : p.cor, p.x, p.y, r * 1.35, Math.atan2(p.vy, p.vx) + Math.sin(t * 9 + i) * 0.18);
       else this.por(g, nome, '#E3323A', p.x, p.y, r, t * 5);
     }

@@ -1,10 +1,12 @@
-// Cenário: a arena inteira é desenhada uma única vez por área; por quadro só copiamos a fatia visível. O que muda de área para área está em arena_temas.js.
+// Cenário: a arena inteira é desenhada uma única vez por área; por quadro só copiamos a fatia visível. O que muda de área para área está em arena_temas.js e arena_temas3.js.
 import { ARENA, ESCADA, CAMERA_TOPO } from '../config.js';
 import { criarRng, TAU } from '../util.js';
 import { criarTela, poli, losango, circulo } from './formas.js';
-import { TEMAS } from './arena_temas.js';
+import { TEMAS as TEMAS_A } from './arena_temas.js';
+import { TEMAS3 } from './arena_temas3.js';
 import { Pincel, TINTA } from './criaturas_base.js';
 
+const TEMAS = { ...TEMAS_A, ...TEMAS3 };
 export const TOPO = CAMERA_TOPO, BASE = 210; // margens além da arena: o topo dá espaço para o HUD; a base some no escuro
 export const VITRAL = ['#3E28A0', '#17706F', '#5B2EE5', '#1E5C7A']; // mandala da tela de título
 
@@ -96,6 +98,7 @@ export function desenharSetas(g, t) { // divisas subindo a escada aberta
 const AR = { // [n, cores, vx, vy, balanço, forma]
   akan: [14, ['#F0B93A', '#C98A26', '#FFE9A8'], -8, 24, 20, 'folha'], xintoista: [20, ['#FFC9D6', '#F29DB6', '#FFE3EB'], -26, 30, 26, 'petala'], mexica: [10, ['#5FF0DC', '#D8443F', '#F0B93A'], 12, 18, 30, 'pena'], nordica: [26, ['#FFFFFF', '#CFE4FF'], -14, 36, 14, 'neve'],
   brasileira: [14, ['#4FA868', '#B0733F', '#7BE38B'], 18, 26, 26, 'folha'], grega: [12, ['#F5EFE0', '#F0C25A'], 6, -10, 16, 'po'], egipcia: [18, ['#FFD98A', '#D9AE6A'], 44, 6, 10, 'areia'], hindu: [16, ['#FF9A2A', '#FFC74A', '#FF8FB0'], 5, -20, 18, 'fagulha'],
+  mesopotamica: [14, ['#F0C25A', '#8FB8FF', '#FFE9B0'], 16, -5, 22, 'po'], celta: [14, ['#B8F58A', '#DFFFC0'], 4, -9, 34, 'po'], polinesia: [16, ['#FF7A45', '#FFC25A'], 9, -30, 20, 'fagulha'], eslava: [26, ['#FFFFFF', '#E3DAFF'], 16, 40, 18, 'neve'],
 };
 export function desenharAr(g, nome, cx, cy, vw, vh, t, forca = 1) {
   const A = AR[nome]; if (!A) return; const [n, cores, vx, vy, bal, f] = A, q = Math.round(n * forca);
@@ -118,5 +121,9 @@ export function desenharCeu(g, nome, t) {
     g.beginPath(); for (let x = 0; x <= 900; x += 50) g.lineTo(x, meio(x) + alt(x)); for (let x = 900; x >= 0; x -= 50) g.lineTo(x, meio(x + 40) - alt(x)); g.closePath(); g.globalAlpha = 0.15 + Math.sin(t * 0.8 + k) * 0.06; g.fillStyle = k ? '#7BE38B' : '#A8F0D8'; g.fill();
   }
   else if (nome === 'brasileira') { const c = t % 7.3, n = Math.floor(t / 7.3); if (c > 0.5) return; const x = 90 + (n * 271) % 720, a = (c < 0.1 || (c > 0.18 && c < 0.3) ? 1 : 0.35) * (1 - c * 1.6); g.globalAlpha = a * 0.16; g.fillStyle = '#DCEBFF'; g.fillRect(0, -TOPO, 900, 250); g.globalAlpha = a; g.strokeStyle = '#FFF6CF'; g.lineWidth = 3; g.lineJoin = 'miter'; g.beginPath(); g.moveTo(x, -130); for (let i = 1; i < 7; i++) g.lineTo(x + Math.sin(n * 3.3 + i * 5.1) * 17, -130 + i * 26); g.stroke(); }
+  else if (nome === 'eslava') for (let k = 0; k < 3; k++) { g.beginPath(); for (let x = 0; x <= 900; x += 45) g.lineTo(x, -118 + k * 13 + Math.sin(x * 0.012 + t * 0.35 + k * 1.7) * 14); for (let x = 900; x >= 0; x -= 45) g.lineTo(x, -84 + k * 15 + Math.sin(x * 0.015 + t * 0.5 + k) * 17); g.closePath(); g.globalAlpha = 0.13 + Math.sin(t * 0.7 + k * 2) * 0.05; g.fillStyle = ['#7BF0B0', '#E07AD8', '#8FB8FF'][k]; g.fill(); }
+  else if (nome === 'mesopotamica') for (let i = 0; i < 14; i++) { const x = (i * 181 + 40) % 900, y = -138 + (i * 37) % 44; if (Math.abs(x - 450) < 130) continue; const r = 2.6 + Math.sin(t * 1.7 + i * 2.1) * 1.8; if (r < 1) continue; g.globalAlpha = 0.75; g.fillStyle = '#FFE9B0'; g.beginPath(); g.moveTo(x, y - r * 1.7); g.lineTo(x + r * 0.5, y); g.lineTo(x, y + r * 1.7); g.lineTo(x - r * 0.5, y); g.fill(); }
+  else if (nome === 'celta') { g.fillStyle = '#D6F0DC'; for (let i = 0; i < 5; i++) { const x = ((i * 260 + t * (9 + i * 3)) % 1300) - 200; g.globalAlpha = 0.12; g.beginPath(); g.ellipse(x, -44 + (i % 3) * 20, 170, 13 + (i % 2) * 6, 0, 0, TAU); g.fill(); } }
+  else if (nome === 'polinesia') for (let i = 0; i < 8; i++) { const k = (t * 0.16 + i / 8) % 1, x = (i % 2 ? 712 : 188) + Math.sin(i * 3 + k * 4) * (10 + k * 26); g.globalAlpha = (1 - k) * 0.24; g.fillStyle = k < 0.25 ? '#FF9A4D' : '#B49AB8'; g.beginPath(); g.arc(x, -92 - k * 60, 9 + k * 20, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
 }

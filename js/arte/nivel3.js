@@ -53,7 +53,11 @@ const chao = (nome) => (fx, g, z, t, fim) => { // mancha no piso: primeiro o avi
 export const HOSTIS = new Set(['poca', 'geloLiso', 'areiaMovedica', 'ventania', 'mandala', 'brasaInimiga']); // sempre por cima das zonas do jogador
 export const ZONAS3 = {
   poca: chao('poca'), geloLiso: chao('geloLiso'), areiaMovedica: chao('areiaMovedica'),
-  brasaInimiga(fx, g, z, t, fim) { chao('brasaChao')(fx, g, z, t, fim); if (z.a < 1 || fx.reduzido) return; for (let i = 0; i < 3; i++) { const k = (t * 1.1 + i / 3 + z.id * 0.17) % 1; fx.por(g, 'faisca', i ? '#FF8A3D' : '#FFD27A', z.x + Math.sin(i * 2.3 + z.id) * z.r * 0.5, z.y - k * 30, 4 * (1 - k) + 1, 0, 0.9 * fim); } },
+  brasaInimiga(fx, g, z, t, fim) {
+    if (z.b === 1) { // praga do Sacerdote de Nergal: já nasce acesa
+      fx.por(g, 'praga', fx.daltonico ? 'dpraga' : 'praga', z.x, z.y, z.r, z.id, 0.95 * fim); if (!fx.reduzido) for (let i = 0; i < 3; i++) { const k = (t * 0.7 + i / 3 + z.id * 0.17) % 1; fx.por(g, 'faisca', '#C8F57A', z.x + Math.sin(i * 2.3 + z.id + t) * z.r * 0.5, z.y - k * 26, 3.4 * (1 - k) + 1, 0, 0.9 * fim); } return;
+    }
+    chao('brasaChao')(fx, g, z, t, fim); if (z.a < 1 || fx.reduzido) return; for (let i = 0; i < 3; i++) { const k = (t * 1.1 + i / 3 + z.id * 0.17) % 1; fx.por(g, 'faisca', i ? '#FF8A3D' : '#FFD27A', z.x + Math.sin(i * 2.3 + z.id) * z.r * 0.5, z.y - k * 30, 4 * (1 - k) + 1, 0, 0.9 * fim); } },
   mandala(fx, g, z, t, fim) { // anel: só a faixa entre r-b e r fere; o meio é abrigo
     const d = fx.daltonico, on = z.fase || z.a >= 1, m = z.r - z.b / 2, cor = d ? '#FFE23D' : '#FF4B4F'; g.lineCap = 'butt';
     circulo(g, z.x, z.y, m); g.globalAlpha = (on ? 0.8 : 0.34) * fim; g.strokeStyle = d ? '#0B2A8F' : on ? '#FF6B4A' : '#C1272D'; g.lineWidth = z.b; g.stroke();
@@ -116,23 +120,35 @@ export const EFEITOS3 = {
 };
 
 // --- Marcador de evento ---------------------------------------------------------------------
-const ROTULO = { altar: 'Altar', bau: 'Baú com guarda', desafio: 'Desafio' }, COR_EV = { altar: '#B79CFF', bau: '#5FF0DC', desafio: '#FFB347' };
-const figura = (ev) => (ev.tipo === 'bau' && ev.estado === 'feito' ? 'bauAberto' : ev.tipo);
-export function desenharEvento(fx, g, ev, t) {
+const COR_EV = { altar: '#B79CFF', mercador: '#E8B84B', fonte: '#7BE38B', desafio: '#FF6B5E', tempestade: '#8FE3FF', chuva: '#FFC74A', portal: '#FF8AD8' };
+const FIGURA = { altar: 'altar', desafio: 'desafio', mercador: 'mercador', fonte: 'fonte', portal: 'portal' }; // tempestade, chuva e mensageiro não têm lugar no chão
+const SEGUNDOS = Array.from({ length: 61 }, (_, i) => i + ' s'), ADORNO = {}; // textos prontos: nada de montar string por quadro
+// area = id da área: cor do tapete e o par de adereços que ladeia a figura.
+export function desenharEvento(fx, g, ev, t, area, corArea) {
+  const fig = FIGURA[ev.tipo]; if (!fig || ev.estado === 'aviso') return;
   const c = COR_EV[ev.tipo], feito = ev.estado === 'feito', ativo = ev.estado === 'ativo', { x, y, r } = ev;
-  circulo(g, x, y, r); g.fillStyle = '#0B0820'; g.globalAlpha = 0.5; g.fill(); g.strokeStyle = feito ? '#6E6799' : c; g.globalAlpha = feito ? 0.5 : ativo ? 0.55 + Math.sin(t * 8) * 0.3 : 0.8; g.lineWidth = 2.5; g.setLineDash(feito ? [] : [10, 6]); g.lineDashOffset = -t * 12; g.stroke(); g.setLineDash([]);
+  circulo(g, x, y, r); g.fillStyle = '#0B0820'; g.globalAlpha = 0.5; g.fill(); if (corArea) { g.globalAlpha = feito ? 0.12 : 0.3; g.fillStyle = corArea; estrela(g, x, y + 4, r * 0.86, r * 0.62, 12); g.fill(); }
+  circulo(g, x, y, r); g.strokeStyle = feito ? '#6E6799' : c; g.globalAlpha = feito ? 0.5 : ativo ? 0.55 + Math.sin(t * 8) * 0.3 : 0.8; g.lineWidth = 2.5; if (!feito) g.setLineDash([10, 6]); g.lineDashOffset = -t * 12; g.stroke(); g.setLineDash([]);
   if (!feito) { const k = (t * 0.6) % 1; circulo(g, x, y, r + k * 20); g.globalAlpha = (1 - k) * 0.5; g.lineWidth = 2; g.stroke(); }
-  fx.por(g, figura(ev), feito ? '#4A4178' : c, x, y - 8 - (feito ? 0 : Math.sin(t * 2.4) * 1.5), 24, 0, feito ? 0.6 : 1);
+  const al = feito ? 0.55 : 1, ad = ADORNO[area] ||= 'ad_' + area;
+  if (ev.tipo === 'portal' && area === 'celta') { for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + i * TAU / 9; fx.por(g, ad, '', x + Math.cos(a) * 50, y + Math.sin(a) * 36 - 6, 12, 0, al); } } // círculo de pedras
+  else if (fx.tem(ad)) for (const l of [-1, 1]) fx.por(g, ad, '', x + l * 37, y + 10, 12, 0, al);
+  const by = y - 8 - (feito || ev.tipo === 'mercador' || ev.tipo === 'fonte' ? 0 : Math.sin(t * 2.4) * 1.5);
+  if (ev.tipo === 'portal' && !feito) { g.save(); g.translate(x, by - 5); g.scale(0.78, 1); fx.por(g, 'portalMiolo', c, 0, 0, 23 + Math.sin(t * 9) * (ativo ? 2.2 : 0.9), -t * (ativo ? 4 : 1.8)); g.restore(); }
+  fx.por(g, fig, feito ? '#4A4178' : c, x, by, 24, 0, al);
+  if (ev.tipo === 'fonte' && !feito) { g.strokeStyle = '#D6FFF0'; g.lineWidth = 2.4; g.lineCap = 'round'; g.globalAlpha = 0.9; g.beginPath(); for (let i = 0; i < 4; i++) { const l = i % 2 ? 1 : -1, d = 7 + (i >> 1) * 7, o = Math.sin(t * 9 + i) * 1.2; g.moveTo(x, by - 11); g.quadraticCurveTo(x + l * d * 0.7, by - 30 - o, x + l * d, by + 3); } g.stroke(); for (let i = 0; i < 3; i++) { const k = (t * 0.8 + i / 3) % 1; fx.por(g, 'faisca', '#BFFFD8', x + Math.sin(i * 2.6) * 20, by - 8 - k * 26, 3 * (1 - k) + 0.8, 0, 1 - k); } }
+  if (ev.tipo === 'altar' && !feito) { g.globalAlpha = 1; for (const l of [-1, 1]) { const h = 7 + Math.sin(t * 11 + l) * 1.6; poli(g, [x + l * 21 - 2.6, by - 7, x + l * 21, by - 7 - h, x + l * 21 + 2.6, by - 7], '#FFE27A'); g.fillStyle = '#F5EFE0'; g.fillRect(x + l * 21 - 2, by - 7, 4, 9); } }
   if (ev.estado === 'espera' && ev.progresso > 0.01) { g.globalAlpha = 1; g.beginPath(); g.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * ev.progresso); g.strokeStyle = '#0B0820'; g.lineWidth = 10; g.stroke(); g.strokeStyle = '#FFE3A0'; g.lineWidth = 6; g.stroke(); }
+  if (ativo && ev.resta > 0) { g.globalAlpha = 0.95; g.font = '700 17px Palatino,"Noto Serif",Georgia,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeStyle = '#0B0820'; g.lineWidth = 4; g.lineJoin = 'round'; const n = SEGUNDOS[Math.min(60, Math.ceil(ev.resta))]; g.strokeText(n, x, y + r + 13); g.fillStyle = '#FFE3A0'; g.fillText(n, x, y + r + 13); }
   g.globalAlpha = 1;
 }
 // Rótulo só de perto, por cima das criaturas.
 export function rotularEvento(g, ev, p) {
-  const feito = ev.estado === 'feito', ativo = ev.estado === 'ativo', { x, y } = ev;
+  if (!FIGURA[ev.tipo] || ev.estado === 'aviso') return; const feito = ev.estado === 'feito', ativo = ev.estado === 'ativo', { x, y } = ev;
   const d = Math.hypot(p.x - x, p.y - y);
   if (!feito && d < 190) {
     g.globalAlpha = Math.min(1, (190 - d) / 50); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = '#0B0820'; g.lineWidth = 5; const lx = limitar(x, 128, 772);
-    for (const [txt, fy, f, cor] of [[ROTULO[ev.tipo], y - 74, '700 19px Palatino,"Noto Serif",Georgia,serif', '#FFE3A0'], [ativo ? (ev.tipo === 'bau' ? 'Derrube o guarda' : 'Sobreviva à onda') : 'Fique no círculo', y - 54, '600 14px system-ui,sans-serif', '#F5EFE0']]) { g.font = f; g.strokeText(txt, lx, fy); g.fillStyle = cor; g.fillText(txt, lx, fy); }
+    for (const [txt, fy, f, cor] of [[ev.nome, y - 74, '700 19px Palatino,"Noto Serif",Georgia,serif', '#FFE3A0'], [ativo ? ev.frase : 'Fique no círculo', y - 54, '600 14px system-ui,sans-serif', '#F5EFE0']]) { g.font = f; g.strokeText(txt, lx, fy); g.fillStyle = cor; g.fillText(txt, lx, fy); }
   }
   g.globalAlpha = 1;
 }

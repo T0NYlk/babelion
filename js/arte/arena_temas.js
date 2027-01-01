@@ -1,4 +1,4 @@
-// As 8 áreas em desenho: paleta, piso, fundo, bordas, portal, luminárias e adereços. Chamado só ao montar o cache de js/arte/arena.js.
+// As 8 primeiras áreas em desenho (as 4 da rodada 3 estão em arena_temas3.js, com estas mesmas ferramentas): paleta, piso, fundo, bordas, portal, luminárias e adereços. Chamado só ao montar o cache de js/arte/arena.js.
 // Coordenadas de mundo. O piso fica escuro e calmo; cor forte e volume só na parede do fundo, nas laterais e na base.
 import { ARENA, ESCADA } from '../config.js';
 import { TAU } from '../util.js';
@@ -203,4 +203,4 @@ export const TEMAS = {
     lampada(g, c, p, x, y) { p.f(`M${x - 20} ${y - 2}Q${x - 14} ${y + 17} ${x} ${y + 17}Q${x + 14} ${y + 17} ${x + 24} ${y - 5}Q${x + 6} ${y + 3} ${x - 20} ${y - 2}Z`, '#E0A03A', '#96601A', 4); p.q([x - 4, y + 17, x + 4, y + 17, x + 12, y + 31, x - 12, y + 31], '#E0A03A', '#96601A'); },
   },
 };
-export { ESCADA };
+export { ESCADA, espelhado, linha, arcoO, tinta, lajes, folha, ziguezague, petalas, sombraCopa };

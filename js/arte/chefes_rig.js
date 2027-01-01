@@ -1,0 +1,206 @@
+// Bonecos articulados dos chefes. Cada parte é pintada uma vez (pincel das criaturas) e vira carimbo; por quadro a pose só compõe carimbos com
+// transformações, mais as peças moles (caudas, pescoços, chamas) traçadas ao vivo. Nada aqui altera o inimigo nem aloca por quadro.
+// A pose roda duas vezes: modo 0 pinta o aro claro de todas as peças, modo 1 pinta as peças por cima. Por isso ela não pode guardar estado: tudo vem do contexto `c`.
+import { TAU, limitar } from '../util.js';
+import { Pincel, TINTA } from './criaturas_base.js';
+import { criarTela } from './formas.js';
+import { CAIXAS } from './chefes_caixas.js';
+
+const ARO = 2.3, TRACO = 2.5, MAX = 260, PASSOS = 6, ESTREITO = 0.64;
+export const DEFS = {}; // id → { chao, somb, rim, rimF, passada, enterra, cor, pose(R,c), ao(R,c), emite(c,dt,P), partes }
+export function registrar(defs) { for (const id in defs) { const d = DEFS[id] = defs[id]; d.id = id; d.cx = CAIXAS[id] || {}; for (const n in d.partes) { const p = d.partes[n]; d.partes[n] = typeof p === 'function' ? { d: p, v: '' } : { d: p[1], v: p[0] }; const q = d.partes[n]; q.nome = n; q.f = q.v.includes('f'); q.q = q.v.includes('q'); q.cor = []; q.aro = []; q.cx = d.cx[n] || [-170, -170, 170, 170]; } } }
+
+const PX = new Float32Array(40), PY = new Float32Array(40), CX = new Float32Array(MAX), CY = new Float32Array(MAX), NX = new Float32Array(MAX), NY = new Float32Array(MAX), HW = new Float32Array(MAX);
+
+class Rig {
+  constructor() { this.g = null; this.modo = 1; this.esc = 1.5; this.def = null; this.o = { f: 0, q: 0 }; this.vetor = null; this.np = 0; this.n = 0; this.corAro = '#fff'; this.a1 = this.a2 = this.kx = this.ky = this.ex = this.ey = this.px = this.py = 0; this.fila = []; }
+  montar(p, f, q) { // devolve o índice de cor; pinta carimbo e aro se ainda não existem
+    const ic = (p.f && f ? 3 : 0) + (p.q ? q : 0), ia = (f ? 3 : 0) + (p.q ? q : 0); if (p.aro[ia] && p.cor[ic]) return ic;
+    const k = Math.min(3.2, this.esc * 1.08), m = ARO + TRACO + 1, [x0, y0, x1, y1] = p.cx, W = x1 - x0 + m * 2, H = y1 - y0 + m * 2;
+    p.x = x0 - m; p.y = y0 - m; p.w = W; p.h = H;
+    if (!p.cor[ic]) { const c = criarTela(W * k, H * k), g = c.getContext('2d'); g.scale(c.width / W, c.height / H); g.translate(m - x0, m - y0); p.d(new Pincel(g, TRACO), { f, q }); p.cor[ic] = c; }
+    const c = p.cor[ic], s = criarTela(c.width, c.height), h = s.getContext('2d'), a = criarTela(c.width, c.height), g = a.getContext('2d');
+    h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = f ? this.def.rimF || '#FF8A6B' : this.def.rim; h.fillRect(0, 0, s.width, s.height);
+    for (let i = 0; i < 12; i++) g.drawImage(s, Math.cos(i * TAU / 12) * ARO * k, Math.sin(i * TAU / 12) * ARO * k);
+    p.aro[ia] = a; return ic;
+  }
+  em(x, y, rot = 0, sx = 1, sy = sx) { const g = this.g; g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy); }
+  fim() { this.g.restore(); }
+  p(nome, x = 0, y = 0, rot = 0, sx = 1, sy = Math.abs(sx)) {
+    const p = this.def.partes[nome], o = this.o, g = this.g; if (!p) return;
+    g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy);
+    if (this.vetor) { if (this.modo) p.d(this.vetor, o); }
+    else { const ic = this.montar(p, o.f, o.q); g.drawImage(this.modo ? p.cor[ic] : p.aro[(o.f ? 3 : 0) + (p.q ? o.q : 0)], p.x, p.y, p.w, p.h); }
+    g.restore();
+  }
+  // Membro de dois ossos: (x,y) raiz, (tx,ty) alvo, l1/l2 comprimentos, dobra ±1. As partes apontam para baixo a partir do pivô.
+  ik(x, y, tx, ty, l1, l2, dobra) {
+    let dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 0.01; const m = (l1 + l2) * 0.998; if (d > m) { dx *= m / d; dy *= m / d; d = m; } const mi = Math.abs(l1 - l2) + 1; if (d < mi) { dx *= mi / d; dy *= mi / d; d = mi; }
+    const b = Math.atan2(dy, dx), A = Math.acos(limitar((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) * dobra; this.kx = x + Math.cos(b + A) * l1; this.ky = y + Math.sin(b + A) * l1; this.ex = x + dx; this.ey = y + dy;
+    this.a1 = b + A - Math.PI / 2; this.a2 = Math.atan2(this.ey - this.ky, this.ex - this.kx) - Math.PI / 2;
+  }
+  membro(sup, inf, x, y, tx, ty, l1, l2, dobra, pe = null, angPe = 0, infAntes = false) { this.ik(x, y, tx, ty, l1, l2, dobra); const { a1, a2, kx, ky, ex, ey } = this; if (infAntes) this.p(inf, kx, ky, a2); this.p(sup, x, y, a1); if (!infAntes) this.p(inf, kx, ky, a2); if (pe) this.p(pe, ex, ey, angPe); this.a2 = a2; this.ex = ex; this.ey = ey; }
+  // Ciclo de passo: deixa em px/py o deslocamento do pé (apoio vai para trás, balanço volta pelo alto).
+  passo(c, fase, amp, alt) { let u = ((c.passo + fase) / TAU) % 1; if (u < 0) u++; const k = Math.min(1, c.anda * 1.3); if (u < 0.55) { this.px = (1 - u / 0.55 * 2) * amp * k; this.py = 0; } else { const v = (u - 0.55) / 0.45; this.px = (-Math.cos(v * Math.PI)) * amp * k; this.py = -Math.sin(v * Math.PI) * alt * k; } }
+  // Perna completa: passo no chão, recolhida no ar, esticada na investida. frente = 1 dianteira, -1 traseira.
+  pata(c, sup, inf, pe, x, y, chao, fase, amp, alt, l1, l2, dobra, frente = 1, antes = false) {
+    this.passo(c, fase, amp, alt); const ar = c.alt > 8 ? 1 : 0, b = c.g.bote * (1 - ar) * (c.anda < 0.4 ? 1 : 0.25), gar = frente > 0 && !antes && fase < 1 && this.def.garra ? 1 : 0, sobe = c.a.pisao * (frente > 0 ? 34 : 0) + gar * (c.a.golpe * 46 + c.g.golpe * 14);
+    this.membro(sup, inf, x, y, x + this.px + ar * frente * 22 + b * frente * 16 - c.a.salto * frente * 4 + sobe * 0.5 + gar * c.g.golpe * 34, chao + this.py - ar * 16 - sobe, l1, l2, dobra, pe, ar * 0.5 * frente + (this.py < -2 ? 0.25 : 0), antes);
+  }
+  // --- Tubos ao vivo: ini(), pt()..., tubo(). A curva amostrada fica disponível para faixas e cristas.
+  ini() { this.np = 0; }
+  pt(x, y) { PX[this.np] = x; PY[this.np++] = y; }
+  curva(w0, w1, wm = (w0 + w1) / 2) {
+    const n = this.np; let k = 0;
+    for (let i = 0; i < n - 1; i++) { const a = Math.max(0, i - 1), d = Math.min(n - 1, i + 2), b = i + 1;
+      for (let s = 0; s < PASSOS + (i === n - 2 ? 1 : 0) && k < MAX; s++, k++) {
+        const u = s / PASSOS, u2 = u * u, u3 = u2 * u, f0 = -u + 2 * u2 - u3, f1 = 2 - 5 * u2 + 3 * u3, f2 = u + 4 * u2 - 3 * u3, f3 = u3 - u2, h0 = -1 + 4 * u - 3 * u2, h1 = -10 * u + 9 * u2, h2 = 1 + 8 * u - 9 * u2, h3 = 3 * u2 - 2 * u;
+        CX[k] = 0.5 * (f0 * PX[a] + f1 * PX[i] + f2 * PX[b] + f3 * PX[d]); CY[k] = 0.5 * (f0 * PY[a] + f1 * PY[i] + f2 * PY[b] + f3 * PY[d]);
+        const vx = h0 * PX[a] + h1 * PX[i] + h2 * PX[b] + h3 * PX[d], vy = h0 * PY[a] + h1 * PY[i] + h2 * PY[b] + h3 * PY[d], m = Math.hypot(vx, vy) || 1; NX[k] = -vy / m; NY[k] = vx / m;
+        const v = (i + u) / (n - 1); HW[k] = ((1 - v) * (1 - v) * w0 + 2 * v * (1 - v) * (2 * wm - (w0 + w1) / 2) + v * v * w1) / 2;
+      } }
+    this.n = k;
+  }
+  contorno(kL = 1, off = 0) { // caminho fechado da curva; off desloca para o lado iluminado
+    const g = this.g, n = this.n; g.beginPath(); for (let i = 0; i < n; i++) { const w = HW[i] * kL; g.lineTo(CX[i] + NX[i] * w - off * HW[i], CY[i] + NY[i] * w - off * HW[i]); }
+    const e = n - 1, a = Math.atan2(NY[e], NX[e]), r = HW[e] * kL; if (r > 2) g.arc(CX[e] - off * HW[e], CY[e] - off * HW[e], r, a, a - Math.PI, true); for (let i = n - 1; i >= 0; i--) { const w = HW[i] * kL; g.lineTo(CX[i] - NX[i] * w - off * HW[i], CY[i] - NY[i] * w - off * HW[i]); }
+    const q = HW[0] * kL; if (q > 2) { const b = Math.atan2(-NY[0], -NX[0]); g.arc(CX[0] - off * HW[0], CY[0] - off * HW[0], q, b, b - Math.PI, true); } g.closePath();
+  }
+  tubo(w0, w1, cor, somb, wm) { this.curva(w0, w1, wm); this.pele(cor, somb); }
+  pele(cor, somb) { const g = this.g; this.contorno(); this.traca(cor && somb ? somb : cor); if (this.modo && somb) { g.fillStyle = cor; this.contorno(0.74, 0.2); g.fill(); } }
+  // Pinta o caminho atual como as demais peças: aro no modo 0, tinta e cor no modo 1.
+  traca(cor, tr = TRACO) { const g = this.g; g.lineJoin = g.lineCap = 'round'; if (!this.modo) { if (this.vetor) return; g.strokeStyle = this.corAro; g.lineWidth = (ARO + tr) * 2; g.stroke(); return; } g.strokeStyle = TINTA; g.lineWidth = tr * 2; g.stroke(); g.fillStyle = cor; g.fill(); }
+  idx(u) { return limitar(Math.round(u * (this.n - 1)), 0, this.n - 1); }
+  na(u) { const i = this.idx(u); this.px = CX[i]; this.py = CY[i]; this.pa = Math.atan2(-NX[i], NY[i]); } // ponto e direção da curva
+  faixas(u0, u1, n, cor, w, kL = 0.8) { if (!this.modo) return; const g = this.g; g.strokeStyle = cor; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); for (let k = 0; k < n; k++) { const i = this.idx(u0 + (u1 - u0) * k / (n - 1 || 1)), q = HW[i] * kL; g.moveTo(CX[i] + NX[i] * q, CY[i] + NY[i] * q); g.quadraticCurveTo(CX[i] - NY[i] * -q * 0.5, CY[i] + NX[i] * -q * 0.5, CX[i] - NX[i] * q, CY[i] - NY[i] * q); } g.stroke(); }
+  losangos(u0, u1, n, r, cor, somb) { if (!this.modo) return; const g = this.g; for (const [d, c] of somb ? DUPLO(somb, cor) : DUPLO(null, cor)) { if (!c) continue; g.beginPath(); for (let k = 0; k < n; k++) { const i = this.idx(u0 + (u1 - u0) * k / (n - 1 || 1)), q = r * d, x = CX[i], y = CY[i], tx = NY[i], ty = -NX[i]; g.moveTo(x + NX[i] * q, y + NY[i] * q); g.lineTo(x + tx * q, y + ty * q); g.lineTo(x - NX[i] * q, y - NY[i] * q); g.lineTo(x - tx * q, y - ty * q); g.closePath(); } g.fillStyle = c; g.fill(); } }
+  ventre(cor, lado = 1, kL = 0.45, u0 = 0, u1 = 1) { if (!this.modo) return; const g = this.g, a = this.idx(u0), b = this.idx(u1); g.beginPath(); for (let i = a; i <= b; i++) { const w = HW[i] * 0.9 * lado; g.lineTo(CX[i] + NX[i] * w, CY[i] + NY[i] * w); } for (let i = b; i >= a; i--) { const w = HW[i] * (0.9 - kL) * lado; g.lineTo(CX[i] + NX[i] * w, CY[i] + NY[i] * w); } g.closePath(); g.fillStyle = cor; g.fill(); }
+  cristas(u0, u1, n, h, cor, lado = -1, incl = 0.5, perfil = 1) { // espinhos de um lado do tubo; chamar depois de curva() e antes de pele()
+    const g = this.g; g.beginPath(); for (let k = 0; k < n; k++) { const v = k / (n - 1 || 1), i = this.idx(u0 + (u1 - u0) * v), w = HW[i] * 0.7 * lado, q = h * (perfil ? 0.55 + 0.45 * Math.sin(v * Math.PI) : 1), b = q * 0.42, tx = NY[i], ty = -NX[i], x = CX[i] + NX[i] * w, y = CY[i] + NY[i] * w; g.moveTo(x + tx * b, y + ty * b); g.lineTo(x + NX[i] * lado * (q + HW[i] * 0.3) - tx * q * incl, y + NY[i] * lado * (q + HW[i] * 0.3) - ty * q * incl); g.lineTo(x - tx * b, y - ty * b); g.closePath(); } this.traca(cor);
+  }
+  // Labareda viva: base em (x,y), cresce para cima no espaço local.
+  chama(x, y, w, h, fase, c1 = '#FF6A24', c2 = '#FFD04A', rot = 0) {
+    const g = this.g, o = Math.sin(fase) * w * 0.35, q = Math.sin(fase * 1.7 + 1) * w * 0.3, H = h * (0.9 + 0.14 * Math.sin(fase * 1.3)); g.save(); g.translate(x, y); if (rot) g.rotate(rot);
+    g.beginPath(); g.moveTo(-w * 0.8, 0); g.bezierCurveTo(-w * 1.3, -H * 0.4, -w * 0.5 + q, -H * 0.42, -w * 0.5 + q, -H * 0.72); g.quadraticCurveTo(-w * 0.05, -H * 0.62, w * 0.1 + o, -H); g.bezierCurveTo(w * 0.35 + o, -H * 0.66, w * 0.5, -H * 0.72, w * 0.62 + q, -H * 0.6); g.bezierCurveTo(w * 0.6, -H * 0.36, w * 1.3, -H * 0.3, w * 0.8, 0); g.quadraticCurveTo(0, w * 0.5, -w * 0.8, 0); this.traca(c1, 1.8);
+    if (this.modo) { g.beginPath(); g.moveTo(-w * 0.42, -1); g.quadraticCurveTo(-w * 0.6, -H * 0.3, o * 0.4, -H * 0.58); g.quadraticCurveTo(w * 0.6, -H * 0.28, w * 0.42, -1); g.quadraticCurveTo(0, w * 0.25, -w * 0.42, -1); g.fillStyle = c2; g.fill(); } g.restore();
+  }
+  // Curva de tinta com miolo colorido (cordas, correntes finas, fios).
+  corda(cor, w) { const g = this.g; g.beginPath(); g.moveTo(PX[0], PY[0]); for (let i = 1; i < this.np - 1; i++) g.quadraticCurveTo(PX[i], PY[i], (PX[i] + PX[i + 1]) / 2, (PY[i] + PY[i + 1]) / 2); g.lineTo(PX[this.np - 1], PY[this.np - 1]); g.lineJoin = g.lineCap = 'round'; if (!this.modo) { if (this.vetor) return; g.strokeStyle = this.corAro; g.lineWidth = w + (ARO + TRACO) * 2; g.stroke(); return; } g.strokeStyle = TINTA; g.lineWidth = w + TRACO * 2; g.stroke(); g.strokeStyle = cor; g.lineWidth = w; g.stroke(); }
+  brilho(x, y, r, cor, a = 0.5) { if (!this.modo) return; const g = this.g, k = g.globalAlpha; g.globalAlpha = k * a * 0.6; g.drawImage(halo(cor), x - r, y - r, r * 2, r * 2); g.globalAlpha = k; }
+  luz(x, y, rx, ry, cor, rot = 0) { if (!this.modo) return; const g = this.g; g.fillStyle = cor; g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU); g.fill(); }
+}
+const DP = [[1.45, null], [1, null]]; const DUPLO = (a, b) => { DP[0][1] = a; DP[1][1] = b; return DP; };
+const halos = new Map();
+export function halo(cor) { let c = halos.get(cor); if (!c) { c = criarTela(64, 64); const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, cor); r.addColorStop(0.45, cor + '88'); r.addColorStop(1, cor + '00'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); halos.set(cor, c); } return c; }
+export const R = new Rig();
+
+// --- Contexto de animação --------------------------------------------------------
+export const CLASSES = ['bote', 'salto', 'golpe', 'tiro', 'rugido', 'pisao', 'mergulho', 'giro', 'sopro'];
+const zero = () => Object.fromEntries(CLASSES.map((k) => [k, 0]));
+export const novoContexto = () => ({ id: -1, t: 0, dt: 0, x: 0, y: 0, passo: 0, anda: 0, lado: 1, alvo: 1, dor: 0, cansa: 0, f: 0, ft: 0, q: 0, olha: 0, boca: 0, alt: 0, oculto: 0, vel: 0, resp: 0, a: zero(), g: zero(), k: 'tiro', antes: '', imp: 0, impK: 'tiro', ataque: '', estado: 'anda', prog: 0, suave: false, ang: 0, giro: 0, pouso: 0, quebra: 0, sem: 0, mira: 0, tras: 0 });
+const PREPARA = { mira: 1, carga: 1, invoca: 1 }, LIVRE = { anda: 1, pausa: 1, entrada: 1, semCabeca: 1, quebra: 1 }, POR_ESTADO = { salto: 'salto', sob: 'mergulho', some: 'salto', gira: 'giro', varre: 'golpe', sopro: 'tiro' };
+// Classe de gesto de cada ataque da tabela de js/chefes/ataques.js; ataque novo sem entrada aqui vira 'tiro' (abre a boca e cospe).
+const GESTO = { investida: 'bote', rastejo: 'bote', galope: 'bote', voo: 'bote', bote: 'bote', pisao: 'pisao', ondas: 'pisao', estilhacos: 'pisao', invocacao: 'rugido', chuva: 'rugido', cerco: 'rugido', erguer: 'rugido', nevoa: 'rugido', perigo: 'rugido', salto: 'salto', queda: 'salto', ganchos: 'golpe', porrete: 'golpe', varredura: 'golpe', chute: 'golpe', cabeca: 'golpe', mergulho: 'mergulho', giro: 'giro', succao: 'sopro' };
+export const classeDe = (a) => GESTO[a] || 'tiro';
+const rumoA = (v, alvo, taxa, dt) => v + (alvo - v) * (1 - Math.exp(-taxa * dt));
+
+export function atualizarContexto(c, e, t, def) {
+  if (c.id !== e.id || c.tipo !== e.tipo || t < c.t - 0.001 || t - c.t > 3) { c.id = e.id; c.tipo = e.tipo; c.t = t; c.x = e.x; c.y = e.y; c.passo = 0; c.anda = c.dor = c.cansa = c.ft = c.olha = c.imp = c.pouso = c.boca = 0; c.q = e.partes || 0; c.lado = c.alvo = e.olhar < 0 ? -1 : 1; for (const k of CLASSES) c.a[k] = c.g[k] = 0; c.estado = e.estado; limparParticulas(); }
+  const dt = c.dt = limitar(t - c.t, 0, 0.05); c.t = t; if (dt <= 0) return;
+  const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy), v = d > 220 ? 0 : d / dt, vx = d > 220 ? 0 : dx / dt; c.x = e.x; c.y = e.y; c.vel = rumoA(c.vel, v, 12, dt);
+  c.anda = rumoA(c.anda, e.alt > 2 ? 0 : limitar(c.vel / Math.max(40, e.vel || 60), 0, 2.2), 10, dt); c.passo = (c.passo + c.vel * dt * (vx * c.lado < -12 ? -1 : 1) / (def.passada || 20)) % (TAU * 1000);
+  const est = e.estado || 'anda', prep = !!PREPARA[est], livre = !!LIVRE[est], at = e.ataque || 'leque', k = POR_ESTADO[est] || classeDe(at); c.sem = est === 'semCabeca' ? 1 : 0; c.quebra = rumoA(c.quebra || 0, est === 'quebra' ? 1 : 0, 12, dt);
+  if (est !== c.estado) { if (PREPARA[c.estado] && !prep) { c.imp = 1; c.impK = c.k; } c.estado = est; } if (!livre) { c.ataque = at; c.k = k; }
+  c.imp = Math.max(0, c.imp - dt / 0.42); c.prog = e.estDur > 0 ? limitar(1 - e.estT / e.estDur, 0, 1) : prep ? 0.8 : 0;
+  for (const q of CLASSES) { const ag = est === 'salto' && c.alt < 4 && c.prog < 0.3, sobe = prep && q === k ? 0.35 + 0.65 * Math.sqrt(c.prog) : ag && q === k ? 1 : 0, bate = !ag && !livre && !prep && q === k ? 1 : c.imp > 0 && q === c.impK ? Math.min(1, c.imp * 1.6) : 0; c.a[q] = rumoA(c.a[q], sobe, sobe > c.a[q] ? 11 : 20, dt); c.g[q] = rumoA(c.g[q], bate, bate > c.g[q] ? 26 : 8, dt); }
+  c.cansa = rumoA(c.cansa, est === 'pausa' || est === 'atordoado' ? 1 : 0, 6, dt); c.dor = rumoA(c.dor, Math.min(1, e.dor || 0), 24, dt); c.f = e.fase2 ? 1 : 0; c.ft = rumoA(c.ft, c.f, 4, dt); c.q = limitar(e.partes || 0, 0, 2) | 0; c.estProg = c.prog;
+  if (!prep && (c.alt > 4 && !(e.alt > 4))) c.pouso = 1; c.pouso = Math.max(0, c.pouso - dt / 0.3); c.alt = e.alt > 0 ? e.alt : 0; c.oculto = e.oculto > 0 ? Math.min(1, e.oculto) : 0;
+  // Vira para onde anda; parado ou mirando, encara o alvo.
+  const ca = Math.cos(e.ang || 0), al = (prep || !livre) && Math.abs(ca) > 0.15 && e.ang !== undefined && k !== 'rugido' ? Math.sign(ca) : Math.abs(vx) > 14 ? Math.sign(vx) : e.olhar < 0 ? -1 : 1; if (al !== c.alvo && (c.viraT = (c.viraT || 0) + dt) > 0.12) { c.alvo = al; c.viraT = 0; } else if (al === c.alvo) c.viraT = 0;
+  c.lado = rumoA(c.lado, c.alvo, 20, dt); c.ang = e.ang || 0; c.mira = rumoA(c.mira || 0, Math.atan2(Math.sin(c.ang), Math.abs(ca)), 16, dt); c.tras = ca * c.alvo < -0.1 ? 1 : 0; if (c.g.giro > 0.3) c.giro += dt * 17; else c.giro = rumoA(c.giro % TAU, 0, 10, dt);
+  const hx = Math.abs((e.alvoX ?? e.x + 100) - e.x) + 60, hy = (e.alvoY ?? e.y) - e.y; c.olha = rumoA(c.olha, limitar(Math.atan2(hy, hx), -0.6, 0.6), 6, dt);
+  const B = Math.max(c.a.tiro * 0.35, c.g.tiro, c.a.rugido, c.g.rugido, c.a.sopro * 0.7, c.g.sopro * 1.15, c.a.bote * 0.45, c.g.bote * 0.9, c.a.pisao * 0.3, c.g.mergulho * 0.8, c.quebra, c.cansa * (0.3 + 0.12 * Math.sin(t * 9)), c.f * 0.16, c.dor * 0.5); c.boca = rumoA(c.boca, B, 18, dt);
+  c.resp = Math.sin(t * (c.cansa > 0.5 ? 6.5 : 2.3 + c.f));
+  if (!c.suave || c.f) def.emite?.(c, dt, emitir); moverParticulas(dt);
+}
+
+// --- Partículas do chefe: buffer próprio, com teto; as mais antigas cedem a vaga. Tipos: 0 brasa 1 poeira 2 folha 3 gota 4 floco 5 fumaça 6 pena
+const NP = 54, pT = new Float32Array(NP), pD = new Float32Array(NP), pX = new Float32Array(NP), pY = new Float32Array(NP), pVX = new Float32Array(NP), pVY = new Float32Array(NP), pG = new Float32Array(NP), pS = new Float32Array(NP), pK = new Uint8Array(NP), pC = new Array(NP).fill(''); let pi = 0, acum = 0;
+function limparParticulas() { pT.fill(9); pD.fill(0); }
+function emitir(tipo, x, y, vx, vy, grav, tam, dur, cor) { const i = pi; pi = (pi + 1) % NP; pK[i] = tipo; pX[i] = x; pY[i] = y; pVX[i] = vx; pVY[i] = vy; pG[i] = grav; pS[i] = tam; pT[i] = 0; pD[i] = dur; pC[i] = cor; }
+function moverParticulas(dt) { for (let i = 0; i < NP; i++) { if (pT[i] >= pD[i]) continue; pT[i] += dt; pVY[i] += pG[i] * dt; pX[i] += pVX[i] * dt; pY[i] += pVY[i] * dt; } }
+// Taxa por segundo sem acumular estado por chefe: devolve quantas nascem neste quadro.
+export function taxa(porSeg, dt) { acum += porSeg * dt; const n = acum | 0; acum -= n; return Math.min(3, n); }
+const acaso = Math.random; // só enfeite: a lógica continua em j.rng
+export const aoAcaso = (a, b) => a + acaso() * (b - a);
+function desenharParticulas(g, t, camada) { // 1 = atrás do corpo (poeira, fumaça), 0 = na frente
+  for (let i = 0; i < NP; i++) {
+    if (pT[i] >= pD[i]) continue; const k = pK[i], atras = k === 1 || k === 5; if (atras !== !!camada) continue; const u = pT[i] / pD[i], a = 1 - u, s = pS[i], x = pX[i], y = pY[i]; g.fillStyle = pC[i]; g.beginPath();
+    if (k === 0) { g.globalAlpha = Math.min(1, a * 2); const q = s * (0.5 + a * 0.5); g.moveTo(x, y - q * 1.5); g.lineTo(x + q * 0.7, y); g.lineTo(x, y + q); g.lineTo(x - q * 0.7, y); }
+    else if (k === 1 || k === 5) { g.globalAlpha = a * (k === 1 ? 0.5 : 0.42); g.arc(x, y, s * (0.5 + u * 1.1), 0, TAU); }
+    else if (k === 2 || k === 6) { g.globalAlpha = Math.min(1, a * 2.5); const q = t * 3 + i, c = Math.cos(q) * s, d = Math.sin(q) * s; g.moveTo(x - c, y - d); g.quadraticCurveTo(x - d * 0.7, y + c * 0.7, x + c, y + d); g.quadraticCurveTo(x + d * 0.7, y - c * 0.7, x - c, y - d); }
+    else if (k === 3) { g.globalAlpha = Math.min(1, a * 2); g.ellipse(x, y, s * 0.6, s, 0, 0, TAU); }
+    else { g.globalAlpha = Math.min(1, a * 1.6); g.moveTo(x - s, y); g.lineTo(x, y - s * 1.3); g.lineTo(x + s, y); g.lineTo(x, y + s * 1.3); }
+    g.fill();
+  } g.globalAlpha = 1;
+}
+
+// --- Composição ------------------------------------------------------------------
+// Gesto de corpo inteiro comum a todos: agacha antes do salto, estica no bote, recua na dor.
+function raiz(c, def) {
+  const a = c.a, b = c.g, ar = c.alt > 3 ? 1 : 0, K = def.chao, pes = def.leve || 1;
+  let sx = 1, sy = 1, rot = 0, x = 0, y = 0; const ag = a.salto * 0.13 * pes + a.pisao * 0.04 + c.pouso * 0.16; sy -= ag; sx += ag * 0.8; if (ar) { sy += 0.05; sx -= 0.03; }
+  rot += -a.bote * 0.07 + b.bote * 0.08 - a.rugido * 0.03; x += -a.bote * 14 + b.bote * 8; sx += b.bote * 0.06; sy -= b.bote * 0.04 + c.cansa * 0.025;
+  rot -= c.dor * 0.055; rot -= c.quebra * 0.1; x -= c.quebra * 8; const tr = c.quebra > 0.3 ? Math.sin(c.t * 70) * 2.5 : Math.max(a.bote, a.golpe, a.pisao, a.tiro * 0.6) > 0.8 ? Math.sin(c.t * 58) * 1.4 : 0; x += tr;
+  let l = (c.lado < 0 ? -1 : 1) * Math.max(ESTREITO, Math.abs(c.lado)); // a virada pula o meio: de perfil, o boneco chapado viraria um risco
+  if (c.g.giro > 0.25 && !def.giroProprio) { const q = Math.cos(c.giro); l *= (q < 0 ? -1 : 1) * Math.max(ESTREITO / Math.abs(l), Math.abs(q)); rot += Math.sin(c.giro) * 0.07; }
+  R.g.scale(l, 1); R.g.translate(x, K + y); R.g.rotate(rot); R.g.scale(sx, sy); R.g.translate(0, -K);
+}
+function corpo(g, c, def) { R.g = g; R.def = def; R.o.f = c.f; R.o.q = c.q; R.corAro = c.f ? def.rimF || '#FF8A6B' : def.rim; for (R.modo = 0; R.modo < 2; R.modo++) { g.save(); raiz(c, def); def.pose(R, c); g.restore(); } R.modo = 1; }
+
+const MEIA = 240, ACIMA = 270, ABAIXO = 130; let tela = null, ctx = null;
+const VIVOS = [novoContexto(), novoContexto()];
+function contextoDe(e) { if (VIVOS[0].id === e.id) return VIVOS[0]; if (VIVOS[1].id === e.id) return VIVOS[1]; return VIVOS[0].t <= VIVOS[1].t ? VIVOS[0] : VIVOS[1]; }
+
+export function prepararChefe(id, esc) { // id null: só troca a escala e descarta tudo
+  if (esc && esc !== R.esc) { R.esc = esc; tela = null; for (const i in DEFS) soltar(DEFS[i]); } if (!id || !DEFS[id]) return;
+  for (const i in DEFS) if (i !== id) soltar(DEFS[i]); const d = R.def = DEFS[id]; R.fila.length = 0;
+  for (const n in d.partes) R.montar(d.partes[n], 0, 0); for (const [f, q] of [[0, 1], [0, 2], [1, 2], [1, 1], [1, 0]]) for (const n in d.partes) { const p = d.partes[n]; if (f || p.q) R.fila.push(p, f, q); }
+}
+function soltar(d) { for (const n in d.partes) { d.partes[n].cor.length = 0; d.partes[n].aro.length = 0; } }
+
+export function desenharChefe(g, e, t, suave = false) {
+  const def = DEFS[e.tipo]; if (!def) return; const c = contextoDe(e); c.suave = suave; atualizarContexto(c, e, t, def); c.ge = e;
+  if (R.fila.length) { const q = R.fila.pop(), f = R.fila.pop(), p = R.fila.pop(); if (def.partes[p.nome] === p) { R.def = def; R.montar(p, f, q); } } // fases seguintes prontas antes de chegar nelas
+  const z = e.r / def.r, pe = e.y + def.chao * z, some = def.enterra ? c.oculto : 0, alfa = def.enterra ? 1 : 1 - c.oculto * 0.94;
+  // No ar, a sombra encolhe mas fica no chão: é ali que o chefe está. O anel marca a área de contato.
+  const k = 1 - Math.min(0.4, c.alt * 0.004), as = c.alt > 40 ? 1 : alfa, rs = def.somb * z * k; if (some < 0.9) { g.globalAlpha = 0.5 * as; g.fillStyle = '#04020F'; g.beginPath(); g.ellipse(e.x, pe, rs, rs * 0.3, 0, 0, TAU); g.fill(); g.globalAlpha = 0.35 * as; g.beginPath(); g.ellipse(e.x, pe, rs * 1.22, rs * 0.38, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
+  if (c.ft > 0.02) { const q = rs * (2.0 + 0.1 * Math.sin(t * 6)); g.globalAlpha = (suave ? 0.25 : 0.42) * c.ft * alfa * (1 - some); g.drawImage(halo(def.rimF || '#FF6A4A'), e.x - q, pe - q * 0.45, q * 2, q * 0.9); g.globalAlpha = 1; }
+  const est = e.estado; if (PREPARA[est] && c.oculto < 0.5) anelPreparo(g, e.x, pe, rs * 1.3, est === 'invoca' ? '#B08CFF' : '#FF4B4F', t, c.prog);
+  desenharParticulas(g, t, 1);
+  if (some > 0.97) { buraco(g, e.x, pe, rs, t, def, some); desenharParticulas(g, t, 0); return; }
+  const flash = e.flash > 0 ? (suave ? 0.12 : 0.22) : 0, dor = c.dor * (suave ? 0.1 : 0.22), claro = Math.max(flash, dor);
+  if (c.g.giro > 0.2) { g.strokeStyle = def.rim; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const q = c.giro * 0.9 + i * 1.7, u = rs * (1.15 + i * 0.1), y = pe - 12 - i * 34; g.globalAlpha = 0.5 * c.g.giro; g.lineWidth = 5 - i; g.beginPath(); g.ellipse(e.x, y, u, u * 0.3, 0, q, q + 2.1); g.stroke(); } g.globalAlpha = 1; }
+  const ox = e.x + (e.dorX || 0) * c.dor * 9, oy = e.y - c.alt + (e.dorY || 0) * c.dor * 7, H = (ACIMA + ABAIXO) * z, desce = some * (def.altura || 210) * z;
+  if (claro > 0.01 || alfa < 0.99) {
+    const s = R.esc; if (!tela) { tela = criarTela(MEIA * 2 * s * 1.05, (ACIMA + ABAIXO) * s * 1.05); ctx = tela.getContext('2d'); } const kx = tela.width / (MEIA * 2), ky = tela.height / (ACIMA + ABAIXO);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, tela.width, tela.height); ctx.setTransform(kx, 0, 0, ky, MEIA * kx, ACIMA * ky); corpo(ctx, c, def);
+    if (claro > 0.01) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-atop'; ctx.globalAlpha = claro; ctx.fillStyle = '#FFF4F0'; ctx.fillRect(0, 0, tela.width, tela.height); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    g.save(); if (some > 0) recorte(g, e.x, pe, H); g.globalAlpha = Math.max(0, alfa); g.drawImage(tela, ox - MEIA * z, oy - ACIMA * z + desce, MEIA * 2 * z, H); g.restore();
+  } else { g.save(); if (some > 0) recorte(g, e.x, pe, H); g.translate(ox, oy + desce); g.scale(z, z); corpo(g, c, def); g.restore(); }
+  g.globalAlpha = 1; if (some > 0.02) buraco(g, e.x, pe, rs, t, def, some); desenharParticulas(g, t, 0);
+}
+function recorte(g, x, pe, H) { g.beginPath(); g.rect(x - 300, pe - H - 260, 600, H + 266); g.clip(); }
+function buraco(g, x, y, r, t, def, some) { // terra ou água remexida onde ele afunda
+  const m = limitar((some - 0.7) / 0.3, 0, 1), L = Math.max(r, def.cx._ ? (def.cx._[2] - def.cx._[0]) * 0.5 : 0), q = (L * (0.72 + 0.36 * some) * (1 - m) + r * 0.95 * m) * (1 + Math.sin(t * 16) * 0.03), A = def.agua, cores = A ? AGUA : TERRA; for (let i = 0; i < 3; i++) { g.globalAlpha = A ? 0.92 : 1; g.fillStyle = cores[i]; g.beginPath(); g.ellipse(x, y + 4 - i * 2, q * (1 - i * 0.16), Math.min(q * 0.3, r * 0.5) * (1 - i * 0.2), 0, 0, TAU); g.fill(); }
+  g.globalAlpha = 1; g.strokeStyle = cores[3]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 3 + i * TAU / 3, u = q * (0.55 + i * 0.16); g.moveTo(x + Math.cos(a) * u, y + Math.sin(a) * u * 0.3); g.ellipse(x, y, u, u * 0.3, 0, a, a + 1.5); } g.stroke();
+  if (!A) { g.fillStyle = cores[3]; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.3, p = q * (0.95 + 0.1 * Math.sin(t * 13 + i * 2)), X = x + Math.cos(a) * p, Y = y + Math.sin(a) * p * 0.3 - Math.abs(Math.sin(t * 9 + i)) * 7; g.moveTo(X - 6, Y + 4); g.lineTo(X, Y - 7); g.lineTo(X + 7, Y + 3); g.closePath(); } g.fill(); }
+}
+const AGUA = ['#120C2E', '#14506E', '#2A8FA8', '#C9FFF2'], TERRA = ['#120C2E', '#4A3626', '#7E5E38', '#E8CF9A'];
+function anelPreparo(g, x, y, r, cor, t, prog) { const q = r * (1.06 + 0.05 * Math.sin(t * 15)); g.beginPath(); for (let i = 0; i < 36; i++) { const a = i * TAU / 36 + t * 0.8, u = i & 1 ? q * 0.86 : q * 1.08; g.lineTo(x + Math.cos(a) * u, y + Math.sin(a) * u * 0.36); } g.closePath(); g.fillStyle = cor; g.globalAlpha = 0.14 + 0.2 * prog; g.fill(); g.globalAlpha = 0.95; g.strokeStyle = cor; g.lineWidth = 2.6; g.stroke(); g.globalAlpha = 1; }
+export function topoChefe(e) { const d = DEFS[e.tipo]; return d ? e.y - (e.alt > 0 ? e.alt : 0) + ((d.cx._ || [0, -150])[1]) * e.r / d.r * (1 - (d.enterra ? Math.min(1, e.oculto || 0) : 0)) : e.y - e.r * 2; }
+
+// --- Parado, para carimbos e códex -------------------------------------------------
+const PARADO = novoContexto(); PARADO.boca = 0.12; PARADO.t = 0.6; PARADO.resp = 0.2;
+// Desenha a pose neutra em vetor, na transformação atual de g, sem usar o cache da luta.
+export function desenharParado(g, id, traco = TRACO, furia = false) { const def = DEFS[id]; if (!def) return; const antes = R.vetor; R.vetor = new Pincel(g, traco); R.g = g; R.def = def; R.modo = 1; R.o.f = PARADO.f = furia ? 1 : 0; PARADO.ft = PARADO.f; R.o.q = PARADO.q = 0; g.save(); def.pose(R, PARADO); g.restore(); R.vetor = antes; }

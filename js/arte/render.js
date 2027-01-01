@@ -8,6 +8,9 @@ import { paletaDaArea, TOPO, BASE, LAMPADAS, ABERTO, construirArena, construirAb
 import { desenharCacador, desenharCacadorVivo, silhueta, limparSilhuetas, VESTES } from './cacador.js';
 import { ArteInimigos } from './inimigos.js';
 import { ArteEfeitos } from './efeitos.js';
+import { desenharNevoa, desenharNevasca, desenharTempestade } from './mundo3.js';
+import { desenharAura, desenharRastro, limparRastro } from './cosmeticos.js';
+import { desenharCena } from './cena.js';
 import { CenaTitulo } from './titulo.js';
 
 const N_RASTRO = 7;
@@ -16,7 +19,7 @@ export class Render {
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.t = 0; this.jogoVisto = null;
     this.bichos = new ArteInimigos(); this.fx = new ArteEfeitos(); this.cena = new CenaTitulo();
     this.rastro = new Float32Array(N_RASTRO * 4); this.iRastro = 0; this.rastroT = 0; this.andar = 0; this.luz = 0;
-    this.qualidade = 1; this.lentidao = 0; this.tremor = 1; this.reduzido = false;
+    this.clima = 0; this.modo = ''; this.zoom = 0; this.qualidade = 1; this.lentidao = 0; this.tremor = 1; this.reduzido = false;
     this.est = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0 };
     this.redimensionar();
   }
@@ -40,10 +43,13 @@ export class Render {
     if (!j) { this.jogoVisto = null; this.cena.desenhar(g, W, H, dt, this.dpr); return; }
     this.cenario(j.andar.area, j.andar.intensidade || 0);
     const e = this.esc, p = j.jogador, vw = W / e, vh = H / e, cam = j.vista; definirJanela(j, vw, vh); // a câmera anda na lógica (js/camera.js)
-    if (this.jogoVisto !== j) { this.jogoVisto = j; this.rastro.fill(0); }
+    if (this.jogoVisto !== j) { this.jogoVisto = j; this.rastro.fill(0); limparRastro(); this.clima = this.zoom = 0; }
     const forca = this.tremor * j.tremor * j.tremor * 11, cx = cam.x + Math.sin(t * 71) * forca, cy = cam.y + Math.cos(t * 83) * forca;
+    // Vitória sobre o chefe: a imagem se aproxima de leve do lugar da queda. Só no desenho; a câmera da lógica não muda.
+    const cena = j.cena, vence = cena?.tipo === 'vitoria' && !this.reduzido, alvoZ = vence ? 0.09 * Math.min(1, cena.t / 0.35, Math.max(0, (cena.dur - cena.t) / 0.4)) : 0; this.zoom += (alvoZ - this.zoom) * Math.min(1, dt * 9); if (this.zoom < 0.001) this.zoom = 0;
+    const ze = e * (1 + this.zoom), fx0 = cena ? limitar(cena.x ?? cx + vw / 2, cx, cx + vw) : cx + vw / 2, fy0 = cena ? limitar(cena.y ?? cy + vh / 2, cy, cy + vh) : cy + vh / 2;
     // piso em cache
-    g.fillStyle = this.pal.vazio; g.fillRect(0, 0, W, H); g.setTransform(e, 0, 0, e, -cx * e, -cy * e);
+    g.fillStyle = this.pal.vazio; g.fillRect(0, 0, W, H); g.setTransform(ze, 0, 0, ze, (fx0 - cx) * e - fx0 * ze, (fy0 - cy) * e - fy0 * ze);
     const s = this.escArena, x0 = Math.max(0, cx), y0 = Math.max(-TOPO, cy), x1 = Math.min(ARENA.w, cx + vw), y1 = Math.min(ARENA.h + BASE, cy + vh);
     if (x1 > x0 && y1 > y0) g.drawImage(this.arena, x0 * s, (y0 + TOPO) * s, (x1 - x0) * s, (y1 - y0) * s, x0, y0, x1 - x0, y1 - y0);
     this.luz += ((j.andar.escadaAberta ? 1 : 0) - this.luz) * Math.min(1, dt * 4);
@@ -53,9 +59,15 @@ export class Render {
 
     const fx = this.fx;
     if (!this.reduzido) desenharAr(g, this.pal.nome, cx, cy, vw, vh, t, 1 + 0.25 * Math.min(2, j.andar.intensidade || 0));
+    // clima: fica no piso, abaixo de tudo que se precisa ler
+    const A = j.andar, ev = j.evento, temp = ev?.tipo === 'tempestade' && ev.estado === 'ativo'; if (temp) this.modo = ev.modo; this.clima += ((temp ? 1 : 0) - this.clima) * Math.min(1, dt * 2.5);
+    if (this.clima > 0.02) desenharTempestade(fx, g, this.modo, this.clima, cx, cy, vw, vh, t);
+    if (A.nevoa > 0.01) desenharNevoa(g, A.nevoa, p.x, p.y, cx, cy, vw, vh, t, this.reduzido);
+    if (A.nevasca) desenharNevasca(fx, g, A.nevasca, cx, cy, vw, vh, t);
+    if (j.save.equipado?.aura && j.fim !== 'morte') desenharAura(g, j.save.equipado.aura, p.x, p.y + 13, t, 1.5); // cosmético: sob todo aviso e perigo
     // ordem: zonas do jogador, perigos e avisos no chão; criaturas; magias no ar; traço dos avisos; caçador; tiros inimigos
-    fx.zonas(g, j.zonas, t); if (j.evento) desenharEvento(fx, g, j.evento, t); fx.zonas(g, j.zonas, t, 1); fx.telegraphs(g, j.telegraphs, t); desenharOndas(g, j.zonas, t, fx.daltonico); fx.gemas(g, j.gemas, t);
-    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh); fx.zonas(g, j.zonas, t, 2); fx.clones(g, j.zonas, t, j.patrono.id); desenharAltos3(fx, g, j.zonas, t);
+    fx.zonas(g, j.zonas, t); if (j.evento) desenharEvento(fx, g, j.evento, t, A.area.id, A.area.cores?.brilho); fx.zonas(g, j.zonas, t, 1); fx.telegraphs(g, j.telegraphs, t); desenharOndas(g, j.zonas, t, fx.daltonico); fx.gemas(g, j.gemas, t);
+    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh, A.nevoa || 0, p.x, p.y); fx.zonas(g, j.zonas, t, 2); fx.clones(g, j.zonas, t, j.patrono.id); desenharAltos3(fx, g, j.zonas, t);
     fx.projeteis(g, j.projeteis, t); fx.efeitos(g, j.efeitos); fx.particulas(g, j.particulas); fx.contornos(g, j.telegraphs, t);
     this.chao(g, j, p, t); this.cacador(g, j, p, dt); fx.projInimigos(g, j.projInimigos, t); fx.textos(g, j.textos, p.x, p.y - 15);
 
@@ -65,6 +77,7 @@ export class Render {
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
     const baixa = p.vida / p.vidaMax < 0.3 && !j.fim ? (this.reduzido ? 0.2 : 0.24 + Math.sin(t * 5) * 0.1) : 0, al = j.fim === 'morte' ? 0.8 : Math.max(baixa, p.flash * (this.reduzido ? 0.8 : 3));
     if (al > 0.01) { g.globalAlpha = Math.min(1, al); g.drawImage(this.vinheta, 0, 0, W, H); g.globalAlpha = 1; }
+    if (j.cena) { desenharCena(g, j, W, H, this.dpr, this.reduzido); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; }
     if (j.transicao > 0 || j.subindo) this.cortina(g, W, H, j.subindo ? j.transicao / 0.45 : 1 - j.transicao / 0.45);
     if (joy?.ativo) this.joystick(g, joy, j.patrono.id);
   }
@@ -82,6 +95,7 @@ export class Render {
   cacador(g, j, p, dt) {
     const id = j.patrono.id, E = this.est, R = this.rastro; // rastro: x,y,olhar,vida
     if (p.dashT > 0) { this.rastroT -= dt; if (this.rastroT <= 0) { this.rastroT = 0.022; const i = this.iRastro = (this.iRastro + 1) % N_RASTRO; R[i * 4] = p.x; R[i * 4 + 1] = p.y; R[i * 4 + 2] = p.olhar; R[i * 4 + 3] = 1; } } else this.rastroT = 0;
+    if (j.save.equipado?.rastro) desenharRastro(g, j.save.equipado.rastro, p, dt, this.t, this.reduzido);
     const sil = silhueta(id, this.esc);
     for (let i = 0; i < N_RASTRO; i++) { const a = R[i * 4 + 3]; if (a <= 0) continue; R[i * 4 + 3] = a - dt * 3.4; g.save(); g.translate(R[i * 4], R[i * 4 + 1]); g.scale(R[i * 4 + 2], 1); g.globalAlpha = a * 0.42; g.drawImage(sil, -35, 13 - 78, 70, 84); g.restore(); }
     const v = Math.hypot(p.vx, p.vy); this.andar += (Math.min(1, v / 150) - this.andar) * Math.min(1, dt * 12);
@@ -104,8 +118,12 @@ export class Render {
   // Elite e chefe fora da tela: seta pequena na borda, abaixo do HUD e acima do polegar.
   perigosFora(g, j, cx, cy, vw, vh, t) {
     const P = j.inimigos, u = this.dpr / this.esc, x0 = cx + 22, x1 = cx + vw - 22, y0 = cy + 150 * u, y1 = cy + vh - 60 * u; let n = 0;
+    for (let i = 0; i < P.n; i++) { // Mensageiro da Torre: seta dourada maior, com brilho, à parte das outras
+      const e = P.itens[i]; if (!e.vivo || !e.raro || pontoNaTela(j, e.x, e.y, 0)) continue; const x = limitar(e.x, x0 + 14, x1 - 14), y = limitar(e.y, y0 + 14, y1 - 14), r = 19 + Math.sin(t * 8) * 1.6;
+      g.save(); g.translate(x, y); g.save(); g.rotate(t * 1.5); g.globalAlpha = 0.9; const a = 31 + Math.sin(t * 8) * 3, c = this.bichos.raios; g.drawImage(c, -a, -a, a * 2, a * 2); g.restore(); g.rotate(Math.atan2(e.y - y, e.x - x)); g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.35, -r * 0.85); g.lineTo(-r * 0.1, 0); g.lineTo(-r * 0.35, r * 0.85); g.closePath(); g.lineJoin = 'round'; g.strokeStyle = '#4A2A08'; g.lineWidth = 6; g.stroke(); g.fillStyle = '#FFD76B'; g.fill(); g.strokeStyle = '#FFFBE0'; g.lineWidth = 1.8; g.stroke(); losango(g, -r * 0.72, 0, 4.5); g.fillStyle = '#FFFBE0'; g.fill(); g.restore();
+    }
     for (let i = 0; i < P.n && n < 6; i++) {
-      const e = P.itens[i]; if (!e.vivo || !(e.chefe || e.elite) || e.encanto > 0 || pontoNaTela(j, e.x, e.y, 0)) continue; n++;
+      const e = P.itens[i]; if (!e.vivo || e.raro || !(e.chefe || e.elite) || e.encanto > 0 || pontoNaTela(j, e.x, e.y, 0)) continue; n++;
       const x = limitar(e.x, x0, x1), y = limitar(e.y, y0, y1), a = Math.atan2(e.y - y, e.x - x), r = (e.chefe ? 17 : 12) + Math.sin(t * 5) * 0.8;
       g.save(); g.translate(x, y); g.rotate(a); g.globalAlpha = e.chefe ? 0.92 : 0.78; g.beginPath(); g.moveTo(r, 0); g.lineTo(-r * 0.7, -r * 0.78); g.lineTo(-r * 0.3, 0); g.lineTo(-r * 0.7, r * 0.78); g.closePath();
       g.lineJoin = 'round'; g.strokeStyle = '#0B0820'; g.lineWidth = 5; g.stroke(); g.fillStyle = e.chefe ? '#FF6B5E' : '#E8B84B'; g.fill(); g.restore();
