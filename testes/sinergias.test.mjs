@@ -6,8 +6,8 @@ const semTabela = (f) => { const t = SINERGIAS.splice(0); try { return f(); } fi
 const par = (id, s, o) => [medir(id, s, o), semTabela(() => medir(id, s, o))];
 const ganho = { // id → [magia, medida que tem de crescer, quanto]
   fragmentacao: ['dardo', (M) => M.formas.fragmento ?? 0], cacada: ['dardo', (M) => M.danoEvento, 1.25], trilhaFogo: ['teia', (M) => M.dps], estilhacoGelo: ['nova', (M) => M.status['gelo@1'] ?? 0, 1.3], colapso: ['teia', (M) => M.efeitos.explosao ?? 0],
-  banquete: ['nova', (M) => M.curas, 1.3], ressonancia: ['dardo', (M) => M.danoEvento, 1.25], constelacao: ['dardo', (M) => M.acertos], carrasco: ['dreno', (M) => M.efeitos.execucao ?? 0, 1.2], idaEVolta: ['espinhos', (M) => M.dano, 1.1], olhoFuracao: ['dardo', (M) => M.rajada, 1.2],
-  delirio: ['nova', (M) => M.status['sono@1.8'] + M.status['discordia@2.6'], 1.3], inverno: ['circulo', (M) => M.status['gelo@1'] ?? 0, 1.3], fogueira: ['teia', (M) => M.dps, 1.5], ritmo: ['dardo', (M) => M.forja, 1.3], pira: ['nova', (M) => M.dps], ressaca: ['nova', (M) => M.dano, 1.05],
+  banquete: ['nova', (M) => M.curas, 1.3], ecoPleno: ['dardo', (M) => M.danoEvento, 1.25], constelacao: ['dardo', (M) => M.acertos], carrasco: ['dreno', (M) => M.efeitos.execucao ?? 0, 1.2], idaEVolta: ['espinhos', (M) => M.dano, 1.1], olhoFuracao: ['dardo', (M) => M.rajada, 1.2],
+  delirio: ['nova', (M) => M.status['sono@1.8'] + M.status['discordia@2.6'], 1.3], inverno: ['circulo', (M) => M.status['gelo@1'] ?? 0, 1.3], fogueira: ['teia', (M) => M.dps, 1.5], ritmo: ['dardo', (M) => M.forja, 1.3], pira: ['nova', (M) => M.dps], ressaca: ['nova', (M) => M.dano, 1.05], ceifa: ['dardo', (M) => M.colhido, 1.2], vidro: ['nova', (M) => M.status['marca*1.4'] ?? 0],
 };
 test('pelo menos 10 sinergias, de pares únicos e com texto', () => {
   assert.ok(SINERGIAS.length >= 10); assert.equal(new Set(SINERGIAS.map((s) => [...s.runas].sort().join())).size, SINERGIAS.length); assert.equal(new Set(SINERGIAS.map((s) => s.nome)).size, SINERGIAS.length);
@@ -60,10 +60,30 @@ test('escudo: projétil de frente morre nele sem dano; pelas costas ou com Perfu
   const tiro = (slots, ang) => { const { j } = montar('dardo', slots), e = alvo(j, 450, 600, 1e5); e.escudoAng = ang; let some = false, teve = false; rodar(j, 0.45, () => { teve ||= j.projeteis.n > 0; some ||= teve && j.projeteis.n === 0; }); return { dano: 1e5 - e.vida, some }; };
   const frente = tiro([], Math.PI / 2); assert.equal(frente.dano, 0); assert.ok(frente.some); assert.ok(tiro([], -Math.PI / 2).dano > 0); assert.ok(tiro(['perfurar'], Math.PI / 2).dano > 0); assert.equal(tiro(['ricochete', 'dividir'], Math.PI / 2).dano, 0);
 });
-test('toda magia inicial vence um Hoplita de verdade em até 12 s, sem runas (ou o encanta)', () => {
-  for (const { magia } of Object.values(PATROCINADORES)) for (const dist of [150, 260]) {
-    const { j } = montar(magia, []), e = criarInimigo(j, 'hoplita', 450, 750 - dist); e.nasce = 0; let t = 0, encantado = false;
+// Vários sorteios: uma semente só muda de resultado quando qualquer coisa antes dela passa a gastar mais números (foi o que as 12 áreas fizeram).
+test('toda magia inicial vence um Hoplita de verdade em até 12 s, sem runas (ou o encanta), em 24 sorteios', () => {
+  for (const { magia } of Object.values(PATROCINADORES)) for (const dist of [150, 260]) for (let semente = 1; semente <= 24; semente++) {
+    const { j } = montar(magia, [], semente), e = criarInimigo(j, 'hoplita', 450, 750 - dist); e.nasce = 0; let t = 0, encantado = false;
     for (; t < 12 && e.vivo && !encantado; t += 1 / 60) { j.jogador.invT = 9; j.grade.montar(j.inimigos); atualizarInimigos(j, 1 / 60); rodar(j, 1 / 120); encantado = e.encanto > 0; }
-    assert.ok(!e.vivo || encantado, `${magia} a ${dist}px`);
+    assert.ok(!e.vivo || encantado, `${magia} a ${dist}px, semente ${semente}`);
   }
+});
+test('Espelhos: com o inimigo colado no caçador, o clone nasce perto o bastante para feri-lo', () => {
+  for (let s = 1; s <= 12; s++) { const { j } = montar('espelhos', [], s), e = alvo(j, 450, 725, 1e5); rodar(j, 3.2); assert.ok(e.vida < 1e5, `semente ${s}`); }
+});
+// --- Runas da rodada 3 ---
+const golpes = (slots, prep = () => {}, seg = 4, id = 'dardo') => { const { j } = montar(id, slots), e = alvo(j, 450, 650, 1e6); prep(j, e); const d = [], f = j.ferir; j.ferir = function (a, x, o) { d.push({ a, x, pulso: !!o?.pulso }); return f.call(this, a, x, o); }; rodar(j, seg); return { d, e, j }; };
+test('Ressonância: o pulso sai no 4º acerto no mesmo inimigo, fere o vizinho e não se realimenta', () => {
+  let viz; const { d, e } = golpes(['ressonancia'], (j) => { viz = alvo(j, 450, 600, 1e6); }); const meus = d.filter((g) => g.a === e), i = meus.findIndex((g) => g.pulso);
+  assert.equal(i, 4, 'quatro golpes e então o pulso'); assert.ok(d.some((g) => g.a === viz && g.pulso)); const n = meus.filter((g) => !g.pulso).length; assert.equal(meus.filter((g) => g.pulso).length, Math.floor(n / 4));
+});
+test('Fratura: o segundo golpe tira 20% a mais; repetida rende menos; Vidro Partido dobra no gelo', () => {
+  const perda = (slots) => { const { j, m } = montar('dardo', slots), e = alvo(j, 450, 650, 1e6); const v = []; let u = e.vida; rodar(j, 1.6, () => { if (e.vida < u) { v.push(u - e.vida); u = e.vida; } }); return v; };
+  const [a, b] = perda(['fratura']); assert.ok(Math.abs(b / a - 1.2) < 1e-6, `${b / a}`); const [c, d] = perda(['fratura', 'fratura']); assert.ok(Math.abs(d / c - 1.32) < 1e-6, `${d / c}`);
+  const { j } = montar('dardo', ['fratura', 'congelar']), e = alvo(j, 450, 650, 1e6); j.rng = Object.assign(() => 0, { entre: (x) => x, int: (x) => x, item: (l) => l[0] }); rodar(j, 1); assert.ok(Math.abs(e.marcaMult - 1.4) < 1e-6);
+});
+test('Ímpeto: só o golpe em vida cheia é mais forte', () => { const { d } = golpes(['impeto']), base = golpes([]).d[0].x; assert.ok(d[0].x > base * 1.5); assert.equal(d[1].x, base); });
+test('Colheita: XP extra em parte das mortes, nunca de cria sem XP', () => {
+  const colher = (xp, id = ['colheita']) => { const { j } = montar('dardo', id); let n = 0; j.soltar = (x, y, t, v) => { if (v > 0) n++; }; rodar(j, 40, () => { if (!j.inimigos.n) alvo(j, 450, 650, 1).xp = xp; }); return [n - (xp > 0 ? j.abates : 0), j.abates]; };
+  const [extra, mortes] = colher(2); assert.ok(extra > mortes * 0.2 && extra < mortes * 0.6, `${extra}/${mortes}`); assert.equal(colher(0)[0], 0); assert.equal(colher(2, [])[0], 0);
 });

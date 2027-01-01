@@ -4,7 +4,7 @@ import { MAGIAS } from './dados/magias.js';
 import { marcarVisiveis, pontoNaTela, prenderNaTela } from './camera.js';
 import { ARENA } from './config.js';
 import { TAU, Pool, dist2, limitar } from './util.js';
-import { compilar, CONTINUAS, LIMIAR_EXECUCAO, ROUBO, disparosAteSobrecarga, acertosPorForja, degrausForja, satelites } from './runas.js';
+import { compilar, CONTINUAS, LIMIAR_EXECUCAO, ROUBO, MARCA_FRATURA, BONUS_IMPETO, ACERTOS_PULSO, disparosAteSobrecarga, acertosPorForja, degrausForja, satelites } from './runas.js';
 import { curar } from './jogador.js'; // N3
 import { bloqueia } from './inimigos.js';
 
@@ -22,7 +22,7 @@ const chance = (n, p) => 1 - Math.pow(1 - p, n);
 export function recompilar(j, m) {
   m.spec = compilar(m.def, m.slots, { nivel: m.nivel });
   for (const f of m.spec.fases) { // objetos de origem prontos: nada é alocado por acerto
-    f.origem = { magia: m, fase: f.i }; f.origemAura = { magia: m, fase: f.i, aura: true }; f.origemClone = { magia: m, fase: f.i, clone: true };
+    f.origem = { magia: m, fase: f.i }; f.origemAura = { magia: m, fase: f.i, aura: true }; f.origemClone = { magia: m, fase: f.i, clone: true }; f.origemPulso = { magia: m, fase: f.i, pulso: true };
     f.chancePrisao = chance(f.prisao, 0.28); f.chanceIlusao = chance(f.ilusao, 0.22);
     f.lentoF = Math.pow(0.55, f.atraso);
     prepararRunas(m, f);
@@ -35,9 +35,10 @@ function prepararRunas(m, f) {
   f.fundo = f.fura && !FURA_NATIVA.has(f.forma) ? 1 + 0.2 * f.fura : 1;
   f.chanceGelo = chance(f.congelar, 0.2); f.chanceSono = Math.min(0.6, chance(f.pesadelo, 0.16) * dobro); f.chanceCaos = Math.min(0.6, chance(f.caos, 0.16) * dobro);
   f.limiar = f.execucao ? LIMIAR_EXECUCAO(f.execucao) * (sin.carrasco ? 2 : 1) : 0;
+  f.chanceColheita = chance(f.colheita, 0.3);
   f.tiros = 0; f.sobre = false; f.sobreT = 0; f.sobreN = disparosAteSobrecarga(m.def); f.sobreMult = 1 + 0.22 * f.sobreN * f.sobrecarga;
   f.copias = Math.min(3, f.vezes.espelho ?? 0); f.nSat = f.orbitar ? satelites(f, sin) : 0; f.continua = f.i === 0 && !!MANTER[f.forma]; f.semCopia = f.continua;
-  f.hx = f.hy = f.hid = f.hn = 0; f.marcaT = f.corI = f.satT = f.pocoT = f.ondaT = f.garraT = f.voltaT = f.espT = f.evT = f.rasT = f.geloT = f.sonoT = f.caosT = f.presoT = f.ilusaoT = 0;
+  f.hx = f.hy = f.hid = f.hn = 0; f.marcaT = f.corI = f.satT = f.pocoT = f.ondaT = f.garraT = f.voltaT = f.espT = f.evT = f.rasT = f.geloT = f.sonoT = f.caosT = f.presoT = f.ilusaoT = f.colheT = 0;
   f.adiado = !!(f.cores.length || f.aoAcertar || f.rastro);
 }
 
@@ -81,14 +82,16 @@ function faiscaEscudo(j, e) {
 // Runas que criam coisas no mundo só marcam o impacto aqui; aposImpacto as resolve no fim do quadro, sem recursão.
 function golpear(j, e, dano, f, dx, dy, peso = 1, origem = f.origem) {
   const m = origem.magia, x = j._exec, E = m.estado, antes = e.vida, ex = e.x, ey = e.y; if (!x.emProjetil) dano *= f.fundo;
+  if (f.impeto && e.vida >= e.vidaMax) { dano += Math.max(DANO_MIN_EVENTO * j.escalaNivel(), dano) * BONUS_IMPETO(f.impeto); j.efeito('impacto', ex, ey, e.r + 16, 0.24, '#FF8350'); } // piso: magia de tique fraco também sente
   if (!x.emProjetil && escudado(e, f, dx, dy)) { dano *= BLOQUEIO; j.efeito('impacto', e.x + Math.cos(e.escudoAng) * e.r, e.y + Math.sin(e.escudoAng) * e.r, 14, 0.15, '#F5EFE0'); }
   if (f.execucao && e.chefe && e.vida < e.vidaMax * 0.3) dano *= 1 + 0.35 * f.execucao;
   let morreu = j.ferir(e, dano, origem);
-  if (!morreu && f.limiar && e.vivo && !e.chefe && e.vida > 0 && e.vida < e.vidaMax * (e.elite ? f.limiar * 0.5 : f.limiar)) { morreu = j.ferir(e, e.vida * 4, origem); if (morreu) j.efeito('execucao', ex, ey, 30 + e.r, 0.35, '#FF7A7A'); }
+  if (!morreu && f.limiar && e.vivo && !e.chefe && e.vida > 0 && e.vida < e.vidaMax * (e.elite ? f.limiar * 0.5 : f.limiar)) { morreu = j.ferir(e, e.vida * 4, origem); if (morreu) { j.efeito('execucao', ex, ey, 30 + e.r, 0.35, '#FF7A7A'); if (m.spec.sin.ceifa) colher(j, e, ex, ey, 2); } }
   if (f.vampirismo) roubarVida(j, x, E, (antes - Math.max(0, e.vida)) * ROUBO(f.vampirismo), m.spec.sin.banquete);
   if (f.forja && E.forja < degrausForja(f.forja) && (E.brasa += Math.max(0.5, peso)) >= acertosPorForja(E.forja, f.forja, m.spec.sin)) { E.brasa = 0; E.forja++; j.efeito('forja', j.jogador.x, j.jogador.y, 26 + E.forja, 0.4, '#FF9A4D'); }
   if (f.adiado && !x.semMarca && !(f.hn && f.hdir)) { f.hx = ex; f.hy = ey; f.hid = e.id; f.hdir = !x.emProjetil; } // impacto direto tem preferência sobre o de projétil
   if (!x.semMarca) f.hn++;
+  if (f.ressonancia) ressoar(j, m, f, e, ex, ey, dano);
   if (f.tormenta && E.raioT <= 0) { E.raioT = 0.55 / f.tormenta; raioNoAlvo(j, m, f, ex, ey); }
   if (f.ilusao && !x.semIlusao && sorte(j, f, 'ilusaoT', f.chanceIlusao * peso)) soltarIlusao(j, m, f, ex, ey);
   if (morreu || !e.vivo) return;
@@ -100,8 +103,20 @@ function golpear(j, e, dano, f, dx, dy, peso = 1, origem = f.origem) {
   if (f.caos && sorte(j, f, 'caosT', f.chanceCaos * peso)) { const a = e.discordia > 0 ? vizinhoSem(j, e, 'discordia') : e; if (a) { j.aplicar(a, 'discordia', 2.6, o); j.efeito('caos', a.x, a.y, a.r + 12, 0.5, '#F2CF6B'); } }
   if (f.queimadura) { o.dps = (4 + danoDe(j, m, f) * 0.22) * f.queimadura * (sin.fogueira && (e.preso > 0 || e.teia > 0) ? 2 : 1); j.aplicar(e, 'queima', 3, o); }
   if (f.atraso) { o.f = e.lento > 0 && e.lentoF < f.lentoF - 0.01 ? Math.max(0.18, e.lentoF * 0.6) : f.lentoF; j.aplicar(e, 'lento', 1.6, o); /* soma com lentidões alheias */ }
+  if (f.fratura) { o.mult = 1 + MARCA_FRATURA(f.fratura) * (sin.vidro && e.gelo > 0 ? 2 : 1); j.aplicar(e, 'marca', 3, o); o.mult = 1; }
   if (f.vendaval) j.empurrar(e, dx, dy, 190 * f.vendaval * Math.max(0.45, peso));
 }
+// Ressonância: cada inimigo guarda quantos acertos levou de cada magia; no 4º, um pulso fere quem está em volta (e ele).
+// O pulso é dano simples: não conta acertos nem aplica runas, para não se realimentar.
+const PULSO_R = 78, PULSO_FORCA = 1.4;
+function ressoar(j, m, f, e, px, py, dano) {
+  const C = e.acertosDe ??= [0, 0, 0, 0], i = Math.max(0, j.magias.indexOf(m)); if (e.acertosId !== e.id) { e.acertosId = e.id; C.fill(0); } // inimigo reciclado do pool
+  C[i] = (C[i] ?? 0) + 1; if (C[i] < ACERTOS_PULSO) return; C[i] = 0;
+  const r = PULSO_R * Math.sqrt(areaDe(j, m, f)), d = dano * PULSO_FORCA * f.ressonancia, L = j.inimigosEm(px, py, r, j._exec.b3); j.efeito('nova', px, py, r, 0.3, '#5EE6C4');
+  for (let k = 0; k < L.length; k++) if (tocavel(L[k])) j.ferir(L[k], d, f.origemPulso);
+}
+// Colheita: XP a mais no chão. Cria sem XP próprio (invocada) não rende, para não virar fazenda.
+function colher(j, e, px, py, vezes = 1) { if (!(e.xp > 0)) return; j.soltar(px - 8, py + 4, 'xp', e.xp * vezes); j.efeito('impacto', px, py, 20, 0.3, '#D8E04A'); }
 // Runas de chance: além do sorteio, um acerto é garantido se a runa ficou AZAR segundos sem agir (magias lentas também mostram o efeito).
 const AZAR = 2.6;
 function sorte(j, f, campo, p) { if (j.rng() >= p && f[campo] > 0) return false; f[campo] = AZAR; return true; }
@@ -166,6 +181,7 @@ function lancar(j, x, m, f, px, py, id = 0) {
 export function magiaMatou(j, e, origem) {
   const m = origem.magia, f = m.spec?.fases[origem.fase]; if (!f) return;
   const x = execucao(j), g = f.aoMatar && m.spec.fases[f.aoMatar.fase]; if (g) lancar(j, x, m, g, e.x, e.y, e.id);
+  if (f.colheita && sorte(j, f, 'colheT', f.chanceColheita)) colher(j, e, e.x, e.y);
   if (f.cinzas) { const o = x.opc; o.dano = (2 + danoDe(j, m, f) * 0.14) * f.cinzas; o.tique = 0.4; o.empurra = 0; o.magia = m; o.fase = f.i; if (x.cinzas < TETO.cinzas && j.zona('cinza', e.x, e.y, 34, m.spec.sin.pira ? 4 : 2.6, '#FFB067', o)) x.cinzas++; }
   if (f.drenar || (f.i === 0 && f.forma === 'dreno')) curarPorMorte(j, (f.forma === 'dreno' && f.i === 0 ? 1.5 : 0) + 1.2 * f.drenar * (m.spec.sin.banquete ? 1.5 : 1)); // N3
 }
@@ -257,8 +273,9 @@ const LANCAR = {
   clone(j, x, m, f) {
     const b = m.def.base, p = j.jogador, alvo = j.maisProximo(p.x, p.y, 420); if (!alvo) return false;
     const ang = Math.atan2(alvo.y - p.y, alvo.x - p.x); let saiu = false;
+    const teto = Math.max(40, Math.hypot(alvo.x - p.x, alvo.y - p.y)); // nunca além do alvo: com ele colado no caçador, o clone explodiria longe dos dois
     for (let k = 0; k < f.qtd; k++) {
-      const a = ang + (k % 2 ? -1 : 1) * (k ? 0.5 + k * 0.35 : 0) + (j.rng() - 0.5) * 0.5, d = b.alcance * j.rng.entre(0.8, 1.15);
+      const a = ang + (k % 2 ? -1 : 1) * (k ? 0.5 + k * 0.35 : 0) + (j.rng() - 0.5) * 0.5, d = Math.min(teto, b.alcance * j.rng.entre(0.8, 1.15));
       const z = criarClone(j, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { dano: danoDe(j, m, f), dur: b.dur, magia: m, fase: f.i }); if (!z) break;
       saiu = true; if (f.rastro) largarRastro(j, x, m, f, z.x, z.y, 40 * areaDe(j, m, f), 2);
     }
@@ -721,7 +738,7 @@ function aposImpacto(j, x, m, dt) {
   const F = m.spec.fases, E = m.estado, sin = m.spec.sin, p = j.jogador;
   for (let i = 0; i < F.length; i++) {
     const f = F[i]; if (!f.adiado) continue;
-    f.marcaT -= dt; f.evT -= dt; f.rasT -= dt; f.satT -= dt; f.pocoT -= dt; f.ondaT -= dt; f.garraT -= dt; f.voltaT -= dt; f.espT -= dt; f.geloT -= dt; f.sonoT -= dt; f.caosT -= dt; f.presoT -= dt; f.ilusaoT -= dt;
+    f.marcaT -= dt; f.evT -= dt; f.rasT -= dt; f.satT -= dt; f.pocoT -= dt; f.ondaT -= dt; f.garraT -= dt; f.voltaT -= dt; f.espT -= dt; f.geloT -= dt; f.sonoT -= dt; f.caosT -= dt; f.presoT -= dt; f.ilusaoT -= dt; f.colheT -= dt;
     if (f.continua) {
       if (f.sobrecarga) { f.sobreT += dt; const s = f.sobreT % 3 < 0.8; if (s && !f.sobre) j.efeito('sobrecarga', p.x, p.y, 34, 0.35, '#FFF27A'); f.sobre = s; f.sobreMult = 1 + f.sobrecarga; }
       if (f.vampirismo && (E.sangueT -= dt) <= 0) { E.sangueT = 1; E.forte = E.sangue; E.sangue = 0; }

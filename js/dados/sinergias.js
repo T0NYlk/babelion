@@ -7,7 +7,7 @@ export const SINERGIAS = [
   { id: 'estilhacoGelo', nome: 'Estilhaço de Gelo', runas: ['congelar', 'explodir'], desc: 'Explosões congelam quase todos que alcançam.' },
   { id: 'colapso', nome: 'Colapso', runas: ['gravidade', 'explodir'], desc: 'O poço de gravidade implode ao fechar.' },
   { id: 'banquete', nome: 'Banquete', runas: ['vampirismo', 'drenar'], desc: 'Dobra a cura que esta magia pode dar por segundo.' },
-  { id: 'ressonancia', nome: 'Ressonância', runas: ['sobrecarga', 'eco'], desc: 'O eco repete com força total.' },
+  { id: 'ecoPleno', nome: 'Eco Pleno', runas: ['sobrecarga', 'eco'], desc: 'O eco repete com força total.' },
   { id: 'constelacao', nome: 'Constelação', runas: ['orbitar', 'dividir'], desc: 'Mais 2 satélites, e todos giram mais longe.' },
   { id: 'carrasco', nome: 'Carrasco', runas: ['execucao', 'perfurar'], desc: 'Dobra o limite de vida da execução.' },
   { id: 'idaEVolta', nome: 'Ida e Volta', runas: ['retornar', 'espelho'], desc: 'Tudo que volta fere o dobro.' },
@@ -18,4 +18,6 @@ export const SINERGIAS = [
   { id: 'ritmo', nome: 'Ritmo da Forja', runas: ['forja', 'acelerar'], desc: 'A forja precisa de metade dos acertos.' },
   { id: 'pira', nome: 'Pira', runas: ['cinzas', 'queimadura'], desc: 'As brasas duram mais e incendeiam quem pisa.' },
   { id: 'ressaca', nome: 'Ressaca', runas: ['mare', 'vendaval'], desc: 'As ondas ficam maiores e batem o dobro.' },
+  { id: 'ceifa', nome: 'Ceifa', runas: ['colheita', 'execucao'], desc: 'Quem é executado sempre solta XP extra, e em dobro.' },
+  { id: 'vidro', nome: 'Vidro Partido', runas: ['fratura', 'congelar'], desc: 'Em alvos congelados, a marca da fratura vale o dobro.' },
 ];

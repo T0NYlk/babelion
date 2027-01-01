@@ -31,6 +31,11 @@ export const RUNAS = {
   espelho: { id: 'espelho', nome: 'Espelho', cor: '#E3E9FF', raridade: 'comum', tematica: null, evento: false, desc: 'O disparo sai também na direção oposta.' },
   gravidade: { id: 'gravidade', nome: 'Gravidade', cor: '#8F7BFF', raridade: 'comum', tematica: null, evento: false, desc: 'O impacto abre um poço que puxa os inimigos em volta.' },
   execucao: { id: 'execucao', nome: 'Execução', cor: '#FF7A7A', raridade: 'rara', tematica: null, evento: false, desc: 'Inimigos com pouca vida morrem na hora. Chefes feridos sofrem mais.' },
+  // --- Rodada 3: gerais vendidas na loja (entram no sorteio depois de compradas) ---
+  ressonancia: { id: 'ressonancia', nome: 'Ressonância', cor: '#5EE6C4', raridade: 'rara', tematica: null, evento: false, preco: 260, desc: 'A cada 4º acerto no mesmo inimigo, um pulso fere em volta.' },
+  fratura: { id: 'fratura', nome: 'Fratura', cor: '#E8A0B4', raridade: 'comum', tematica: null, evento: false, preco: 180, desc: 'O golpe marca o alvo: ele recebe 20% mais dano por 3 segundos.' },
+  colheita: { id: 'colheita', nome: 'Colheita', cor: '#D8E04A', raridade: 'comum', tematica: null, evento: false, preco: 200, desc: 'Abates com a magia podem soltar XP extra.' },
+  impeto: { id: 'impeto', nome: 'Ímpeto', cor: '#FF8350', raridade: 'rara', tematica: null, evento: false, preco: 240, desc: 'O primeiro golpe em quem está com a vida cheia causa bem mais dano.' },
   // --- Rodada 2: temáticas ---
   reflexo: { id: 'reflexo', nome: 'Reflexo', cor: '#FFD97A', raridade: 'rara', tematica: 'bastet', evento: false, desc: 'O impacto rebate projéteis inimigos próximos e solta uma garra espelhada.' },
   cinzas: { id: 'cinzas', nome: 'Cinzas', cor: '#FFB067', raridade: 'rara', tematica: 'shiva', evento: false, desc: 'Cada morte deixa brasas que ferem inimigos e curam você de perto.' },

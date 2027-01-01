@@ -12,7 +12,7 @@ const REND = [1, 0.6, 0.4], rend = (l, n) => l[Math.min(n, l.length - 1)];
 const contador = (campo) => ({ fase, n }) => { fase[campo] += rend(REND, n); };
 // Efeitos resolvidos em pontos comuns de js/magias.js (golpear, lancar, aposImpacto): valem para qualquer forma.
 export const CONTADORES = ['persegue', 'rastro', 'prisao', 'queimadura', 'vendaval', 'ilusao', 'tormenta', 'atraso', 'drenar', 'crescer',
-  'orbitar', 'retornar', 'congelar', 'vampirismo', 'sobrecarga', 'espelho', 'gravidade', 'execucao', 'reflexo', 'cinzas', 'caos', 'pesadelo', 'forja', 'mare'];
+  'orbitar', 'retornar', 'congelar', 'vampirismo', 'sobrecarga', 'espelho', 'gravidade', 'execucao', 'reflexo', 'cinzas', 'caos', 'pesadelo', 'forja', 'mare', 'ressonancia', 'fratura', 'colheita', 'impeto'];
 // Perfuração nata pertence ao disparo: saltos e fragmentos só levam a que veio de runas.
 const semNata = (def, fase, nova) => { if (!fase.solta) nova.perfura -= def.base.perfura ?? 0; nova.solta = true; };
 
@@ -75,7 +75,7 @@ export function compilar(def, slots, { nivel = 1 } = {}) {
   for (const s of sinergiasDe(slots)) spec.sin[s.id] = true;
   for (const f of spec.fases) {
     if (spec.sin.cacada && f.forma === 'salto') { f.danoMult /= 0.7; f.perfura++; f.persegue = Math.max(1, f.persegue); }
-    if (spec.sin.ressonancia && f.evento === 'eco') f.danoMult /= 0.65;
+    if (spec.sin.ecoPleno && f.evento === 'eco') f.danoMult /= 0.65;
   }
   return spec;
 }
@@ -115,7 +115,7 @@ const PERSEGUIR = {
 };
 
 const ehProj = (def, f) => PROJETEIS.has(f.forma) || (f.i === 0 && def.arq === 'projetil' && f.forma !== 'chuva');
-export const LIMIAR_EXECUCAO = (k) => 0.14 * k, ROUBO = (k) => 0.05 * k; // usados também em combate
+export const LIMIAR_EXECUCAO = (k) => 0.14 * k, ROUBO = (k) => 0.05 * k, MARCA_FRATURA = (k) => 0.2 * k, BONUS_IMPETO = (k) => 0.8 * k, ACERTOS_PULSO = 4; // usados também em combate
 const ehContinua = (def, f) => f.i === 0 && (CONTINUAS.has(def.forma) || !!def.continua);
 export const satelites = (f, sin = {}) => Math.ceil(2 * f.orbitar) + (sin.constelacao ? 2 : 0);
 const pct = (x) => `${Math.round(x * 100)}%`;
@@ -159,6 +159,10 @@ function efeitos(def, f, v, unico) {
   if (n('forja')) l.push(`${v('ganha', 'ganham')} força conforme ${v('acerta', 'acertam')}, até ${pct(0.04 * degrausForja(f.forja))} de dano a mais`);
   if (n('sobrecarga')) l.push(nato ? (ehContinua(def, f) ? `se ${v('sobrecarrega', 'sobrecarregam')} a cada 3 segundos` : `${v('sai enorme', 'saem enormes')} a cada ${disparosAteSobrecarga(def)} disparos`) : `às vezes ${v('sai enorme', 'saem enormes')}`);
   // <<< RODADA 2
+  if (n('impeto')) l.push(`${v('causa', 'causam')} ${pct(BONUS_IMPETO(f.impeto))} a mais no primeiro golpe em quem está com a vida cheia`);
+  if (n('ressonancia')) l.push(`${v('solta', 'soltam')} um pulso${n('ressonancia') > 1 ? ' mais forte' : ''} a cada ${ACERTOS_PULSO}º acerto no mesmo inimigo`);
+  if (n('fratura')) l.push(`${v('marca', 'marcam')} ${alvo} para receber ${pct(MARCA_FRATURA(f.fratura))} mais dano`);
+  if (n('colheita')) l.push(`${v('pode', 'podem')} soltar ${n('colheita') > 1 ? 'muito ' : ''}XP extra a cada morte`);
   const empurra = def.base.empurra && (nato || F === 'projetil') ? 1 : 0;
   if (n('vendaval')) T.push([v('empurra', 'empurram'), empurra ? ' com muita força' : muito('vendaval')]);
   else if (nato && empurra) T.push([v('empurra', 'empurram'), '']);
