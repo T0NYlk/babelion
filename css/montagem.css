@@ -1,0 +1,63 @@
+/* Tela de montagem: vitral índigo com molduras douradas chanfradas. */
+.montagem{--ch:12px;position:relative;box-sizing:border-box;width:100%;max-width:480px;height:100%;margin:0 auto;display:flex;flex-direction:column;overflow:hidden;color:var(--branco,#F5EFE0);font:inherit;text-align:left;
+  background:radial-gradient(120% 60% at 50% 0,#3a1f9455,transparent 70%),repeating-linear-gradient(60deg,#ffffff05 0 1px,transparent 1px 26px),repeating-linear-gradient(-60deg,#ffffff05 0 1px,transparent 1px 26px),var(--indigo,#141033)}
+.montagem *{box-sizing:border-box}
+.montagem button{font:inherit;color:inherit;margin:0;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.montagem button:focus-visible{outline:2px solid var(--turquesa,#2EC4B6);outline-offset:-4px}
+.montagem p,.montagem h2,.montagem h3{margin:0}
+.montagem .icone{width:26px;height:26px;flex:none;display:block}
+
+.mt-topo{flex:none;padding:calc(12px + env(safe-area-inset-top)) 16px 10px;text-align:center}
+.mt-topo h2{font-size:26px;line-height:1.1;font-weight:700;letter-spacing:.06em;color:var(--dourado,#E8B84B)}
+.mt-topo p{margin-top:4px;font-size:13px;line-height:1.35;color:#cfc4ee}
+
+.mt-lista{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px 12px 14px;display:flex;flex-direction:column;gap:12px}
+/* Moldura: o cartão é a borda dourada; .mt-dentro recorta o miolo com o mesmo chanfro. */
+.mt-cartao{flex:none;padding:1.5px;background:linear-gradient(135deg,var(--dourado,#E8B84B),#8a6420 45%,var(--dourado,#E8B84B));
+  clip-path:polygon(var(--ch) 0,calc(100% - var(--ch)) 0,100% var(--ch),100% calc(100% - var(--ch)),calc(100% - var(--ch)) 100%,var(--ch) 100%,0 calc(100% - var(--ch)),0 var(--ch))}
+.mt-dentro{padding:12px 12px 13px;background:linear-gradient(120deg,color-mix(in srgb,var(--cm) 20%,transparent),transparent 42%),#1d1749;clip-path:polygon(11.500px 0,calc(100% - 11.500px) 0,100% 11.500px,100% calc(100% - 11.500px),calc(100% - 11.500px) 100%,11.500px 100%,0 calc(100% - 11.500px),0 11.500px)}
+.mt-cartao h3{display:flex;align-items:center;gap:9px;font-size:18px;line-height:1.2;font-weight:700}
+.mt-cartao h3 .icone{color:var(--cm)}
+.mt-cartao h3 em{margin-left:auto;font-style:normal;font-weight:400;font-size:13px;color:var(--dourado,#E8B84B)}
+.mt-slots{display:flex;align-items:center;gap:3px;margin:10px 0 9px}
+.mt-seta{flex:none;width:18px;text-align:center;font-size:17px;line-height:1;color:#8f80c9}
+.mt-seta.depois{color:var(--dourado,#E8B84B)}
+.mt-desc{font-size:14px;line-height:1.42;color:#e6dffa}
+
+.mt-slot,.mt-runa,.mt-fantasma{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:66px;isolation:isolate;
+  clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px)}
+.montagem .mt-slot,.montagem .mt-runa,.montagem .mt-fantasma{color:var(--c,#8f80c9);background:color-mix(in srgb,var(--c,#6a5ab0) 75%,transparent)}
+.mt-slot::before,.mt-runa::before,.mt-fantasma::before{content:"";position:absolute;inset:1.5px;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#5B2EE5) 30%,#15103a),#15103a 75%);
+  clip-path:polygon(8.400px 0,calc(100% - 8.400px) 0,100% 8.400px,100% calc(100% - 8.400px),calc(100% - 8.400px) 100%,8.400px 100%,0 calc(100% - 8.400px),0 8.400px)}
+.mt-slot{flex:1 1 0;min-width:0;touch-action:pan-y}
+.mt-slot b,.mt-runa b{font-size:12px;line-height:1;font-weight:600;color:var(--branco,#F5EFE0);max-width:100%;white-space:nowrap}
+.mt-slot.vazio::before{background:#120d31}
+.mt-slot.vazio i{font-style:normal;font-size:17px;color:#8f80c9}
+/* Runa de evento: cantoneiras douradas em cima e embaixo. */
+.mt-slot.evento::after,.mt-runa.evento::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(var(--dourado,#E8B84B),var(--dourado,#E8B84B)) 50% 0/34px 4px no-repeat,linear-gradient(var(--dourado,#E8B84B),var(--dourado,#E8B84B)) 50% 100%/34px 4px no-repeat}
+.montagem .mt-slot.alvo{background:var(--dourado,#E8B84B);animation:mt-pulso 1s ease-in-out infinite alternate}
+.montagem .mt-slot.mira{background:var(--turquesa,#2EC4B6);animation:none}
+.mt-slot.mira::before{filter:brightness(1.9)}
+.mt-slot.novo{animation:mt-encaixe .28s ease-out}
+.montagem .arrastando{opacity:.35}
+.montagem .mt-fantasma{position:absolute;z-index:5;pointer-events:none;transform:translate(-50%,-62%) scale(1.06)}
+
+.mt-base{flex:none;padding:10px 12px calc(12px + env(safe-area-inset-bottom));background:#0e0a28;border-top:1.5px solid var(--dourado,#E8B84B)}
+.mt-info{min-height:78px;font-size:14px;line-height:1.38}
+.mt-info strong{font-weight:700}
+.mt-dica{font-size:13px;color:#c3b7e8}
+.mt-selo{display:inline-block;margin:0 4px;padding:1px 7px 2px;font-size:12px;line-height:1.3;color:#141033;background:var(--dourado,#E8B84B);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 50%,calc(100% - 5px) 100%,5px 100%,0 50%)}
+.mt-dica .mt-selo{margin-left:0}
+.mt-inv{display:flex;gap:8px;height:70px;margin:6px -12px 10px;padding:2px 12px;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior:contain;scrollbar-width:none}
+.mt-inv::-webkit-scrollbar{display:none}
+.mt-runa{flex:none;width:82px;touch-action:pan-x}
+.montagem .mt-runa.sel{background:var(--branco,#F5EFE0)}
+.mt-runa.sel::before{inset:3px;filter:brightness(1.7)}
+.mt-nada{align-self:center;margin:0 auto!important;text-align:center;font-size:13px;line-height:1.4;color:#c3b7e8}
+.montagem .mt-voltar{display:block;width:100%;height:56px;font-size:18px;font-weight:700;color:#1b1030;background:linear-gradient(#f6d88a,var(--dourado,#E8B84B) 55%,#c8922f);
+  clip-path:polygon(var(--ch) 0,calc(100% - var(--ch)) 0,100% 50%,calc(100% - var(--ch)) 100%,var(--ch) 100%,0 50%)}
+.montagem .mt-voltar:active{filter:brightness(1.15)}
+@keyframes mt-pulso{from{filter:brightness(.8)}to{filter:brightness(1.35)}}
+@keyframes mt-encaixe{0%{transform:scale(1.18);filter:brightness(2)}100%{transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.montagem .mt-slot{animation:none!important}}
+@media (max-height:640px){.mt-topo p{display:none}.mt-slot,.mt-runa{height:56px}.mt-inv{height:60px}.montagem .mt-voltar{height:50px}}
