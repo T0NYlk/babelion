@@ -1,6 +1,7 @@
 // Ajustes: o painel de controles da torre. Cada assunto é um andar; som, controle, imagem e progresso salvo. Abre no menu e também da pausa.
 import { CAL } from '../controles.js';
 import { IC } from './icones.js';
+import { PATROCINADORES } from '../dados/patrocinadores.js';
 import { n, cabeca } from './pecas.js';
 
 // Garante o estilo mesmo se a página não o tiver ligado no <head>.
@@ -34,4 +35,5 @@ export const ERROS_SAVE = {
 };
 export const caixaExportar = () => '<label class="nota" for="txt-save">Guarde este texto para recuperar seu progresso.</label><textarea id="txt-save" readonly rows="4"></textarea><button class="botao" data-acao="copiar">Copiar</button><p class="g-aviso-save" role="status"></p>';
 export const caixaImportar = () => '<label class="nota" for="txt-save">Cole aqui o texto exportado.</label><textarea id="txt-save" rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><button class="botao" data-acao="confirmarImportar">Conferir</button><p class="g-aviso-save" role="status"></p>';
-export const resumoImportar = (s) => `Progresso encontrado: ${s.recordeAndar ? 'andar ' + s.recordeAndar : 'sem recorde'}, ${n(s.essencia)} de essência. O progresso atual será substituído.`;
+const favorResumo = (s) => { const L = Object.entries(s.favor).filter(([id, v]) => v > 0 && PATROCINADORES[id]).sort((a, b) => b[1] - a[1]); return L.length ? `favor com ${L.slice(0, 2).map(([id, v]) => `${PATROCINADORES[id].nome} (${n(v)})`).join(' e ')}${L.length > 2 ? ` e mais ${L.length - 2}` : ''}` : 'sem favor'; };
+export const resumoImportar = (s, conferido = true) => `Progresso encontrado: ${s.recordeAndar ? 'andar ' + s.recordeAndar : 'sem recorde'}, ${n(s.essencia)} de essência, ${favorResumo(s)}. ${conferido ? '' : 'O código veio sem a soma de conferência: veja se os números são os seus. '}O progresso atual será substituído.`;

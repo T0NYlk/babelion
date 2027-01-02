@@ -41,7 +41,7 @@ class App {
     this.encerrarAbandonada(); this.pausado = false; registrarVisto(this.save, patronoId); this.save.encontros[patronoId] = (this.save.encontros[patronoId] || 0) + 1; this.salvar();
     this.jogo = new Jogo({ patronoId, save: this.save, som: (n) => this.som.tocar(n), avisar: (ev, d) => this.aoEvento(ev, d) });
     this.jogo.tutorial = new Tutorial(this.save);
-    this.ui.esconder(); this.controles.ligar(true); this.som.musica('andar'); this.sincronizarTela();
+    this.ui.esconder(); this.controles.ligar(true); this.som.definirPacto?.(patronoId); this.som.musica('andar'); this.sincronizarTela();
   }
   encerrarAbandonada() { if (this.jogo && !this.jogo.fim) { aplicarFimDeRun(this.save, { ...this.jogo.resumo(), motivo: 'abandono' }); this.salvar(); } }
   desistir() { if (!this.jogo || this.jogo.fim) { this.voltarAoTitulo(); return; } this.pausado = false; this.jogo.terminar('abandono'); } // sair pela pausa: mostra o resumo, como na morte

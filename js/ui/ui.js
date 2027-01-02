@@ -208,7 +208,7 @@ export class UI {
         if (!this.novoSave) {
           const lido = lerSave(caixa().querySelector('textarea').value); this.novoSave = lido.save; this.som('toque');
           if (!this.novoSave) { dizer(ERROS_SAVE[lido.erro], true); return true; }
-          dizer(resumoImportar(this.novoSave)); b.textContent = 'Substituir progresso'; this.livreEm = performance.now() + GUARDA_MS; return true;
+          dizer(resumoImportar(this.novoSave, lido.conferido)); b.textContent = 'Substituir progresso'; this.livreEm = performance.now() + GUARDA_MS; return true;
         }
         app.trocarSave(this.novoSave); this.novoSave = null; this.hudEl.mudo(app.save.config.mudo); this.som('missao'); app.voltarAoTitulo(); this.avisar('Progresso importado'); return true;
       default: return false;
@@ -256,6 +256,7 @@ export class UI {
     this.hudEl.mostrar(true); this.hudEl.atualizar(j);
     this.dicar(j.rodando && !this.app.pausado && j.cena?.tipo !== 'entrada' ? j.tutorial?.texto || '' : '', j.tutorial?.passo);
     const a = j.andar, c = !!j.chefe, area = a.area?.id || ''; if (area !== this.areaSom) { this.areaSom = area; this.app.som.definirArea?.(area); }
+    const fase = c ? j.chefe.fase || 1 : 0, k = a.n * 4 + fase; if (k !== this.tensao) { this.tensao = k; this.app.som.definirTensao?.({ andar: a.n, fase, furia: fase === 3 }); } // a trilha aperta com o andar e com a fase do chefe
     if (c !== this.temChefe) { this.temChefe = c; this.app.som.musica(c ? 'chefe' : 'andar'); }
     if (j.rodando && !this.app.pausado && a !== this.andarVisto) { this.andarVisto = a; if (a.area && (a.areaNova || a.n === 1)) this.transicaoDeArea(a); } // espera telas modais saírem da frente
   }

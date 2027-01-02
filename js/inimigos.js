@@ -32,11 +32,28 @@ export function novoInimigo(j, def, x, y, m, nasce = 0.5) {
   return e;
 }
 
+// Ponto mais perto de (x, y) onde ninguém está: anéis cada vez maiores, sem sorteio. Lotado, fica no menos apertado.
+const lugar = { x: 0, y: 0 }, FOLGA_NASCER = 1.1, LONGE = 220; // LONGE: o mesmo DIST_SURGIR de js/andares.js
+function aperto(j, x, y, r) { // 1 ou mais = livre; conta também quem ainda está nascendo
+  const P = j.inimigos; let pior = 9;
+  for (let i = 0; i < P.n; i++) { const o = P.itens[i]; if (o.vivo) pior = Math.min(pior, Math.hypot(o.x - x, o.y - y) / ((o.r + r) * FOLGA_NASCER)); }
+  return pior;
+}
+export function lugarLivre(j, x, y, r) {
+  let melhor = -1; const p = j.jogador, perto = Math.min(Math.hypot(x - p.x, y - p.y), LONGE);
+  for (let anel = 0, k = 0; anel < 8; k + 1 < anel * 6 ? k++ : (anel++, k = 0)) {
+    const a = anel ? k * TAU / (anel * 6) + anel * 0.39 : 0, d = anel * r * 1.6, px = limitar(x + Math.cos(a) * d, ARENA.x0 + r, ARENA.x1 - r), py = limitar(y + Math.sin(a) * d, ARENA.y0 + r, ARENA.y1 - r);
+    if (anel && Math.hypot(px - p.x, py - p.y) < perto - 1) continue; // nunca mais perto do caçador do que o pedido
+    const q = aperto(j, px, py, r); if (q > melhor) { melhor = q; lugar.x = px; lugar.y = py; } if (q >= 1) return lugar;
+  }
+  return lugar;
+}
+
 const mult = { vida: 1, vel: 1, dano: 1 };
 export function criarInimigo(j, tipo, x, y, { elite = false } = {}) {
   const def = INIMIGOS[tipo]; if (!def) return null;
   const p = j.andar.plano; mult.vida = p?.vidaMult ?? 1; mult.vel = p?.velMult ?? 1; mult.dano = p?.danoMult ?? 1;
-  const e = novoInimigo(j, def, x, y, mult); if (!e) return null;
+  lugarLivre(j, x, y, def.r * (elite ? ELITE.escala : 1)); const e = novoInimigo(j, def, lugar.x, lugar.y, mult); if (!e) return null;
   if (elite) {
     e.elite = true; e.r *= ELITE.escala; e.vida = e.vidaMax *= ELITE.vida; e.dano *= ELITE.dano; e.massa *= 2.5;
     e.xp *= ELITE.xp; e.essencia += ELITE.essencia;

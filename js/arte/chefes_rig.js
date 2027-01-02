@@ -10,7 +10,10 @@ import { CAIXAS } from './chefes_caixas.js';
 const ARO = 2.3, TRACO = 2.5, MAX = 260, PASSOS = 6, ESTREITO = 0.64;
 export const DEFS = {}; // id → { chao, somb, rim, rimF, passada, pes, apoios, po, enterra, pose(R,c), emite(c,dt,P), partes }
 // pes: [x, y, fase 0..1, altura do passo, raio da sombra, fase na corrida]; apoios: [x, raio] de quem se arrasta; po: cor da poeira da pisada
-export function registrar(defs) { for (const id in defs) { const d = DEFS[id] = defs[id]; d.id = id; d.cx = CAIXAS[id] || {}; for (const n in d.partes) { const p = d.partes[n]; d.partes[n] = typeof p === 'function' ? { d: p, v: '' } : { d: p[1], v: p[0] }; const q = d.partes[n]; q.nome = n; q.miolo = MIOLO.has(n); q.f = q.v.includes('f'); q.q = q.v.includes('q'); q.cor = []; q.aro = []; q.luz = []; q.cx = d.cx[n] || [-170, -170, 170, 170]; } } }
+// mat(g, nome, x0, y0, x1, y1, f): material do chefe, pintado uma vez por cima de cada parte já pronta e recortado nela.
+// ESCALA: o desenho fica com 2,5 a 3 caçadores de altura. Só o desenho: e.r (toque e acerto) não muda.
+const ESCALA = { sasabonsamAnciao: 0.66, oniRei: 0.6, cipactli: 0.72, filhoteFenrir: 0.74, boitata: 0.72, minotauro: 0.6, ammit: 0.74, nagaRei: 0.64, lamassuAnciao: 0.6, dullahan: 0.6, mooRei: 0.74, casaBabaYaga: 0.5 };
+export function registrar(defs) { for (const id in defs) { const d = DEFS[id] = defs[id]; d.id = id; d.r /= ESCALA[id] || 1; d.cx = CAIXAS[id] || {}; for (const n in d.partes) { const p = d.partes[n]; d.partes[n] = typeof p === 'function' ? { d: p, v: '' } : { d: p[1], v: p[0] }; const q = d.partes[n]; q.nome = n; q.miolo = MIOLO.has(n); q.f = q.v.includes('f'); q.q = q.v.includes('q'); q.cor = []; q.aro = []; q.luz = []; q.cx = d.cx[n] || [-170, -170, 170, 170]; } } }
 
 const MIOLO = new Set(['goela', 'boca', 'olho', 'janela', 'folha', 'cilio', 'porta', 'dentesC', 'dentesB', 'perna']); // sempre dentro da silhueta: o aro delas nunca aparece
 const PX = new Float32Array(40), PY = new Float32Array(40), CX = new Float32Array(MAX), CY = new Float32Array(MAX), NX = new Float32Array(MAX), NY = new Float32Array(MAX), HW = new Float32Array(MAX);
@@ -21,7 +24,7 @@ class Rig {
     const ic = (p.f && f ? 3 : 0) + (p.q ? q : 0), ia = (f ? 3 : 0) + (p.q ? q : 0); if (p.aro[ia] && p.cor[ic]) return ic;
     const k = Math.min(3.2, this.esc * 1.08), m = ARO + TRACO + 1, [x0, y0, x1, y1] = p.cx, W = x1 - x0 + m * 2, H = y1 - y0 + m * 2;
     p.x = x0 - m; p.y = y0 - m; p.w = W; p.h = H;
-    if (!p.cor[ic]) { const c = criarTela(W * k, H * k), g = c.getContext('2d'); g.scale(c.width / W, c.height / H); g.translate(m - x0, m - y0); p.d(new Pincel(g, TRACO), { f, q }); p.cor[ic] = c; if (aosPoucos) return -1; } // -1: falta o aro, que fica para o quadro seguinte
+    if (!p.cor[ic]) { const c = criarTela(W * k, H * k), g = c.getContext('2d'); g.scale(c.width / W, c.height / H); g.translate(m - x0, m - y0); p.d(new Pincel(g, TRACO), { f, q }); if (this.def.mat) { g.save(); g.globalCompositeOperation = 'source-atop'; this.def.mat(g, p.nome, x0, y0, x1, y1, f); g.restore(); } p.cor[ic] = c; if (aosPoucos) return -1; } // -1: falta o aro, que fica para o quadro seguinte
     const c = p.cor[ic], s = criarTela(c.width, c.height), h = s.getContext('2d'), a = criarTela(c.width, c.height), g = a.getContext('2d');
     h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = f ? this.def.rimF || '#FF8A6B' : this.def.rim; h.fillRect(0, 0, s.width, s.height);
     for (let i = 0; i < 8; i++) g.drawImage(s, Math.cos(i * TAU / 8) * ARO * k, Math.sin(i * TAU / 8) * ARO * k);

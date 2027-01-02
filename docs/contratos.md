@@ -189,3 +189,27 @@ CSS novo: o dono injeta o `<link>` como js/ui/montagem.js faz (`garantirEstilo`)
 - COSMÉTICOS exporta de js/arte/cosmeticos.js: `previaCosmetico(canvas,id,t,deus)` (todos os tipos menos titulo) e `previaCacador(canvas,{skin,rastro,aura,deus},t)` (prévia grande, caçador inteiro andando e dando dash). `desenharAura` e `desenharRastro` mantêm a assinatura. O caçador recebe o traje por `save.equipado.skin` (render.js já passa `j.save`; se precisar de argumento novo em `desenharCacador`, MUNDO liga: combine pela assinatura `opcoes.skin`).
 - LIVRO desenha a moldura equipada nos cartões do códex e o tema equipado na torre do Início (`save.equipado.tema`).
 - Placar: linhas novas `tipo:'dom'` (ids `vida`, `dash`); a tabela de dano usa um ícone próprio.
+
+# RODADA 5 (vale sobre tudo o que estiver acima)
+## Posse de arquivos
+| Área | Arquivos |
+|---|---|
+| ORQUESTRADOR | js/*.js (menos js/audio.js, js/musica*.js, js/tutorial.js), js/chefes/*, js/dados/*, index.html, docs, testes/rodada5.test.mjs |
+| CHEFES A | js/arte/chefes_rig.js, js/arte/chefes_a.js, js/arte/criaturas_chefes.js, js/arte/cena.js |
+| CHEFES B | js/arte/chefes_b.js |
+| CHEFES C | js/arte/chefes_c.js |
+| MÚSICA | js/audio.js, js/musica*.js (novos), testes/musica.* |
+| TELAS | js/ui/{ui,telas,hud,casca,pager,pecas,tabela,montagem,inicio,favor,evento,dialogo,ajuda}.js, js/tutorial.js, css/{estilo,telas,inicio,montagem}.css, js/arte/retrato.js, testes/telas.cjs |
+| LOJA | js/ui/loja.js, css/loja.css, testes/loja.cjs, js/arte/{cosmeticos,cacador,trajes}.js, js/ui/{icones,icones_runas3}.js, js/arte/{inimigos,criaturas_a,criaturas_b,criaturas_c,criaturas_base}.js |
+| LIVRO | js/ui/{codex,feitos,ajustes}.js, css/{codex,feitos,ajustes}.css, testes/codex.cjs |
+## Chefes
+- `ESCALA` em js/arte/chefes_rig.js encolhe só o desenho (2,5 a 3 caçadores de altura). `e.r` (toque e acerto), tempos e golpes não mudam: a aura no chão mostra essa área.
+- `def.mat(g, nome, x0, y0, x1, y1, f)`: material do chefe, pintado uma vez sobre cada parte pronta e recortado nela (source-atop). Peças ao vivo (tubos) recebem o material na própria pose.
+## Linguagem visual limpa (todas as telas)
+- Uma borda por cartão: ou contorno fino, ou fundo, nunca moldura dentro de moldura. Padrão pontilhado/tecido só no fundo da tela, nunca dentro de cartão.
+- Dourado só para a ação principal e para raridade/conquista. Título e ícone comuns em branco ou lilás.
+- Texto secundário com 14 px ou mais e contraste de 4,5:1 ou mais. Vão entre cartões de 12 px ou mais. Selo pequeno em vez de frase repetida.
+- Arte nunca cortada no topo de cartão ou resumo (rosto e cabeça inteiros). Alvo de toque de 44 px.
+- `PATROCINADORES[id].linha` = quem é o deus, frase fixa sem ponto final.
+## Música
+- `app.som`: `musica(estado)` ('titulo'|'andar'|'chefe'|'fim'), `definirArea(id)`, `definirPacto(deusId)`, `definirTensao({ andar, fase, furia })`, chamados pela interface e pelo main.
