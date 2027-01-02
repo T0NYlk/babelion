@@ -165,3 +165,27 @@ js/arte/magias_novas.js e js/arte/magias_deuses.js exportam `CARIMBOS, PX, ZONAS
 
 ## Perigos novos
 `canais` zona `canal` (x,y; `z.ang` direção da corrente, `z.r` meia largura, `z.b` meio comprimento, `z.a<1` enchendo), `nevoa` (`j.andar.nevoa` 0..1; o desenho escurece longe do caçador e mostra contorno), `mareLava` zonas `mare` (`z.b` 0 esq, 1 dir, 2 base; `z.r` = quanto avança; `z.a<1` aviso) e `lava` (círculo, `z.a<1` aviso), `nevasca` (usa `geloLiso` e `j.andar.nevasca = {a:0..1 aviso, forca:0..1, ang}`).
+
+# RODADA 4 (vale sobre tudo o que estiver acima)
+## Posse de arquivos (ninguém edita arquivo alheio; precisou? peça ao orquestrador na entrega)
+| Área | Arquivos |
+|---|---|
+| ORQUESTRADOR | js/*.js (lógica, menos js/tutorial.js), js/dados/*, index.html, docs, testes/rodada4.test.mjs |
+| LOJA | js/ui/loja.js, css/loja.css (novo), testes/loja.cjs |
+| COSMÉTICOS | js/arte/cosmeticos.js, js/arte/cacador.js, js/arte/trajes.js (novo) |
+| TELAS | js/ui/{ui,telas,hud,casca,pager,pecas,tabela,montagem,inicio,favor,evento}.js, js/tutorial.js, css/{estilo,telas,inicio,montagem}.css, js/arte/retrato.js |
+| LIVRO | js/ui/{codex,feitos,ajustes}.js, css/{codex,feitos,ajustes}.css (os dois últimos novos), js/arte/titulo.js (temas da torre) |
+| CHEFES | js/arte/chefes*.js |
+| MUNDO | js/arte/{arena,arena_temas,arena_temas3,mundo3,inimigos,criaturas_*,render,cena}.js |
+CSS novo: o dono injeta o `<link>` como js/ui/montagem.js faz (`garantirEstilo`); nada em index.html.
+## Loja (pronta na lógica; js/progresso.js, js/dados/loja.js, js/dados/cosmeticos.js)
+- `niveisMelhoria(save,id)` → `[{nivel,preco,tem,especial,nome,efeito}]`; `custoRestante(save,id)`; `travaMelhoria(save,id)` → `null | {texto,prog,alvo}` (Mãos de Ouro pede 5 chefes do 4º nível em diante); `resumoLoja(save)` → `{total,gasto,falta,pct}`; `aVenda(save)` → compras possíveis, da mais barata à mais cara, `{grupo,id,nome,preco,trava}`.
+- Magias à venda: `magiasDaLoja()`, `comprarMagia(save,id)`, ação de interface `comprarMagia`. Só magias novas têm `preco`; as antigas seguem no sorteio de todos.
+- Os últimos níveis de cada dom são `especial` e mudam o jogo: escudo por andar e sua explosão; rastro do dash; essência que vem sozinha; quarta opção e opção rara garantida (a tela de nível pode ter QUATRO cartões).
+- Cosméticos: `TIPOS_COSMETICO` = skin, rastro, aura, moldura, tema, titulo; `save.equipado[tipo]` = id ou ''. Skins têm `deus`; rastros e auras novos têm `area`. Nada disso muda a força.
+- `app.desistir()` encerra a run pela pausa com motivo `abandono` e mostra a tela `fim` (ação `sairTitulo` passa a chamar isso).
+- Deuses: `js/desbloqueios.js` `MODO_TESTE` e `CONDICAO_DEUS`; `condicaoDeus`, `comprarDeus` prontos e sem uso enquanto MODO_TESTE for true. Não mostrar na interface.
+## Desenho compartilhado
+- COSMÉTICOS exporta de js/arte/cosmeticos.js: `previaCosmetico(canvas,id,t,deus)` (todos os tipos menos titulo) e `previaCacador(canvas,{skin,rastro,aura,deus},t)` (prévia grande, caçador inteiro andando e dando dash). `desenharAura` e `desenharRastro` mantêm a assinatura. O caçador recebe o traje por `save.equipado.skin` (render.js já passa `j.save`; se precisar de argumento novo em `desenharCacador`, MUNDO liga: combine pela assinatura `opcoes.skin`).
+- LIVRO desenha a moldura equipada nos cartões do códex e o tema equipado na torre do Início (`save.equipado.tema`).
+- Placar: linhas novas `tipo:'dom'` (ids `vida`, `dash`); a tabela de dano usa um ícone próprio.

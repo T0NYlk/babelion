@@ -643,7 +643,7 @@ function atualizarZonas(j, x, dt) {
     if (T === 'tornado' || T === 'rastro') {
       if (T === 'tornado') z.ang += dt * 9; if (!tique) continue;
       const L = j.inimigosEm(z.x, z.y, z.r, x.b1);
-      for (let k = 0; k < L.length; k++) { const e = L[k]; if (!tocavel(e)) continue; if (z.empurra) j.empurrar(e, e.x - z.x, e.y - z.y, z.empurra); if (T === 'rastro' && m && m.spec.sin.trilhaFogo) { ST.origem = f.origem; ST.dps = 5 + danoDe(j, m, f) * 0.25; j.aplicar(e, 'queima', 2, ST); } j.ferir(e, z.dano, m ? f.origem : z.origem); }
+      for (let k = 0; k < L.length; k++) { const e = L[k]; if (!tocavel(e)) continue; if (z.empurra) j.empurrar(e, e.x - z.x, e.y - z.y, z.empurra); if (T === 'rastro' && m && m.spec.sin.trilhaFogo) { ST.origem = f.origem; ST.dps = 5 + danoDe(j, m, f) * 0.25; j.aplicar(e, 'queima', 2, ST); } if (!m && z.origem?.lento) { ST.origem = z.origem; ST.f = LENTO_AMPULHETA; j.aplicar(e, 'lento', 0.6, ST); } j.ferir(e, z.dano, m ? f.origem : z.origem); }
       continue;
     }
     // Campos: teia e ampulheta.

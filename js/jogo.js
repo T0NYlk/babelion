@@ -64,6 +64,7 @@ export class Jogo {
     for (const k of ['inimigos', 'projeteis', 'projInimigos', 'zonas', 'efeitos', 'telegraphs', 'gemas', 'textos', 'particulas']) this[k].limpar();
     centrarCamera(this); this.grade.montar(this.inimigos); this.chefe = null; this.subindo = false; this.transicao = 0.45; // 0.45→0: clareia ao chegar
     iniciarAndar(this, n); // preenche this.andar
+    if (this.mods.escudoAndar) p.escudo = 1;
     ganchoReliquias(this, 'inicioAndar'); this.patrono.inicioAndar?.(this);
     if (n >= 2 && !this.missao && !this.missaoOferecida) { this.missaoOferecida = true; this.pedirTela('missao'); } else ganchoMissao(this, 'inicioAndar'); // a tela chama aceitarMissao(j, dificuldade)
     if (this.andar.areaNova) this.avisar('visto', this.andar.area.id);
@@ -229,7 +230,7 @@ export class Jogo {
     for (let i = 0; i < G.n; i++) {
       const g = G.itens[i]; if (!g.vivo) continue; g.t += dt; if (g.expira > 0 && g.t > g.expira && !g.ima) { g.vivo = false; continue; } // chuva de essência some
       const dx = p.x - g.x, dy = p.y - g.y, d = Math.hypot(dx, dy) || 1;
-      if (g.ima || (d < im && g.t > 0.15)) {
+      if (g.ima || ((d < im || (this.mods.imaEssencia && g.tipo === 'essencia')) && g.t > 0.15)) {
         g.ima = true; g.v = Math.min(760, g.v + 1300 * dt); g.x += dx / d * g.v * dt; g.y += dy / d * g.v * dt;
         if (d < p.r + 10 + g.v * dt) { g.vivo = false; if (g.tipo === 'xp') { this.som('xp'); this.ganharXp(g.valor); } else { this.som('essencia'); this.ganharEssencia(g.valor); } }
       }

@@ -3,15 +3,15 @@ import { RUNAS } from './dados/runas.js';
 import { MELHORIAS, MELHORIAS_RETIRADAS, PRECO_RUNA_TEMATICA_ANTIGO, precoNivel } from './dados/loja.js';
 
 export const CHAVE = 'torre-assiste-save-v1';
-export const VERSAO_SAVE = 3; // 2: favor em pontos. 3: runa de deus só pelo favor e loja enxuta, com devolução da essência
+export const VERSAO_SAVE = 4; // 4: loja nova (magias, trajes, temas); nada é retirado. 2: favor em pontos. 3: runa de deus só pelo favor e loja enxuta, com devolução da essência
 
 export function savePadrao() {
   return {
-    versao: VERSAO_SAVE, essencia: 0, recordeAndar: 0, favor: {}, runasLiberadas: [], deuses: [],
+    versao: VERSAO_SAVE, essencia: 0, recordeAndar: 0, favor: {}, runasLiberadas: [], magiasLiberadas: [], deuses: [], // deuses = comprados; só vale quando o modo de teste acabar (js/desbloqueios.js)
     melhorias: {}, vistos: [], conquistas: [], tutorial: [],
     ultimaFala: {}, encontros: {}, ultimaRun: { deus: '', andar: 0, motivo: '', comentada: false },
     estat: { runs: 0, mortes: 0, saidas: 0, abates: 0, tempo: 0, chefes: 0, missoes: {} },
-    cosmeticos: [], equipado: { rastro: '', aura: '' }, contagem: {}, // contagem = abates por criatura, para o códex
+    cosmeticos: [], equipado: { skin: '', rastro: '', aura: '', moldura: '', tema: '', titulo: '' }, contagem: {}, // contagem = abates por criatura, para o códex
     migracao: { essencia: 0, itens: [] }, // devolução a mostrar uma vez na tela inicial; itens = nomes
     config: { mudo: false, volume: 0.8, vibracao: true, efeitosReduzidos: false, joystick: 1, tremor: 1, daltonico: false },
   };

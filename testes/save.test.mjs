@@ -23,7 +23,7 @@ test('favor 1 (10 pontos) libera a runa temática', () => {
 });
 test('save da versão 1 migra sem perder nada e só uma vez', () => {
   const v1 = { versao: 1, essencia: 640, recordeAndar: 12, favor: { anansi: 2, loki: 1 }, runasLiberadas: ['prisao', 'ilusao', 'atraso'], deuses: ['loki', 'cronos'], melhorias: { vida: 3 }, vistos: ['tecela', 'perseguidor'], conquistas: ['andar10'], tutorial: ['mover'], estat: { runs: 9, mortes: 7, saidas: 2, abates: 900, tempo: 4000, chefes: 3, missoes: { anansi: 2, loki: 1 } }, config: { mudo: true, volume: 0.4, vibracao: false, efeitosReduzidos: true, joystick: 1.2, tremor: 0.5, daltonico: true } };
-  const s = normalizar(structuredClone(v1)); assert.equal(s.versao, 3); assert.deepEqual(s.favor, { anansi: 30, loki: 15 });
+  const s = normalizar(structuredClone(v1)); assert.equal(s.versao, 4); assert.deepEqual(s.favor, { anansi: 30, loki: 15 });
   assert.equal(s.essencia, 640 + 3 * 400); assert.deepEqual(s.migracao, { essencia: 1200, itens: ['Runa Prisão', 'Runa Ilusão', 'Runa Atraso'] }); assert.ok(runaLiberada(s, 'prisao') && runaLiberada(s, 'ilusao')); assert.ok(!runaLiberada(s, 'atraso')); // o favor mantém as duas primeiras
   for (const k of ['recordeAndar', 'melhorias', 'vistos', 'conquistas', 'tutorial', 'estat', 'config']) assert.deepEqual(s[k], v1[k], k);
   assert.deepEqual(normalizar(JSON.parse(JSON.stringify(s))), s);

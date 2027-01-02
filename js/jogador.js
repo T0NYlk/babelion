@@ -22,7 +22,8 @@ export function atualizarJogador(j, dt, entrada) {
   let ix = entrada.x, iy = entrada.y; const m = Math.hypot(ix, iy);
   const ox = p.x, oy = p.y;
   if (p.dashT > 0) {
-    p.dashT -= dt; p.vx = p.dashX * JOGADOR.dashVel; p.vy = p.dashY * JOGADOR.dashVel;
+    p.dashT -= dt; if (j.mods.rastroDash && (p.rastroDomT = (p.rastroDomT || 0) - dt) <= 0) { const f = j.mods.rastroDash > 1; p.rastroDomT = 0.045; j.zona('rastro', p.x, p.y, f ? 34 : 24, f ? 2.4 : 1.2, '#FFD97A', { dano: (f ? 11 : 9) * j.escalaNivel(), tique: 0.3, origem: { dom: 'dash', lento: f } }); }
+    p.vx = p.dashX * JOGADOR.dashVel; p.vy = p.dashY * JOGADOR.dashVel;
   } else {
     const v = p.preso > 0 ? 0 : JOGADOR.vel * j.mods.vel * (1 + p.velBonus) * j.perigoVel, k = Math.min(1, dt * 16 * (1 - 0.85 * j.perigoAtrito)); // gelo: demora a virar e a parar
     p.vx += (ix * v - p.vx) * k; p.vy += (iy * v - p.vy) * k;
@@ -52,7 +53,9 @@ export function tentarDash(j, x, y) {
 export function ferirJogador(j, dano, fonte = '') {
   const p = j.jogador; if (!j.rodando || p.invT > 0 || p.vida <= 0) return false;
   if (p.escudo > 0) {
-    p.escudo = 0; p.escudoCarga = 0; p.parado = 0; p.invT = 0.6; j.efeito('escudo', p.x, p.y, 46, 0.4, '#FFE3A0'); j.som('escudo'); j.patrono.aoQuebrarEscudo?.(j); return false;
+    p.escudo = 0; p.escudoCarga = 0; p.parado = 0; p.invT = 0.6; j.efeito('escudo', p.x, p.y, 46, 0.4, '#FFE3A0'); j.som('escudo'); j.patrono.aoQuebrarEscudo?.(j);
+    if (j.mods.escudoAndar > 1) { j.efeito('nova', p.x, p.y, 140, 0.35, '#FFE3A0'); for (const e of [...j.inimigosEm(p.x, p.y, 140)]) j.ferir(e, 22 * j.escalaNivel(), { dom: 'vida' }); }
+    return false;
   }
   p.vida -= dano * j.mods.danoRecebido; p.invT = JOGADOR.invAposDano; p.flash = 0.25; j.tremor = Math.min(1, j.tremor + 0.55); j.ultimoDano = fonte;
   j.som('dano'); j.avisar('dano', dano); ganchoReliquias(j, 'aoReceberDano', dano); j.patrono.aoReceberDano?.(j, dano);

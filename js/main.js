@@ -44,6 +44,7 @@ class App {
     this.ui.esconder(); this.controles.ligar(true); this.som.musica('andar'); this.sincronizarTela();
   }
   encerrarAbandonada() { if (this.jogo && !this.jogo.fim) { aplicarFimDeRun(this.save, { ...this.jogo.resumo(), motivo: 'abandono' }); this.salvar(); } }
+  desistir() { if (!this.jogo || this.jogo.fim) { this.voltarAoTitulo(); return; } this.pausado = false; this.jogo.terminar('abandono'); } // sair pela pausa: mostra o resumo, como na morte
   voltarAoTitulo() { this.encerrarAbandonada(); this.jogo = null; this.controles.ligar(false); this.som.musica('titulo'); this.ui.mostrar('titulo'); }
 
   aoEvento(ev, d) {

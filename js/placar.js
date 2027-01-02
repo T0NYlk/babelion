@@ -13,15 +13,17 @@ export function linhaDe(placar, tipo, id) {
 export function linhaDaOrigem(j, o) {
   if (o?.magia) return (o.magia.placar ??= linhaDe(j.placar, 'magia', o.magia.id));
   if (o?.passiva) return (j.linhaPassiva ??= linhaDe(j.placar, 'passiva', j.patrono.id));
+  if (o?.dom) return linhaDe(j.placar, 'dom', o.dom);
   if (o?.reliquia) return linhaDe(j.placar, 'reliquia', o.reliquia);
   return (j.linhaAmbiente ??= linhaDe(j.placar, 'ambiente', ''));
 }
 // Tabela pronta para a tela de pausa e de fim: maior para menor; magia equipada aparece mesmo com 0.
+const NOME_DOM = { vida: 'Selo Partido', dash: 'Passo Cortante' };
 export function tabelaDano(j) {
   const t = j.placar.total, out = [];
   for (const l of j.placar.linhas.values()) {
     if (l.tipo !== 'magia' && !l.dano) continue;
-    const d = l.tipo === 'magia' ? MAGIAS[l.id] : l.tipo === 'reliquia' ? RELIQUIAS[l.id] : l.tipo === 'passiva' ? { nome: `Passiva — ${PATROCINADORES[l.id].nome}`, cor: PATROCINADORES[l.id].corClara } : { nome: 'Ambiente', cor: '#9A93C4' };
+    const d = l.tipo === 'magia' ? MAGIAS[l.id] : l.tipo === 'reliquia' ? RELIQUIAS[l.id] : l.tipo === 'passiva' ? { nome: `Passiva — ${PATROCINADORES[l.id].nome}`, cor: PATROCINADORES[l.id].corClara } : l.tipo === 'dom' ? { nome: NOME_DOM[l.id], cor: '#FFD97A' } : { nome: 'Ambiente', cor: '#9A93C4' };
     const m = l.tipo === 'magia' ? j.magias.find((x) => x.id === l.id) : null;
     out.push({ tipo: l.tipo, id: l.id, nome: d.nome, cor: d.cor, nivel: m?.nivel ?? 0, runas: m ? m.slots.filter(Boolean) : [], dano: l.dano, pct: t > 0 ? l.dano / t * 100 : 0, abates: l.abates, maior: l.maior, mvp: false });
   }

@@ -61,7 +61,10 @@ export function gerarEscolhas(j) {
   while (ops.length < 3) { const n = ops.length; aprimorar(); if (ops.length === n) break; }
   if (j.jogador.vida < j.jogador.vidaMax * 0.55 && ops.length >= 3 && j.rng() < 0.5) ops[2] = opcao(j, 'cura');
   if (ops.length < 3) ops.push(opcao(j, 'cura')); if (ops.length < 3) ops.push(opcao(j, 'essencia'));
-  ops.length = 3; for (const o of ops) if (o.id) j.ofertas.set(o.tipo === 'aprimorar' ? '+' + o.id : o.id, j.nivel);
+  ops.length = 3;
+  if (j.mods.quartaOpcao) { const n = ops.length; if (slotsLivres > 0 && !usados('runa').length) runa(); if (ops.length === n) aprimorar(); if (ops.length === n) runa(); if (ops.length === n) ops.push(opcao(j, 'essencia')); }
+  if (j.mods.opcaoRara && !ops.some((o) => o.raridade !== 'comum')) { const r = sortearRuna(j, { rara: true }); if (r) ops[ops.length - 1] = opcao(j, 'runa', r); }
+  for (const o of ops) if (o.id) j.ofertas.set(o.tipo === 'aprimorar' ? '+' + o.id : o.id, j.nivel);
   return ops;
 }
 export function aplicarEscolha(j, o) {

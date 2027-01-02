@@ -11,7 +11,7 @@ test('exportar e importar preserva tudo, inclusive acentos e espaços colados', 
 test('importar texto inválido devolve null', () => { const t = exportarSave(savePadrao()); for (const x of ['', 'oi', t.slice(0, -3), t.replace('A', 'B'), null, 'BABELION1.%%.0']) assert.equal(importarSave(x), null); });
 test('loja: preço cresce, cobra certo, respeita máximo e saldo', () => {
   for (const id of Object.keys(MELHORIAS)) {
-    const s = savePadrao(); assert.equal(comprarMelhoria(s, id), false); s.essencia = 1e6; let ant = 0, gasto = 0;
+    const s = savePadrao(); assert.equal(comprarMelhoria(s, id), false); s.essencia = 1e6; s.estat.chefes = 5; let ant = 0, gasto = 0;
     for (let i = 0; i < MELHORIAS[id].max; i++) { const p = precoMelhoria(s, id); assert.ok(p > ant); ant = p; gasto += p; assert.ok(comprarMelhoria(s, id)); }
     assert.equal(precoMelhoria(s, id), null); assert.equal(comprarMelhoria(s, id), false); assert.equal(s.essencia, 1e6 - gasto);
   }
