@@ -129,5 +129,24 @@ export const MAGIAS = {
     desc: 'Um companheiro alado voa ao seu lado e mergulha nos inimigos.',
     base: { dano: 26, intervalo: 0.75, vel: 440, raio: 15, qtd: 1, perfura: 0, dur: 0, alcance: 300 },
   },
+  // --- Rodada 4 (js/magias_loja.js): entram no sorteio depois de compradas na loja (`preco`) ---
+  enxame: {
+    id: 'enxame', nome: 'Enxame', forma: 'enxame', arq: 'projetil', cor: '#C6F05A', inicial: null, preco: 700,
+    sing: 'vagalume', plur: 'vagalumes', g: 'm', verbo: 'Solta', faz: ['caça um alvo próprio', 'caçam cada um o seu alvo'],
+    desc: 'Vagalumes abrem em leque e cada um caça o seu alvo.',
+    base: { dano: 12, intervalo: 1.5, vel: 330, raio: 9, qtd: 5, perfura: 0, dur: 1.5, alcance: 400 },
+  },
+  geiser: {
+    id: 'geiser', nome: 'Gêiser', forma: 'geiser', arq: 'zona', cor: '#6FE0E8', inicial: null, preco: 900,
+    sing: 'gêiser', plur: 'gêiseres', g: 'm', verbo: 'Abre', faz: ['jorra três vezes e joga os inimigos para longe', 'jorram três vezes e jogam os inimigos para longe'],
+    desc: 'A água ferve sob o bando e jorra três vezes, jogando todos para longe.',
+    base: { dano: 20, intervalo: 2.7, vel: 1, raio: 84, qtd: 1, perfura: 0, dur: 1.75, alcance: 300, batida: 0.5 },
+  },
+  farol: {
+    id: 'farol', nome: 'Farol', forma: 'farol', arq: 'feixe', cor: '#FFE07A', inicial: null, preco: 1200,
+    sing: 'facho de luz', plur: 'fachos de luz', g: 'm', verbo: 'Acende', faz: ['dá uma volta ao seu redor e corta quem cruza', 'dão uma volta ao seu redor e cortam quem cruza'],
+    desc: 'Um facho de luz dá uma volta ao seu redor e corta quem cruza.',
+    base: { dano: 32, intervalo: 2.3, vel: 1, raio: 20, qtd: 1, perfura: 0, dur: 1.3, alcance: 215 },
+  },
   ...MAGIAS_DEUSES,
 };

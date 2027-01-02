@@ -2,7 +2,7 @@
 import { TAU, limitar } from '../util.js';
 import { CARIMBOS3, PX3, ZONAS3, EFEITOS3, HOSTIS } from './nivel3.js'; // >>> NÍVEL 3 <<<
 import { CARIMBOS4, PX4, METADE4, ZONAS4, HOSTIS4 } from './mundo3.js';
-import * as NOVAS from './magias_novas.js';
+import * as NOVAS from './magias_novas.js'; import * as LOJA from './magias_loja.js';
 import * as DEUSES from './magias_deuses.js';
 import { desenharCabecaDullahan } from './criaturas_chefes.js';
 import { fantasma } from './cacador.js';
@@ -39,10 +39,10 @@ DESENHOS.ampulheta = (g, c) => {
 };
 DESENHOS.ponteiro = (g, c) => { poli(g, [0, -0.045, 0.62, -0.02, 0.8, 0, 0.62, 0.02, 0, 0.045], c); losango(g, 0.6, 0, 0.07); g.fill(); };
 for (const h of HOSTIS4) HOSTIS.add(h);
-Object.assign(DESENHOS, CARIMBOS3, CARIMBOS4, NOVAS.CARIMBOS, DEUSES.CARIMBOS); // >>> NÍVEL 3 <<<
+Object.assign(DESENHOS, CARIMBOS3, CARIMBOS4, NOVAS.CARIMBOS, LOJA.CARIMBOS, DEUSES.CARIMBOS); // >>> NÍVEL 3 <<<
 const EM_PE = new Set(['torreta', 'automato', 'gato', 'mascaras', 'sonho', 'martelo', 'familiar', 'totem']);
-const ZONAS_R2 = { ...NOVAS.ZONAS, ...DEUSES.ZONAS }, EFEITOS_R2 = { ...NOVAS.EFEITOS, ...DEUSES.EFEITOS };
-const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, ...PX4, ...NOVAS.PX, ...DEUSES.PX, xp: 16, essencia: 18, lamina: 36 };
+const ZONAS_R2 = { ...NOVAS.ZONAS, ...LOJA.ZONAS, ...DEUSES.ZONAS }, EFEITOS_R2 = { ...NOVAS.EFEITOS, ...LOJA.EFEITOS, ...DEUSES.EFEITOS };
+const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estouro: 90, escudo: 64, nivel: 110, faisca: 8, ampulheta: 190, ponteiro: 110, ...PX3, ...PX4, ...NOVAS.PX, ...LOJA.PX, ...DEUSES.PX, xp: 16, essencia: 18, lamina: 36 };
 const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, poca: 1.02, geloLiso: 1.02, areiaMovedica: 1.02, brasaChao: 1.02, nivel: 1.03, faisca: 1, ...METADE4 };
 
 export class ArteEfeitos {

@@ -338,8 +338,9 @@ Object.assign(LANCAR, {
     const b = m.def.base, p = j.jogador, L = j.inimigosEm(p.x, p.y, b.alcance, x.b1).filter(tocavel); if (!L.length) return false; const v = j.vista;
     const gira = j.rng() * TAU, dur = b.dur / f.velMult;
     for (let k = 0; k < f.qtd; k++) {
-      const e = k % 2 ? null : L[Math.floor(j.rng() * L.length)], a = gira + k * TAU / f.qtd, d = b.alcance * (0.35 + 0.5 * j.rng());
-      const tx = limitar(e ? e.x : p.x + Math.cos(a) * d, Math.max(ARENA.x0, v.x + 20), Math.min(ARENA.x1, v.x + v.w - 20)), ty = limitar(e ? e.y : p.y + Math.sin(a) * d, Math.max(ARENA.y0, v.y + 20), Math.min(ARENA.y1, v.y + v.h - 20));
+      // três de cada quatro miram onde o inimigo VAI estar na queda (mirar onde ele está errava toda a horda em perseguição); o resto espalha
+      const e = k % 4 === 3 ? null : L[Math.floor(j.rng() * L.length)], a = gira + k * TAU / f.qtd, d = b.alcance * (0.35 + 0.5 * j.rng());
+      const tx = limitar(e ? e.x + e.vx * dur : p.x + Math.cos(a) * d, Math.max(ARENA.x0, v.x + 20), Math.min(ARENA.x1, v.x + v.w - 20)), ty = limitar(e ? e.y + e.vy * dur : p.y + Math.sin(a) * d, Math.max(ARENA.y0, v.y + 20), Math.min(ARENA.y1, v.y + v.h - 20));
       novoProjetil(j, m, f, 'estilhaco', p.x, p.y, Math.atan2(ty - p.y, tx - p.x), Math.hypot(tx - p.x, ty - p.y) / dur, 8 * areaDe(j, m, f), dur);
     }
     return true;
@@ -589,9 +590,9 @@ function retornando(j, p) {
 // Estilhaço da Chuva: voa por cima de todos (altura em p.b) e só fere ao cair.
 function voarEstilhaco(j, x, m, f, p, dt) {
   const falta = Math.max(dt, p.dur - p.t);
-  if (f.persegue) {
-    const a = j.maisProximo(p.x + p.vx * falta, p.y + p.vy * falta, 120 + 50 * f.persegue);
-    if (a) { const k = Math.min(1, dt * 9 * f.persegue); p.vx += ((a.x - p.x) / falta - p.vx) * k; p.vy += ((a.y - p.y) / falta - p.vy) * k; p.ang = Math.atan2(p.vy, p.vx); }
+  if (p.t > p.dur * 0.3) { // corrige um pouco a queda sozinho; Perseguir corrige muito mais
+    const a = j.maisProximo(p.x + p.vx * falta, p.y + p.vy * falta, 80 + 70 * f.persegue);
+    if (a) { const k = Math.min(1, dt * (3.5 + 9 * f.persegue)); p.vx += ((a.x - p.x) / falta - p.vx) * k; p.vy += ((a.y - p.y) / falta - p.vy) * k; p.ang = Math.atan2(p.vy, p.vx); }
   }
   p.x += p.vx * dt; p.y += p.vy * dt; prenderNaTela(j, p, 2); p.b = Math.sin(Math.min(1, p.t / p.dur) * Math.PI) * 80;
   if (p.t < p.dur) return;

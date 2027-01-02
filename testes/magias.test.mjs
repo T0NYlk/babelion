@@ -126,3 +126,15 @@ test('cadeias extremas não estouram o pool com a horda cheia', () => {
   for (const a of ev) for (const b of ev) { const { j } = preparar('dardo', [], { n: 130, vida: 500 }); for (const id of ['laminas', 'nova', IDS.length > 14 ? 'espinhos' : 'corrente']) j.aprender(id); j.mods.cadencia = 3; j.magias.forEach((m, i) => { m.slots = [a, b, ev[i % ev.length]]; }); for (let i = 0; i < 4; i++) j.trocarSlots(i, 0, 0); rodar(j, 2.5, () => { pico = Math.max(pico, j.projeteis.n); }); }
   assert.ok(pico < LIMITES.projeteis, String(pico)); console.log(`cadeias: pico de ${pico} projéteis`);
 });
+
+// Rodada 4: nenhuma magia pode ficar zerada, nem com o caçador fugindo em círculos da horda (foi assim que a Chuva de Fragmentos errou tudo).
+import { MAGIAS as TODAS } from '../js/dados/magias.js'; import { Jogo as Run } from '../js/jogo.js'; import { savePadrao as novoSave } from '../js/save.js'; import { criarInimigo as nascer } from '../js/inimigos.js';
+function fuga(id, seg = 25) {
+  const j = new Run({ patronoId: TODAS[id].inicial ?? 'cronos', save: novoSave(), semente: 7 }); j.pedirTela = () => {}; j.irParaAndar(2); j.telas.length = 0; j.magias.length = 0; j.aprender(id); j.andar.fila.length = 0; j.inimigos.limpar(); const p = j.jogador;
+  for (let t = 0; t < seg * 60; t++) {
+    while (j.inimigos.n < 14) { const a = j.rng() * 6.28, e = nascer(j, 'perseguidor', p.x + Math.cos(a) * 260, p.y + Math.sin(a) * 260); if (!e) break; e.vida = e.vidaMax = 30; }
+    p.vida = p.vidaMax; p.invT = 1; const a = t / 60 * 0.9, tx = 450 + Math.cos(a) * 260 - p.x, ty = 750 + Math.sin(a) * 300 - p.y, d = Math.hypot(tx, ty) || 1; j.atualizar(1 / 60, { x: tx / d, y: ty / d });
+  }
+  return j.placar.linhas.get('magia:' + id);
+}
+for (const id of Object.keys(TODAS)) test(`dano > 0 com o caçador em fuga: ${id}`, () => { const l = fuga(id); assert.ok(l?.dano > 0, `${id} não causou dano`); if (id === 'chuva') assert.ok(l.dano > 400, `chuva fraca: ${l.dano}`); });
