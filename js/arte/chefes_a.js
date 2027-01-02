@@ -5,12 +5,12 @@ import { registrar, taxa, aoAcaso } from './chefes_rig.js';
 import { limitar } from '../util.js';
 
 const sin = Math.sin, cos = Math.cos, max = Math.max;
-const poeira = (c, dt, P, cor, dx = 40) => { if (c.anda > 0.3 && c.alt < 8) for (let i = taxa(7 * c.anda, dt); i > 0; i--) P(1, c.x - c.lado * aoAcaso(-10, dx), c.y + 62, aoAcaso(-20, 20), aoAcaso(-26, -8), 0, aoAcaso(6, 12), 0.6, cor); };
+const poeira = (c, dt, P, cor, dx = 40) => { if (c.corre > 0.2 && c.alt < 8) for (let i = taxa(7 * c.anda, dt); i > 0; i--) P(1, c.x - c.lado * aoAcaso(-10, dx), c.y + 62, aoAcaso(-20, 20), aoAcaso(-26, -8), 0, aoAcaso(6, 12), 0.6, cor); };
 
 registrar({
   // Patriarca das copas: asas de couro com contas de ouro, barba de cipós e ganchos de ferro no lugar dos pés.
   sasabonsamAnciao: {
-    r: 56, chao: 72, somb: 58, rim: '#FFC08A', rimF: '#FF7A4A', passada: 22, leve: 0.8, partes: {
+    r: 56, chao: 72, somb: 54, apoios: [[0, 30]], rim: '#FFC08A', rimF: '#FF7A4A', leve: 0.8, partes: {
       asaA: ['f', (p, o) => { const M = o.f ? '#7A1F2C' : '#5A2236', S = '#2E1024'; p.f('M0 16Q-6 -22 12 -36Q44 -74 88 -58L96 -44Q84 -12 92 40Q74 18 62 44Q50 20 34 46Q20 26 0 36Z', M, S, 12); p.l('M86 -48Q70 -4 64 36M84 -50Q48 -10 36 38M10 -18Q44 -60 86 -50', '#A8505A', 4); p.l('M20 -8l0 22M40 -22l0 26M58 -30l0 22', OURO, 2); for (const [x, y] of [[20, 18], [40, 8], [58, -4]]) p.o(x, y, 5, 5, OURO, OURO_S); p.t([0, 0, 40, -46, 88, -54], 17, 11, '#93392F', '#541B26'); }],
       asaB: ['fq', (p, o) => { const M = o.f ? '#7A1F2C' : '#5A2236', S = '#2E1024'; if (o.q) p.f('M0 -6Q40 -34 74 -14L50 -2L62 16L36 10L42 42L22 28L14 62Q4 50 2 86Q-8 60 -12 40Z', M, S, 9); else p.f('M0 -6Q46 -40 92 -18Q70 2 76 36Q56 24 50 58Q34 44 24 82Q6 62 -2 92Q-12 60 -12 40Z', M, S, 10); p.l(o.q ? 'M4 0L44 2M2 4L26 24' : 'M4 0Q50 -14 72 10M2 4Q36 10 46 44M0 6Q16 30 20 66', '#A8505A', 4); p.t(o.q ? [0, 0, 36, -18, 66, -14] : [0, 0, 44, -24, 88, -16], 12, 6, '#93392F', '#541B26'); p.f('M-8 -4Q-12 -28 6 -36Q2 -18 10 -4Z', OSSO, OSSO_S, 4); }],
       coxa: (p) => { p.t([0, 0, 3, 18, 0, 34], 26, 16, '#93392F', '#541B26'); p.l('M-5 12l4 6l4 -6M-4 22l4 6l4 -6', '#541B26', 3); },
@@ -24,23 +24,26 @@ registrar({
       cabeca: ['fq', (p, o) => { const C = o.f ? '#C8322A' : '#93392F', S = '#541B26', olho = o.f ? '#FFFFFF' : '#FFD23F'; p.f('M-36 8Q-46 -40 0 -46Q46 -40 36 8Q20 16 0 14Q-20 16 -36 8Z', C, S, 11); for (const x of [-25, -13, 0, 13, 25]) if (!(o.q > 0 && x === 13)) p.q([x - 6, 8, x + 6, 8, x + 1, 27 - Math.abs(x) * 0.2], '#DCE8FF', '#8FA0BF', 3); p.f('M-40 -24Q-26 -40 -3 -16L3 -16Q26 -40 40 -24L30 -42Q0 -62 -30 -42Z', '#EFE3CC', '#A8927E', 6); p.e(-17, -12, 10, 7, 0.4, olho); p.e(17, -12, 10, 7, -0.4, olho); p.f('M-9 4Q0 -10 9 4Q5 9 0 6Q-5 9 -9 4Z', S); p.l('M-8 -38L0 -28L8 -38', OURO, 4); p.o(0, -45, 7, 7, '#5FC46A', '#2C7A4A'); if (o.q > 1) p.l('M22 -40L14 -28L24 -22L18 -8', '#FFD0A0', 3.5); }],
     },
     pose(R, c) {
-      const { a, g: G, t } = c, voo = max(c.anda * 0.5, c.alt > 8 ? 1 : 0.25), bat = sin(t * (4 + voo * 6)), h = sin(t * 3) * 4 - 6 + c.cansa * 8, abre = a.rugido * 0.35 + G.rugido * 0.3 + a.salto * -0.5 + a.golpe * 0.2;
-      for (const l of [-1, 1]) { R.em(l * 24, -46 + h, 0, l, 1); const q = -bat * (0.1 + voo * 0.3) - abre + c.cansa * 0.35 + G.bote * 0.4; R.p('asaB', cos(q - 0.02) * 91 - sin(q) * -51, sin(q) * 91 + cos(q) * -51, q * 0.6 - bat * 0.28 * (0.4 + voo) + c.cansa * 0.5); R.p('asaA', 0, 0, q); R.fim(); }
-      for (const l of [-1, 1]) { const q = sin(t * 2.6 + l) * 0.12 - c.anda * 0.25 + (c.alt > 8 ? 0.3 : 0); R.membro('coxa', 'gancho', l * 19, 14 + h, l * 22 - sin(q) * 40, 48 + h * 0.4 + sin(t * 2.6 + l) * 2, 34, 8, l); }
-      const b = (l) => { const lev = a.golpe * 1 + a.rugido + a.tiro * 0.5, gp = G.golpe + G.bote * 0.6; R.em(l * 42, -40 + h, 0, l, 1); R.membro('braco', 'mao', 0, 0, 22 + lev * 26 - gp * 6 + sin(t * 2 + l) * 3, 62 - lev * 120 + gp * 20, 44, 42, -1, null, 0, true); R.fim(); };
-      b(-1); b(1); R.p('torso', 0, h + c.resp * 1.2, 0, 1 + c.resp * 0.015);
-      const H = -70 + h - a.tiro * 6 + G.tiro * 6 + c.cansa * 8, hx = c.olha * 4 + G.golpe * 5, m = c.boca;
-      for (const l of [-1, 1]) R.p('orelha', hx + l * 28, H - 30, l * (0.1 + sin(t * 5 + l * 2) * 0.07 + c.cansa * 0.5 - a.rugido * 0.2), l, 1);
-      R.p('goela', hx, H + 14, 0, 1, 0.6 + m); R.p('queixo', hx, H + 14 + m * 18);
-      for (let i = -1; i < 2; i++) { const s = sin(t * 2.4 + i) * 5 - c.lado * c.anda * 3, y = H + 38 + m * 18; R.ini(); R.pt(hx + i * 14, y); R.pt(hx + i * 16 + s * 0.4, y + 22); R.pt(hx + i * 14 + s, y + 46 - Math.abs(i) * 10); R.tubo(13, 3, '#EFE3CC', '#A8927E'); R.losangos(0.3, 0.7, 2, 4, OURO); }
-      R.p('cabeca', hx, H, sin(t * 1.7) * 0.03 + c.dor * 0.1);
+      // Morcego pesado: a batida ergue o corpo, a ponta da asa chega depois do ombro e as pernas de gancho arrastam atrás.
+      const { a, g: G, t } = c, fl = sin(c.bat), pt = sin(c.bat - 0.95), amp = 0.2 + Math.min(1, c.anda) * 0.2 + c.ar * 0.12, plana = G.bote * 0.9 + c.cansa * 0.5, h = -14 - cos(c.bat - 0.5) * (4 + 5 * Math.min(1, c.anda)) + c.cansa * 12 + c.cabY * 0.5, abre = a.rugido * 0.5 + G.rugido * 0.35 + a.golpe * 0.5 - a.salto * 0.55 - G.golpe * 0.5 + a.tiro * 0.2;
+      for (const l of [-1, 1]) { R.em(l * 30, -50 + h, 0, l, 1); const q = -fl * amp * (1 - plana * 0.7) - abre + c.cansa * 0.4 + G.bote * 0.35 + l * c.inc * 0.6; R.p('asaB', cos(q) * 91 + sin(q) * 51, sin(q) * 91 - cos(q) * 51, q - pt * (amp * 1.5) * (1 - plana * 0.6) + c.cansa * 0.5 + G.golpe * 0.5 - a.golpe * 0.25); R.p('asaA', 0, 0, q); R.fim(); }
+      for (const l of [-1, 1]) { const q = c.cau * 26 - c.anda * 9 + sin(t * 2.6 + l) * 4, rec = a.bote * 10 + a.salto * 14 + c.ar * 8; R.membro('coxa', 'gancho', l * 19, 16 + h, l * (25 + a.golpe * 8) + q + G.bote * 30, 52 + h * 0.5 - rec + sin(t * 2.6 + l) * 2, 36, 12, l); }
+      const b = (l) => { const lev = a.golpe + a.rugido * 0.9 + a.tiro * 0.4, gp = max(G.golpe, G.bote * 0.7), fora = l * c.inc * 30; R.em(l * 48, -42 + h, 0, l, 1); R.membro('braco', 'mao', 0, 0, 26 + lev * 34 - gp * 44 + fora - c.cau * 8 * l, 60 - lev * 128 + gp * 26 + sin(c.bat - 1.4) * 5, 44, 42, -1, null, 0, true); R.fim(); };
+      if (G.golpe < 0.25) { b(-1); b(1); }
+      R.s('torso', c.cab * -0.25, h + c.resp * 1.2, c.cau * 0.1, 1 + c.resp * 0.02, 1 - c.resp * 0.014);
+      const H = -78 + h - a.tiro * 8 + G.tiro * 10 + c.cansa * 10 - a.golpe * 8 + G.golpe * 18 + c.cabY, hx = c.olha * 4 + c.cab * 1.1 + G.golpe * 6, m = c.boca;
+      for (const l of [-1, 1]) R.p('orelha', hx + l * 28, H - 30, l * (0.1 + sin(t * 5 + l * 2) * 0.05 + c.cansa * 0.5 - a.rugido * 0.2 + a.bote * 0.35 + c.cabY * 0.02) + c.cau * 0.35, l, 1 + c.cabY * 0.012);
+      R.p('goela', hx, H + 14, 0, 1, 0.6 + m); R.s('queixo', hx - c.cab * 0.15, H + 14 + m * 20);
+      for (let i = -1; i < 2; i++) { const s = sin(t * 2.4 + i) * 4 + c.cau2 * 26, y = H + 38 + m * 20; R.ini(); R.pt(hx + i * 14, y); R.pt(hx + i * 16 + s * 0.4, y + 22); R.pt(hx + i * 14 + s, y + 46 - Math.abs(i) * 10 - Math.abs(c.cau2) * 8); R.tubo(13, 3, '#EFE3CC', '#A8927E'); R.losangos(0.3, 0.7, 2, 4, OURO); }
+      R.s('cabeca', hx, H, sin(t * 1.7) * 0.03 + c.cab * 0.012 - c.dor * 0.1);
       if (c.ft > 0.1) { R.brilho(hx - 17, H - 12, 26, '#FF5A3A', 0.6); R.brilho(hx + 17, H - 12, 26, '#FF5A3A', 0.6); }
+      if (G.golpe >= 0.25) { b(-1); b(1); } // a garra cruza na frente do corpo
     },
     emite(c, dt, P) { for (let i = taxa(3 + c.anda * 5 + c.f * 10, dt); i > 0; i--) c.f ? P(0, c.x + aoAcaso(-90, 90), c.y - c.alt + aoAcaso(-60, 40), aoAcaso(-14, 14), aoAcaso(-70, -30), 0, 5, 0.9, '#FF8A3A') : P(2, c.x + aoAcaso(-110, 110), c.y - c.alt - aoAcaso(30, 110), aoAcaso(-20, 20), 30, 30, 6, 1.5, i & 1 ? '#7FA83C' : '#C98A2E'); },
   },
   // Ogro coroado: juba branca, três chifres, tanga de tigre e o porrete de ferro maior que um homem.
   oniRei: {
-    r: 60, chao: 70, somb: 64, rim: '#FFC9B8', rimF: '#FFA23A', passada: 20, partes: {
+    r: 60, chao: 70, somb: 62, rim: '#FFC9B8', rimF: '#FFA23A', passada: 15, po: '#B58A7A', pes: [[-40, 60, 0, 20, 30], [40, 60, 0.5, 20, 30]], partes: {
       coxa: ['f', (p, o) => p.t([0, -6, 6, 16, 0, 32], 46, 32, o.f ? '#E8392C' : '#B82838', '#6E1630')], canela: ['f', (p, o) => { p.t([0, 0, 0, 28], 32, 28, o.f ? '#E8392C' : '#B82838', '#6E1630'); p.q([-17, 4, 17, 4, 15, 20, -15, 20], '#59638A', '#2B3054', 5); p.l('M-9 12l0 .1M0 12l0 .1M9 12l0 .1', '#DDE6F5', 5); }], pe: ['f', (p, o) => { p.f('M-20 10Q-22 -12 2 -12Q28 -10 30 10Z', o.f ? '#E8392C' : '#B82838', '#6E1630', 6); for (const x of [6, 15, 24]) p.q([x - 4, 10, x - 1, -1, x + 5, 10], OSSO, OSSO_S, 2); }],
       braco: ['f', (p, o) => { p.t([0, -4, 8, 22, 0, 46], 44, 32, o.f ? '#F0402E' : '#C42D3A', '#6E1630'); p.l('M-10 6Q2 14 14 4M-6 28Q2 32 10 26', '#6E1630', 4); }],
       ante: ['fq', (p, o) => { const C = o.f ? '#F0402E' : '#C42D3A', S = '#6E1630'; p.t([0, 0, 3, 20, 0, 36], 33, 27, C, S); if (o.q < 2) { p.q([-20, 6, 20, 6, 17, 28, -17, 28], OURO, OURO_S, 6); p.q([-7, 17, 0, 9, 7, 17, 0, 25], '#8A2C6B', '#4E1644', 2); } p.o(0, 44, 20, 18, C, S); p.l('M-10 50l0 7M0 52l0 7M10 50l0 7', S, 3.5); }],
@@ -52,22 +55,23 @@ registrar({
       cabeca: ['fq', (p, o) => { const C = o.f ? '#F0402E' : '#C42D3A', S = '#6E1630', olho = o.f ? '#FFFFFF' : '#FFE14D'; for (const [x, q, h] of [[-26, -0.5, 54], [26, 0.5, 54], [0, 0, 44]]) p.em(x, -32, q, 1, () => { const cai = (o.q > 0 && x > 0) || (o.q > 1 && x === 0); p.f(cai ? 'M-11 4L-9 -16L-3 -10L2 -20L10 4Z' : `M-11 4Q-10 ${-h * 0.6} ${x ? 6 * Math.sign(x) : 0} ${-h}Q12 ${-h * 0.5} 11 4Z`, OSSO, OSSO_S, 6); p.l('M-8 -6L8 -6', OSSO_S, 3.5); }); p.f('M-34 -26Q0 -50 34 -26Q40 0 30 16Q0 22 -30 16Q-40 0 -34 -26Z', C, S, 9); for (const x of [-12, 0, 12]) p.q([x - 5, 14, x + 5, 14, x, 25], '#FFF6E0', OSSO_S, 2); p.q(o.q ? [-38, -38, -24, -24, -12, -40, -2, -24, 6, -28, 36, -20, 34, -12, -34, -12] : [-38, -38, -24, -24, -12, -42, 0, -24, 12, -42, 24, -24, 38, -38, 34, -12, -34, -12], OURO, OURO_S, 5); p.o(0, -20, 6, 6, '#8A2C6B', '#4E1644'); p.l('M-31 -9L-6 3M31 -9L6 3', TINTA, 9); p.e(-16, 3, 8.5, 5.5, 0.35, olho); p.e(16, 3, 8.5, 5.5, -0.35, olho); p.f('M-9 13Q0 3 9 13Q0 17 -9 13Z', S); }],
     },
     pose(R, c) {
-      const { a, g: G, t } = c, q = Math.abs(sin(c.passo)) * 5 * Math.min(1, c.anda), b = -q + c.resp * 1.5 + c.cansa * 5, gi = sin(c.passo) * 0.045 * Math.min(1, c.anda);
-      const ant = max(a.golpe, a.pisao * 0.8, a.rugido * 0.6, a.giro * 0.5), bate = max(G.golpe, G.pisao), vira = c.varre || 0;
-      for (const [l, x] of [[1, -30], [0, 30]]) { R.passo(c, l * 3.14, 20, 18); R.membro('coxa', 'canela', x, -2 + b * 0.4, x * 1.3 + R.px, 60 + R.py - (x > 0 ? a.pisao * 34 : 0), 36, 28, x > 0 ? -0.6 : 0.6, 'pe', 0); }
-      R.em(0, b - 22, gi + ant * -0.1 + bate * 0.14);
-      R.membro('braco', 'ante', -58, -58, -84 - a.rugido * 14 + bate * 10, 14 + sin(c.passo) * 8 * c.anda - a.rugido * 60 - a.tiro * 50 + G.tiro * 20, 46, 40, 1, null, 0, true);
-      R.p('juba', 0, -88 + c.resp, sin(t * 1.9) * 0.04 - gi, 1.05 + sin(t * 2.3) * 0.02); R.p('torso', 0, 0, 0, 1 + c.resp * 0.012); R.p('tanga', 0, 32, -gi * 2 + sin(t * 2) * 0.02);
+      // Peso de um pé para o outro: a bacia cai no lado do passo, o peito gira ao contrário e a cabeça chega por último.
+      const { a, g: G, t } = c, an = Math.min(1, c.anda), sw = sin(c.passo) * an, b = -Math.abs(sin(c.passo)) * 7 * an + c.resp * 1.5 + c.cansa * 9 + 4;
+      const ant = max(a.golpe, a.pisao * 0.8, a.rugido * 0.6, a.giro * 0.5), bate = max(G.golpe, G.pisao), px = -sw * 7 + c.cab * -0.3;
+      for (const [i, x] of [[0, -30], [1, 30]]) { R.pe(c, i); const er = i ? a.pisao * 40 : 0; R.membro('coxa', 'canela', x + px * 0.8, -20 + b * 0.6, R.px + c.ar * x * 0.3, R.py - er - c.ar * 20, 42, 37, i ? -0.7 : 0.7, 'pe', R.pang + (er > 4 ? -0.3 : 0)); }
+      R.em(px, b - 40, -sw * 0.055 - ant * 0.17 + bate * 0.24); const tor = sw * 0.07;
+      R.membro('braco', 'ante', -62, -60, -94 - a.rugido * 16 + bate * -16 - ant * 6 + sw * 24, 12 - Math.abs(sw) * 6 - a.rugido * 66 - a.tiro * 92 + G.tiro * 30 - c.cabY * 0.6, 48, 42, 1, null, 0, true);
+      R.p('juba', c.cab * 0.5, -90 + c.resp + c.cabY * 0.5, sin(t * 1.9) * 0.03 + c.cau * 0.3, 1.05 + sin(t * 2.3) * 0.02); R.s('tanga', 0, 33, sw * 0.1 + c.cau * 0.16 + sin(t * 2) * 0.02, 1, 1 - c.cabY * 0.012); R.s('torso', 0, 0, tor, 1 + c.resp * 0.014, 1 - c.resp * 0.012);
       // cabeça antes do braço do porrete: o golpe passa na frente
-      const m = c.boca; R.em(0, -96 + c.cansa * 9 + bate * 8, c.olha * 0.16 + sin(t * 1.6) * 0.02); R.p('queixo', 0, 18 + m * 13); R.p('cabeca'); if (c.ft > 0.1) { R.brilho(-16, 3, 24, '#FFB03A', 0.7 * c.ft); R.brilho(16, 3, 24, '#FFB03A', 0.7 * c.ft); } R.fim();
-      const k = ant * 1, tx = 92 - k * 34 + bate * 30, ty = 14 - k * 130 + bate * 30 - sin(c.passo) * 6 * c.anda, qp = 0.3 - k * 0.95 + bate * 1.75 + sin(t * 2) * 0.03 + c.cansa * 1.9; R.ik(58, -58, tx, ty, 46, 42, -1); const { ex, ey, a1, a2, kx, ky } = R; R.p('porrete', ex, ey, qp); R.p('ante', kx, ky, a2); R.p('braco', 58, -58, a1);
-      R.fim(); if (c.ft > 0.05) for (let i = 0; i < 3; i++) { const u = t * 1.5 + i * 2.1, s = sin(u); R.chama(cos(u) * 112, -70 + s * 22 + b, 12 * c.ft, 36 * c.ft, t * 11 + i, '#4A7BFF', '#CFF2FF'); }
+      const m = c.boca; R.em(c.cab + ant * -6 + bate * 10 + sw * 2, -102 + c.cansa * 13 + bate * 12 - ant * 3 + c.cabY * 0.8, c.olha * 0.16 + c.cab * 0.012 + ant * 0.1 - bate * 0.1 + sin(t * 1.6) * 0.02); R.p('queixo', 0, 18 + m * 15); R.s('cabeca'); if (c.ft > 0.1) { R.brilho(-16, 3, 24, '#FFB03A', 0.7 * c.ft); R.brilho(16, 3, 24, '#FFB03A', 0.7 * c.ft); } R.fim();
+      const k = ant, tx = 98 - k * 50 + bate * 34 - sw * 9, ty = 14 - k * 142 + bate * 40 - Math.abs(sw) * 5 + c.cabY * 0.5, qp = 0.3 - k * 1.35 + bate * 1.7 + sw * 0.08 - c.cau * 0.18 + sin(t * 2) * 0.03 + c.cansa * 1.9; R.ik(62, -58, tx, ty, 48, 44, -1); const { ex, ey, a1, a2, kx, ky, est } = R; R.s('porrete', ex, ey, qp); R.arco(50, -30, 190, -1.25, 0.6, c.f ? '#FFD04A' : '#FFF0E0', (c.impK === 'golpe' || c.impK === 'pisao') && c.imp < 0.94 ? c.imp - 0.5 : 0); R.s('ante', kx, ky, a2, 1, est); R.s('braco', 62, -58, a1, 1, est);
+      R.fim(); if (c.ft > 0.05) for (let i = 0; i < 3; i++) { const u = t * 1.5 + i * 2.1, s = sin(u); R.chama(cos(u) * 118, -84 + s * 22 + b, 12 * c.ft, 36 * c.ft, t * 11 + i, '#4A7BFF', '#CFF2FF'); }
     },
     emite(c, dt, P) { poeira(c, dt, P, '#B58A7A'); if (c.f || c.cansa > 0.5) for (let i = taxa(7, dt); i > 0; i--) P(5, c.x + c.lado * 16, c.y - 78, c.lado * 30, aoAcaso(-46, -20), 0, 7, 0.8, '#FFE3DA'); },
   },
   // Crocodilo primordial: o lombo é terra viva, com pirâmide e agaves, e há bocas nas juntas.
   cipactli: {
-    r: 62, chao: 60, somb: 92, rim: '#A6FFE6', rimF: '#FF7A5A', passada: 15, enterra: true, altura: 190, partes: {
+    r: 62, chao: 60, somb: 90, rim: '#A6FFE6', rimF: '#FF7A5A', passada: 11, po: '#4FA89A', pes: [[-36, 47, 0.5, 13, 20, 0.5], [70, 47, 0.75, 13, 20, 0], [-72, 48, 0, 15, 22, 0], [50, 48, 0.25, 15, 22, 0.5]], enterra: true, altura: 200, partes: {
       coxa: (p) => { p.t([0, -4, -4, 14, 0, 26], 40, 30, '#2C8F72', '#14504F'); p.l('M-10 4l8 -6l8 6M-8 14l7 -5l8 5', '#7FF0D0', 3); }, pe: (p) => { p.f('M-18 -12Q4 -20 18 -6L34 12L-18 12Z', '#2C8F72', '#14504F', 6); for (const x of [8, 19, 30]) p.q([x - 6, 12, x - 1, 0, x + 6, 13], OSSO, OSSO_S, 2); },
       perna2: (p) => p.t([0, 0, 2, 16], 28, 24, '#2C8F72', '#14504F'),
       coxaE: (p) => p.t([0, -4, 0, 26], 36, 26, '#14504F', '#0C3238'), perna2E: (p) => p.t([0, 0, 0, 16], 26, 22, '#14504F', '#0C3238'), peE: (p) => p.f('M-16 -10Q4 -16 16 -4L30 12L-16 12Z', '#14504F', '#0C3238', 5),
@@ -79,18 +83,19 @@ registrar({
       cabeca: ['fq', (p, o) => { const C = '#2C8F72', S = '#14504F'; for (let i = 0; i < 7; i++) if (!(o.q > 1 && i > 4)) p.q([32 + i * 11, 2 - i * 0.4, 42 + i * 11, 1 - i * 0.4, 37 + i * 11, 20 + (i % 2) * 5], '#FFF6E0', OSSO_S, 2); p.f('M-20 4Q-22 -38 8 -46Q34 -50 42 -28L96 -20Q104 -30 114 -22Q124 -12 114 2L30 6Q-4 16 -20 4Z', C, S, 10); p.l('M52 -16l6 -6l6 7l6 -6l6 7l6 -5', S, 4); p.o(106, -18, 6, 5, S); p.o(107, -19, 2.6, 2.3, TINTA); p.f(o.q ? 'M-16 -32L-34 -58L-14 -50L-14 -70L0 -56L8 -62L16 -44Z' : 'M-16 -32L-36 -66L-15 -52L-18 -86L2 -60L14 -84L18 -56L36 -66L26 -38Z', '#D8372F', '#8A1B2C', 7); p.l('M-14 -36Q4 -48 28 -40', OURO, 7); p.o(-6, -42, 4.5, 4.5, '#2EC4B6'); p.o(10, -45, 4.5, 4.5, '#2EC4B6'); p.o(12, -20, 16, 15, OURO, OURO_S); p.e(14, -20, 9, 8, 0.1, o.f ? '#FF4B3A' : '#FFE14D'); p.l('M-6 -34L32 -25', TINTA, 7); p.o(-14, 2, 9, 9, OURO, OURO_S); }],
     },
     pose(R, c) {
-      const { a, g: G, t } = c, P = c.passo, b = c.resp * 1.5 + c.cansa * 5 + Math.abs(sin(P)) * -2 * c.anda, ond = sin(P) * 0.05 * c.anda, V = c.estado === 'varre' || a.golpe > 0.3 ? 1 : 0, sw = a.golpe * 26 - G.golpe * 40;
-      R.ini(); const s = (i) => sin(t * 2.2 - i * 0.8 + P * 0.6) * (6 + i * 5) * (0.5 + c.anda * 0.5); R.pt(-70, 4 + b); R.pt(-102, 14 + b + s(1) * 0.4); R.pt(-134, 18 + s(2) * 0.6 - a.golpe * 20 + G.golpe * 16); R.pt(-160 + G.golpe * 20, 4 + s(3) - a.golpe * 50 + G.golpe * 34); R.pt(-170 + sw, -22 + s(4) - a.golpe * 60 + G.golpe * 60); R.curva(58, 9, 30); R.cristas(0.12, 0.95, 8, 22, c.f ? '#FFB03A' : '#D8372F', 1, 0.7, 0); R.pele('#2C8F72', '#14504F'); R.faixas(0.15, 0.85, 7, '#7FF0D0', 3, 0.5);
-      R.pata(c, 'coxaE', 'perna2E', 'peE', -46, 14 + b, 49, 0, 18, 12, 26, 18, 0.7, -1); R.pata(c, 'coxaE', 'perna2E', 'peE', 60, 14 + b, 49, 3.14, 18, 12, 26, 18, -0.7, 1);
-      R.em(0, b, ond - a.bote * 0.02); R.p('dorso', -4, -34); R.p('corpo', 0, 0, 0, 1, 1 + c.resp * 0.02); R.p('boca', -62, 2, sin(t * 2) * 0.15, 0.85 + 0.12 * sin(t * 3.1), 0.9 + 0.3 * sin(t * 3.1)); R.fim();
-      R.pata(c, 'coxa', 'perna2', 'pe', -66, 18 + b, 48, 3.14, 20, 14, 26, 18, 0.7, -1); R.pata(c, 'coxa', 'perna2', 'pe', 48, 18 + b, 48, 0, 20, 14, 26, 18, -0.7, 1);
-      const m = c.boca, q = c.olha * 0.3 - a.bote * 0.2 - a.tiro * 0.25 - a.rugido * 0.35 + G.rugido * -0.15 + ond * -1.5; R.em(70 + G.bote * 16 - a.bote * 12, -16 + b + c.cansa * 8, q); R.p('goela', 8, 12, m * 0.25, 1, 0.5 + m * 1.2); R.p('queixo', 4, 14, 0.04 + m * 0.5); R.p('cabeca', 0, 0, -m * 0.3); if (c.ft > 0.1) R.brilho(14, -20, 34, '#FF4B3A', 0.8 * c.ft); R.fim(); R.p('boca', 46, 8 + b, -0.2, 0.9, 0.9 + 0.3 * sin(t * 2.7 + 2));
+      // O corpo serpenteia de lado: ancas e ombros torcem em sentidos opostos, a onda da cauda fica parada no mundo enquanto ele avança.
+      const { a, g: G, t } = c, an = Math.min(1, c.anda), P = c.passo, b = -10 + c.resp * 1.5 + c.cansa * 9 - Math.abs(sin(P)) * 3 * an + a.bote * 7, ond = sin(P) * 0.06 * an, lev = a.golpe - G.golpe, K = a.bote * 10 - G.bote * 8;
+      R.ini(); const s = (i) => (sin(t * 1.7 - i * 0.8) * (3 + i * 3) + sin(c.rasto * 0.045 - i * 0.95) * (3 + i * 5) * an) + c.cau * (4 + i * 9), lat = c.cau2 * 10; R.pt(-66, 2 + b); R.pt(-104 - K, 14 + b + s(1) * 0.4); R.pt(-140 - K, 20 + s(2) * 0.6 - lev * 20); R.pt(-172 + G.golpe * 30 - K * 1.4, 6 + s(3) - lev * 56); R.pt(-190 + lev * 30 - K * 1.8 + lat, -24 + s(4) - lev * 74); R.curva(54, 9, 30); R.cristas(0.12, 0.95, 8, 22, c.f ? '#FFB03A' : '#D8372F', 1, 0.7, 0); R.pele('#2C8F72', '#14504F'); R.faixas(0.15, 0.85, 7, '#7FF0D0', 3, 0.5);
+      R.pata(c, 0, 'coxaE', 'perna2E', 'peE', -44, 6 + b, 30, 23, 0.7, -1); R.pata(c, 1, 'coxaE', 'perna2E', 'peE', 60, 6 + b, 30, 23, -0.7, 1);
+      R.em(0, b, ond - a.bote * 0.05 + G.bote * 0.04); R.p('dorso', -4 + c.cau * 3, -35, c.cau * 0.05 - ond * 0.5); R.p('corpo', 0, 0, 0, 1, 1 + c.resp * 0.02); R.p('boca', -62, 2, sin(t * 2) * 0.15, 0.85 + 0.12 * sin(t * 3.1), 0.9 + 0.3 * sin(t * 3.1) + a.rugido * 0.3); R.fim();
+      R.pata(c, 2, 'coxa', 'perna2', 'pe', -66, 9 + b, 30, 23, 0.7, -1); R.pata(c, 3, 'coxa', 'perna2', 'pe', 46, 9 + b, 30, 23, -0.7, 1);
+      const m = c.boca, q = c.olha * 0.3 - a.bote * 0.3 - a.tiro * 0.3 - a.rugido * 0.42 + G.rugido * -0.15 + G.tiro * 0.1 - ond * 2.4 + c.cab * 0.012; R.em(80 + G.bote * 26 - a.bote * 18 + G.tiro * 10 - a.tiro * 8 + c.cab, -20 + b + c.cansa * 10 + c.cabY * 0.9, q); R.p('goela', 8, 12, m * 0.25, 1, 0.5 + m * 1.2); R.s('queixo', 4, 14, 0.04 + m * 0.62); R.s('cabeca', 0, 0, -m * 0.34); if (c.ft > 0.1) R.brilho(14, -20, 34, '#FF4B3A', 0.8 * c.ft); R.fim(); R.p('boca', 44, 5 + b, -0.2, 0.9, 0.9 + 0.3 * sin(t * 2.7 + 2));
     },
     agua: true, emite(c, dt, P) { poeira(c, dt, P, '#4FA89A', 110); if (c.g.bote > 0.4 || c.oculto > 0.3) for (let i = taxa(26, dt); i > 0; i--) P(3, c.x + aoAcaso(-70, 70), c.y + 50, aoAcaso(-60, 60), aoAcaso(-190, -90), 420, 5, 0.7, '#A6FFE6'); },
   },
   // Filhote enorme: pelo de geada, patas grandes demais e a corrente partida que arrasta.
   filhoteFenrir: {
-    r: 54, chao: 62, somb: 78, rim: '#CFE6FF', rimF: '#FF6A78', passada: 24, garra: 1, partes: {
+    r: 54, chao: 62, somb: 76, rim: '#CFE6FF', rimF: '#FF6A78', passada: 15, po: '#DCEBFF', pes: [[-44, 53, 0.5, 18, 19, 0.1], [50, 53, 0.75, 18, 19, 0.62], [-62, 54, 0, 20, 22, 0], [36, 54, 0.25, 20, 22, 0.5]], partes: {
       coxa: (p) => { p.t([0, -8, -8, 14, 0, 32], 42, 24, '#566A9C', '#2A3160'); p.q([-20, 0, -30, 12, -16, 14, -22, 26, -6, 22], '#566A9C', '#2A3160', 3); }, canela: (p) => p.t([0, 0, 4, 14, 0, 28], 22, 18, '#566A9C', '#2A3160'),
       ombro: (p) => { p.t([0, -8, 4, 14, 0, 30], 38, 24, '#566A9C', '#2A3160'); p.q([-16, 6, -24, 18, -12, 18, -14, 30, 0, 24], '#566A9C', '#2A3160', 3); },
       pe: (p) => { p.f('M-15 8Q-20 -12 2 -14Q28 -14 30 8Z', '#DCE8FF', '#8FA4DA', 6); p.l('M6 -2l0 8M16 -2l0 8', '#55628A', 3.5); for (const x of [4, 15, 26]) p.q([x - 3, 8, x + 2, 2, x + 6, 11], TINTA); },
@@ -104,16 +109,16 @@ registrar({
       elo: (p) => { const g = p.g; for (const [w, c] of [[10, TINTA], [5.5, OURO]]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.ellipse(0, 7, 6, 9, 0, 0, 7); g.stroke(); } }, colar: ['q', (p, o) => { const g = p.g; for (let i = 0; i < (o.q > 1 ? 3 : 6); i++) { const x = -26 + i * 11, y = sin(i * 0.63) * 20; for (const [w, c] of [[12, TINTA], [6, i % 2 ? OURO : '#FFDD8A']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.ellipse(x, y, 9, 6.5, i % 2 ? 0.9 : 0.1, 0, 7); g.stroke(); } } }],
     },
     pose(R, c) {
-      const { a, g: G, t } = c, P = c.passo, cor = limitar(c.anda - 0.9, 0, 1), gal = sin(P) * cor, b = -Math.abs(sin(P)) * 5 * Math.min(1, c.anda) + c.resp * 1.2 + c.cansa * 6, flex = gal * 0.12 + a.bote * 0.14 + a.salto * 0.1, baixa = a.bote * 12;
-      R.ini(); const s = (i) => sin(t * 2.6 - i * 0.9) * (3 + i * 3); R.pt(-64, -6 + b); R.pt(-92, -14 + b + s(1)); R.pt(-122, -36 + cor * 16 + s(2) - a.rugido * 14 + c.cansa * 20); R.pt(-140, -72 + cor * 44 + s(3) - a.rugido * 10 + c.cansa * 60); R.pt(-136 - cor * 24, -104 + cor * 66 + s(3) + c.cansa * 80); R.curva(20, 3, 46); R.cristas(0.15, 0.9, 6, 20, '#566A9C', 1, 1, 1); R.cristas(0.15, 0.85, 5, 18, '#2A3160', -1, 1, 1); R.pele('#566A9C', '#2A3160'); R.ventre('#DCE8FF', -1, 0.6, 0.62, 1);
-      const pt = (e, x, y, f, fr) => R.pata(c, (fr > 0 && !e ? 'ombro' : 'coxa') + (e ? 'E' : ''), 'canela' + (e ? 'E' : ''), 'pe' + (e ? 'E' : ''), x, y, 54, f, 24 + cor * 12, 18 + cor * 8, 31, 28, fr > 0 ? 0.8 : 1, fr);
-      pt(1, -40, 0 + b + baixa * 0.3, cor > 0.3 ? 0.5 : 0, -1); pt(1, 42, 2 + b + baixa, cor > 0.3 ? 3.6 : 3.14, 1);
-      R.em(0, b); R.p('gelo', -8, -36 + baixa * 0.5, flex * 0.4); R.p('quadril', -36, -2, flex); R.p('peito', 24, -6 + baixa, -flex * 0.8 - a.rugido * 0.12, 1 + c.resp * 0.015); R.fim();
-      pt(0, -56, 4 + b + baixa * 0.3, cor > 0.3 ? 0 : 3.14, -1); pt(0, 30, 8 + b + baixa, cor > 0.3 ? 3.1 : 0, 1);
-      const m = c.boca, uiv = max(a.rugido, G.rugido), hx = 62 + G.bote * 14 - a.bote * 10, hy = -50 + b + baixa * 1.6 + c.cansa * 16 - uiv * 10 + G.golpe * 8, q = c.olha * 0.35 - uiv * 0.75 - a.tiro * 0.3;
-      R.ini(); R.pt(22, -24 + b + baixa); R.pt(42, -40 + b + baixa); R.pt(hx - 4, hy + 2); R.tubo(64, 48, '#566A9C', '#2A3160'); R.p('colar', 42, -14 + b + baixa, -0.35 + sin(P * 2) * 0.05);
-      const sw = -c.lado * 0 - c.anda * 0.7 + sin(t * 3) * 0.2; let ex = 24, ey = 2 + b + baixa; const nE = c.q > 1 ? 2 : 4; for (let i = 0; i < nE; i++) { const r = sw * (0.5 + i * 0.25) + sin(t * 4 + i) * 0.08; R.p('elo', ex, ey, -r); ex += sin(r) * 15; ey += cos(r) * 15; }
-      R.em(hx, hy, q); R.p('orelha', -2, -36, 0.1 + sin(t * 6) * 0.04 - a.bote * 0.7 - c.anda * 0.15, 0.85); R.p('queixo', 8, 8, m * 0.55); R.p('orelha', -24, -30, -0.3 - a.bote * 0.7 - cor * 0.3 + max(0, sin(t * 1.3) - 0.95) * 4); R.p('cabeca', 0, 0, -m * 0.14); if (c.ft > 0.1) R.brilho(0, -12, 30, '#FF4B4F', 0.9 * c.ft); R.fim();
+      // Andando, quatro tempos; correndo, a espinha dobra e abre: as traseiras entram sob o peito e as dianteiras se lançam à frente.
+      const { a, g: G, t } = c, an = Math.min(1, c.anda), P = c.passo, cor = c.corre, gal = sin(P + 0.5) * cor, b = -14 - Math.abs(sin(P)) * 4 * an * (1 - cor) - max(0, gal) * 9 + c.resp * 1.2 + c.cansa * 9 + c.cabY * 0.3, flex = gal * 0.2 + a.bote * 0.16 + a.salto * 0.14 - G.bote * 0.1 * (1 - cor), baixa = a.bote * 17 + a.salto * 6, rol = sin(P) * 0.035 * an * (1 - cor), uiv = max(a.rugido, G.rugido);
+      R.ini(); const s = (i) => sin(t * 2.6 - i * 0.9) * (3 + i * 2.5), cl = c.cau * 12, c2 = c.cau2 * 26, des = cor * 1 + G.bote * 0.5; R.pt(-62, -6 + b - baixa * 0.3); R.pt(-94, -12 + b + s(1)); R.pt(-124, -34 + des * 18 + s(2) + cl - uiv * 14 + c.cansa * 22 + b * 0.5); R.pt(-144 - des * 12, -72 + des * 50 + s(3) + c2 - uiv * 10 + c.cansa * 66 + b * 0.5 - a.bote * 10); R.pt(-140 - des * 34, -106 + des * 78 + s(3) + c2 * 1.5 + c.cansa * 88 + b * 0.5 - a.bote * 16); R.curva(20, 3, 46); R.cristas(0.15, 0.9, 6, 20, '#566A9C', 1, 1, 1); R.cristas(0.15, 0.85, 5, 18, '#2A3160', -1, 1, 1); R.pele('#566A9C', '#2A3160'); R.ventre('#DCE8FF', -1, 0.6, 0.62, 1);
+      R.pata(c, 0, 'coxaE', 'canelaE', 'peE', -38, -2 + b + baixa * 0.3, 36, 33, 1, -1); R.pata(c, 1, 'coxaE', 'canelaE', 'peE', 42, 0 + b + baixa, 36, 33, 0.8, 1);
+      R.em(0, b); R.p('gelo', -10 + c.cau * 3, -37 + baixa * 0.5, flex * 0.4 + rol); R.p('quadril', -38, -2 - a.bote * 5, flex + rol); R.s('peito', 24 + G.bote * 5, -7 + baixa, -flex * 0.9 - uiv * 0.16 - rol * 1.4, 1 + c.resp * 0.018, 1 - c.resp * 0.01); R.fim();
+      const gar = a.golpe * 52 + G.golpe * 12; R.pata(c, 2, 'coxa', 'canela', 'pe', -56, 2 + b + baixa * 0.3, 36, 33, 1, -1); R.pata(c, 3, 'ombro', 'canela', 'pe', 32, 5 + b + baixa, 36, 33, 0.8, 1, false, gar, a.golpe * 20 + G.golpe * 42);
+      const m = c.boca, hx = 72 + G.bote * 20 - a.bote * 16 + cor * 6 + c.cab, hy = -56 + b + baixa * 1.7 + c.cansa * 20 - uiv * 16 + G.golpe * 10 + cor * 12 + c.cabY * 0.9 + sin(P * 2) * 2 * an, q = c.olha * 0.35 - uiv * 0.8 - a.tiro * 0.35 + G.tiro * 0.12 + c.cab * 0.01 + a.bote * 0.12;
+      R.ini(); R.pt(20, -22 + b + baixa); R.pt(44, -40 + b + baixa); R.pt(hx - 6, hy + 2); R.tubo(62, 44, '#566A9C', '#2A3160'); R.p('colar', 46 + c.cab * 0.4, -18 + b + baixa, -0.35 + sin(P * 2) * 0.05 + c.cau * 0.12);
+      let ex = 28, ey = -2 + b + baixa; const nE = c.q > 1 ? 2 : 4; for (let i = 0; i < nE; i++) { const r = (c.cau * 0.7 + c.cau2 * 0.5 * i * 0.5 - an * 0.2) + sin(t * 4 + i) * 0.08; R.p('elo', ex, ey, -r); ex += sin(r) * 15; ey += cos(r) * 15; }
+      R.em(hx, hy, q); const or = a.bote * 0.7 + cor * 0.5 + c.cab * -0.02 - c.cabY * 0.015; R.p('orelha', -2, -36, 0.1 + sin(t * 6) * 0.04 - or, 0.85); R.p('queixo', 8, 8, m * 0.62); R.p('orelha', -24, -30, -0.3 - or + max(0, sin(t * 1.3) - 0.95) * 4); R.s('cabeca', 0, 0, -m * 0.16); if (c.ft > 0.1) R.brilho(0, -12, 30, '#FF4B4F', 0.9 * c.ft); R.fim();
     },
     emite(c, dt, P) { poeira(c, dt, P, '#DCEBFF', 60); for (let i = taxa(4 + c.g.bote * 24 + c.f * 6, dt); i > 0; i--) P(4, c.x + aoAcaso(-70, 50), c.y - c.alt + aoAcaso(-70, 30), aoAcaso(-16, 16), aoAcaso(-20, 20), 26, 4.5, 1, c.f ? '#FFB0BC' : '#DFF6FF'); if (c.boca > 0.3 || c.f) for (let i = taxa(8, dt); i > 0; i--) P(5, c.x + c.lado * 120, c.y - c.alt - 44, c.lado * 40, aoAcaso(-20, 4), 0, 7, 0.7, '#E6F6FF'); },
   },
