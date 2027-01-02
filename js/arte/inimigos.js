@@ -13,33 +13,44 @@ const QUADROS = 4, ELITE = 1, ALIADO = 2, FASE2 = 4, POSE = 8, TURQUESA = '#3FF5
 const TEM_FASE2 = { nagual: 1, puca: 1 }; // chefes também têm
 const ENTERRA = { escaravelhoGuerra: 1, naga: 1, cipactli: 1, nagaRei: 1 }; // somem no chão; os demais ficam transparentes
 // Segunda silhueta das criaturas da rodada 3: gesto de preparação, asas abertas, cabeça arremessada ou só a barbatana.
+// Cada indivíduo tem escala, tom e passo próprios, sorteados do id: o bando se lê como vários, não como um bolo. Só no desenho; o raio de acerto é o mesmo.
+const ESCALAS = [0.92, 1, 1.08], TONS = [null, ['#FFB04A', 0.5, 'overlay'], ['#8C90DC', 0.58, 'multiply']]; // o aro do tipo nunca muda: é ele que diz quem é quem
+const sorte = (id) => { let h = Math.imul((id | 0) + 1, 0x9E3779B1); h ^= h >>> 15; h = Math.imul(h, 0x85EBCA6B); return (h ^ (h >>> 13)) >>> 0; };
 const EM_CARGA = (e) => e.estado === 'carga';
 const POSES = { lamassuJovem: (e) => e.asas > 0.5, mushussu: EM_CARGA, sacerdoteNergal: EM_CARGA, banshee: EM_CARGA, dullahanMenor: (e) => e.cab > 0, moo: EM_CARGA, menehune: EM_CARGA, tubaraoEspirito: (e) => e.oculto > 0.5, domovoi: EM_CARGA, leshyJovem: EM_CARGA, rusalka: (e) => e.estado === 'canta' || e.estado === 'carga' };
 
 export class ArteInimigos {
-  constructor() { this.suave = false; this.esc = 0; this.cache = Array.from({ length: 16 }, () => new Map()); this.ordem = new Int16Array(256); this.chave = new Float32Array(256); this.area = ''; this.nevoa = false; this.temCabeca = false; }
+  constructor() { this.suave = false; this.esc = 0; this.cache = Array.from({ length: 16 }, () => new Map()); this.ordem = new Int16Array(256); this.chave = new Float32Array(256); this.yDe = new Float32Array(1024); this.donoY = new Int32Array(1024).fill(-1); this.fila = []; this.area = ''; this.nevoa = false; this.temCabeca = false; }
   preparar(escala) { // refaz o cache quando a tela muda de tamanho
     if (escala === this.esc) return; this.esc = escala; for (const m of this.cache) m.clear(); this.area = ''; this._status(); this.obter('perseguidor'); this.obter('veloz'); CH.prepararChefe?.(null, this.esc);
   }
   // Carimbos da área nova são montados na troca de andar, longe da ação; os da anterior são descartados.
   prepararArea(area) {
     if (!area?.inimigos || area.id === this.area) return; this.area = area.id; this.nevoa = area.perigo === 'nevoa'; this.temCabeca = area.inimigos.includes('dullahanMenor'); for (const m of this.cache) m.clear();
-    for (const t of ['perseguidor', 'veloz', 'mensageiro', ...area.inimigos]) { this.obter(t); if (POSES[t]) this.obter(t, POSE); if (TEM_FASE2[t]) this.obter(t, FASE2); }
+    this.fila.length = 0; for (const t of ['perseguidor', 'veloz', 'mensageiro', ...area.inimigos]) { this.obter(t); if (POSES[t]) this.obter(t, POSE); if (TEM_FASE2[t]) this.obter(t, FASE2); if (t !== 'mensageiro') { this.pedirTons(this.obter(t)); if (POSES[t]) this.pedirTons(this.obter(t, POSE)); if (TEM_FASE2[t]) this.pedirTons(this.obter(t, FASE2)); } }
     if (area.chefe) CH.prepararChefe?.(area.chefe, this.esc);
   }
   obter(tipo, v = 0) {
     const M = this.cache[v], pronto = M.get(tipo); if (pronto) return pronto;
     const b = CRIATURAS[tipo] || CRIATURAS.perseguidor, def = INIMIGOS[tipo] || CHEFES[tipo] || (tipo === 'mensageiro' ? MENSAGEIRO : null), chefe = !!CHEFES[tipo], k = Math.min(4, this.esc * b.u * (chefe ? 1.1 : v & ELITE ? 1.7 : 1.35));
-    const aro = (v & ALIADO ? 2.8 : v & ELITE ? 2.6 : chefe ? 2.2 : 1.5) / b.u, traco = (chefe ? 2.4 : 1.5) / b.u, m = aro + traco + 1, [x0, y0, x1, y1] = b.caixa, W = x1 - x0 + m * 2, H = y1 - y0 + m * 2;
-    const s = { b, r: def ? def.r : 15, u: b.u, x: (x0 - m) * b.u, y: (y0 - m) * b.u, w: W * b.u, h: H * b.u, chao: b.chao * b.u, somb: b.somb * b.u, ritmo: b.ritmo || 8, barra: def?.papel === 'pesado', enterra: !!ENTERRA[tipo], dir: [], claro: [], fora: [] };
+    const aro = (v & ALIADO ? 2.8 : v & ELITE ? 2.6 : chefe ? 2.2 : 1.5) / b.u, traco = (chefe ? 2.4 : 1.5) / b.u, sep = chefe ? 0 : 2 / b.u, m = aro + traco + sep + 1, [x0, y0, x1, y1] = b.caixa, W = x1 - x0 + m * 2, H = y1 - y0 + m * 2;
+    const s = { b, r: def ? def.r : 15, u: b.u, x: (x0 - m) * b.u, y: (y0 - m) * b.u, w: W * b.u, h: H * b.u, chao: b.chao * b.u, somb: b.somb * b.u, ritmo: b.ritmo || 8, barra: def?.papel === 'pesado', enterra: !!ENTERRA[tipo], dir: [], claro: [], fora: [], tons: null, pediu: false }; s.tons = [s.dir, s.dir, s.dir];
+    s.cru = (f) => { const nu = criarTela(W * k, H * k), g = nu.getContext('2d'), a = f / QUADROS * TAU; g.scale(k, k); g.translate(m - x0, m - y0); b.d(new Pincel(g, traco), { s: Math.sin(a), c: Math.cos(a) }, { fase2: !!(v & FASE2), pose: !!(v & POSE) }); return nu; };
     for (let f = 0; f < QUADROS; f++) {
-      const nu = criarTela(W * k, H * k), g = nu.getContext('2d'), a = f / QUADROS * TAU; g.scale(k, k); g.translate(m - x0, m - y0); b.d(new Pincel(g, traco), { s: Math.sin(a), c: Math.cos(a) }, { fase2: !!(v & FASE2), pose: !!(v & POSE) });
+      const nu = s.cru(f);
       const som = tingir(nu, v & ALIADO ? TURQUESA : v & ELITE ? '#FFCB52' : v & FASE2 && chefe ? '#FF8A6B' : b.rim, 1), c = criarTela(nu.width, nu.height), q = c.getContext('2d'); // aro claro: recorta a criatura do piso escuro
       for (let i = 0; i < 16; i++) q.drawImage(som, Math.cos(i * TAU / 16) * aro * k, Math.sin(i * TAU / 16) * aro * k); q.drawImage(nu, 0, 0);
-      s.dir[f] = c; s.claro[f] = tingir(c, '#FFF4F0', 0.68);
+      s.dir[f] = sep ? this.separar(c, sep * k) : c; s.claro[f] = tingir(c, '#FFF4F0', 0.68);
       if (this.nevoa) { const o = s.fora[f] = criarTela(nu.width, nu.height), w = o.getContext('2d'); w.drawImage(tingir(c, '#D8FFE0', 1), 0, 0); w.globalCompositeOperation = 'destination-out'; w.drawImage(nu, 0, 0); } // só o contorno, para dentro da névoa
     }
     M.set(tipo, s); return s;
+  }
+  // Filete escuro por fora do aro: some no piso e abre um vão entre dois corpos encostados.
+  separar(c, r) { const o = criarTela(c.width, c.height), g = o.getContext('2d'), som = tingir(c, '#0A061E', 1); for (let i = 0; i < 12; i++) g.drawImage(som, Math.cos(i * TAU / 12) * r, Math.sin(i * TAU / 12) * r); g.drawImage(c, 0, 0); return o; }
+  // Os outros dois tons do corpo, por cima do carimbo pronto. Só para criaturas comuns. Entram numa fila e saem um tipo por quadro, ainda sob a cortina: a troca de andar não engasga.
+  pedirTons(s) { if (!s.pediu) { s.pediu = true; this.fila.push(s); } return s.tons; }
+  tingirTons(s) {
+    for (let i = 1; i < TONS.length; i++) { const T = []; for (let f = 0; f < QUADROS; f++) { const nu = s.cru(f), c = criarTela(nu.width, nu.height), g = c.getContext('2d'); g.drawImage(s.dir[f], 0, 0); g.drawImage(tingir(nu, ...TONS[i]), 0, 0); T.push(c); } s.tons[i] = T; }
   }
   _status() {
     { const q = Math.min(4, this.esc * 1.6), c = criarTela(56 * q, 60 * q), h = criarTela(56 * q, 60 * q), a = h.getContext('2d'), b = c.getContext('2d'); a.scale(q, q); a.translate(27, 36); cabecaDullahan(new Pincel(a, 2)); const som = tingir(h, '#FF6B5E', 1); for (let i = 0; i < 16; i++) b.drawImage(som, Math.cos(i * TAU / 16) * 2.6 * q, Math.sin(i * TAU / 16) * 2.6 * q); b.drawImage(h, 0, 0); this.cabeca = c; }
@@ -69,12 +80,14 @@ export class ArteInimigos {
     this.iEncanto = nova((g) => { g.beginPath(); g.moveTo(0, 26); g.bezierCurveTo(-40, 0, -25, -32, 0, -13); g.bezierCurveTo(25, -32, 40, 0, 0, 26); g.closePath(); g.strokeStyle = '#06363F'; g.lineWidth = 8; g.stroke(); g.fillStyle = TURQUESA; g.fill(); g.fillStyle = '#FFFFFF'; g.beginPath(); g.ellipse(-12, -8, 5, 7, 0.7, 0, TAU); g.fill(); });
     this.iDiscordia = nova((g) => { g.beginPath(); g.moveTo(0, -9); g.bezierCurveTo(-34, -24, -32, 24, -8, 25); g.quadraticCurveTo(0, 21, 8, 25); g.bezierCurveTo(32, 24, 34, -24, 0, -9); g.strokeStyle = '#3A0A1C'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#FFC93C'; g.fill(); g.lineWidth = 4; g.beginPath(); g.moveTo(0, -9); g.lineTo(3, -20); g.stroke(); poli(g, [4, -17, 18, -27, 17, -14], '#5FC46A'); poli(g, [3, -8, -6, 6, 1, 7, -4, 22, 10, 2, 2, 1], '#C1272D'); }); // maçã rachada por um raio
   }
-  // Desenha de cima para baixo na tela (y crescente) para a sobreposição ficar natural.
+  // Altura usada só para ordenar: acompanha o y com 4 de folga, para dois vizinhos que tremem lado a lado não trocarem de frente a cada quadro.
+  altura(e) { const i = e.id & 1023, y = e.y + e.r, M = this.yDe; if (this.donoY[i] !== e.id) { this.donoY[i] = e.id; return M[i] = y; } return M[i] = limitar(M[i], y - 4, y + 4); }
+  // Desenha de cima para baixo na tela (y crescente) para a sobreposição ficar natural; no empate vale o id, não a posição no pool.
   desenhar(g, P, t, x0, y0, x1, y1, nevoa = 0, px = 0, py = 0) {
-    this.forcaNevoa = nevoa; this.px = px; this.py = py; const O = this.ordem, K = this.chave; let n = 0;
+    this.forcaNevoa = nevoa; this.px = px; this.py = py; if (this.fila.length) this.tingirTons(this.fila.shift()); const O = this.ordem, K = this.chave; let n = 0;
     for (let i = 0; i < P.n && n < 255; i++) {
       const e = P.itens[i]; if (!e.vivo) continue; const mx = e.chefe ? 240 : 90; if (e.x < x0 - mx || e.x > x1 + mx || e.y < y0 - mx || e.y > y1 + mx + 60) continue;
-      const y = e.y + e.r; let k = n++ - 1; while (k >= 0 && K[k] > y) { K[k + 1] = K[k]; O[k + 1] = O[k]; k--; } K[k + 1] = y; O[k + 1] = i;
+      const y = this.altura(e); let k = n++ - 1; while (k >= 0 && (K[k] > y || (K[k] === y && P.itens[O[k]].id > e.id))) { K[k + 1] = K[k]; O[k + 1] = O[k]; k--; } K[k + 1] = y; O[k + 1] = i;
     }
     for (let i = 0; i < n; i++) this.um(g, P.itens[O[i]], t);
     if (this.temCabeca) this.cabecas(g, P, t);
@@ -103,12 +116,12 @@ export class ArteInimigos {
   um(g, e, t) {
     if (e.tipo === 'mensageiro' && !(e.nasce > 0)) { this.mensageiro(g, e, t); if (!(e.sono > 0 || e.cego > 0 || e.marca > 0 || e.discordia > 0 || e.gelo > 0 || e.preso > 0 || e.teia > 0 || e.queima > 0)) return; }
     const rig = e.chefe && CH.desenharChefe && !!CH.DEFS?.[e.tipo], so = rig || e.tipo === 'mensageiro', aliado = e.encanto > 0, v = (e.elite && !e.chefe ? ELITE : 0) | (aliado ? ALIADO : 0) | (e.fase2 && (e.chefe || TEM_FASE2[e.tipo]) ? FASE2 : 0) | (POSES[e.tipo]?.(e) ? POSE : 0), s = this.obter(e.tipo, v);
-    const z = e.r / s.r, w = s.w * z, h = s.h * z, pe = e.y + s.chao * z, rs = s.somb * z, oculto = e.oculto > 0 && e.tipo !== 'tubaraoEspirito' ? Math.min(1, e.oculto) : 0, alt = e.alt > 0 ? e.alt : 0;
+    const comum = !(v & ~(POSE | FASE2)), unico = e.chefe || e.raro || e.elite, h0 = sorte(e.id), z0 = e.r / s.r, z = unico ? z0 : z0 * ESCALAS[h0 % 3], w = s.w * z, h = s.h * z, pe = e.y + s.chao * z0, D = comum && !unico ? this.pedirTons(s)[(h0 >>> 8) % 3] : s.dir, passo = (h0 >>> 16 & 255) / 64, ritmo = s.ritmo * (unico ? 1 : 0.9 + (h0 >>> 24) / 1275), rs = s.somb * z, oculto = e.oculto > 0 && e.tipo !== 'tubaraoEspirito' ? Math.min(1, e.oculto) : 0, alt = e.alt > 0 ? e.alt : 0;
     if (rig) { CH.desenharChefe(g, e, t, this.suave); if (e.nasce > 0 || oculto > 0.7) return; }
     const veu = this.forcaNevoa > 0 && !aliado && !so ? veuEm(this.forcaNevoa, Math.hypot(e.x - this.px, e.y - this.py)) : 0, base = pe - alt - s.chao * z, X = s.x * z, Y = (s.y - s.chao) * z;
     if (!so) {
     if (e.nasce > 0) { // surge do chão por uma fenda
-      const k = limitar(1 - e.nasce / 0.5, 0.02, 1), f = Math.min(1, k * 2.2) * rs * 1.25, hh = h * k, i = s.dir[0]; g.globalAlpha = 1; g.drawImage(this.fenda, e.x - f, pe - f, f * 2, f * 2); g.globalAlpha = 0.35 + k * 0.65;
+      const k = limitar(1 - e.nasce / 0.5, 0.02, 1), f = Math.min(1, k * 2.2) * rs * 1.25, hh = h * k, i = D[0]; g.globalAlpha = 1; g.drawImage(this.fenda, e.x - f, pe - f, f * 2, f * 2); g.globalAlpha = 0.35 + k * 0.65;
       g.drawImage(i, 0, 0, i.width, Math.max(1, i.height * k), e.x + s.x * z, pe - hh + 2, w, hh); g.globalAlpha = 1; return;
     }
     const visivel = (s.enterra ? 1 : 1 - oculto * 0.86) * (1 - veu * 0.9), kS = 1 - Math.min(0.45, alt * 0.006); // no ar, a sombra encolhe mas fica no chão: é ali que a criatura está
@@ -121,15 +134,15 @@ export class ArteInimigos {
     if (e.animo > 0) { const a = rs * 1.25, q = t * 7 + e.id; g.strokeStyle = '#7BE36B'; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 3; i++) { const b = q + i * TAU / 3; g.moveTo(e.x + Math.cos(b) * a, pe + Math.sin(b) * a * 0.45); g.ellipse(e.x, pe, a, a * 0.45, 0, b, b + 1.1); } g.stroke(); } // apressado pelo Curupira
     if (est === 'sopro') { const a = rs * (1.4 + Math.sin(t * 20) * 0.06); g.drawImage(this.halos.ataca, e.x - a, pe - a * 0.5, a * 2, a); }
     if (est === 'invoca' || est === 'cura' || (e.chefe && arma)) { const a = rs * (1.35 + Math.sin(t * 14) * 0.08); g.drawImage(est === 'cura' ? this.halos.cura : est === 'invoca' ? this.halos.invoca : this.halos.ataca, e.x - a, pe - a * 0.5, a * 2, a); }
-    const parado = e.preso > 0 || e.gelo > 0 || e.sono > 0, f = parado ? 0 : Math.floor(t * s.ritmo * (e.chefe && e.fase2 ? 1.5 : 1) + e.id * 0.7) % QUADROS;
+    const parado = e.preso > 0 || e.gelo > 0 || e.sono > 0, f = parado ? 0 : Math.floor(t * ritmo * (e.chefe && e.fase2 ? 1.5 : 1) + passo) % QUADROS;
     const treme = arma && !parado ? Math.sin(t * 60) * 1.3 : 0, lado = e.olhar < 0 ? -1 : 1, corre = est === 'investida' ? 1.08 : 1, resp = parado || e.chefe ? 1 + Math.sin(t * 2.2 + e.id) * 0.012 : 1;
     g.save(); g.translate(e.x + treme, base + s.chao * z); g.scale(lado * corre, resp / corre); if (e.cego > 0) g.rotate(Math.sin(t * 7 + e.id) * 0.1);
     g.globalAlpha = visivel;
     if (e.tipo === 'saci' && est === 'investida') { const a = e.r * 2.5, i = this.redemoinho[Math.floor(t * 16) % 3]; g.drawImage(i, -a, -a * 1.75, a * 2, a * 2); }
-    else if (s.enterra && oculto > 0.02) { const q = 1 - oculto, i = s.dir[f]; if (q > 0.03) g.drawImage(i, 0, 0, i.width, i.height * q, X, Y + h * oculto, w, h * q); }
+    else if (s.enterra && oculto > 0.02) { const q = 1 - oculto, i = D[f]; if (q > 0.03) g.drawImage(i, 0, 0, i.width, i.height * q, X, Y + h * oculto, w, h * q); }
     else {
       const clarao = e.flash > 0; // clarão translúcido: nem chefe nem horda atingida em área viram um borrão branco
-      if (veu < 0.88 || clarao) g.drawImage(s.dir[f], X, Y, w, h); if (clarao) { g.globalAlpha = (e.chefe ? 0.22 : this.suave ? 0.3 : 0.55) * visivel; g.drawImage(s.claro[f], X, Y, w, h); }
+      if (veu < 0.88 || clarao) g.drawImage(D[f], X, Y, w, h); if (clarao) { g.globalAlpha = (e.chefe ? 0.22 : this.suave ? 0.3 : 0.55) * visivel; g.drawImage(s.claro[f], X, Y, w, h); }
     }
     if (veu > 0.02 && s.fora[f] && !(s.enterra && oculto > 0.3)) { g.globalAlpha = veu; g.drawImage(s.fora[f], X, Y, w, h); }
     g.restore(); g.globalAlpha = 1;
@@ -153,7 +166,7 @@ export class ArteInimigos {
     if (e.sono > 0) g.drawImage(this.iSono, x - a, y - a + Math.sin(t * 2 + e.id) * 2, a * 2, a * 2);
   }
 }
-function tingir(c, cor, alfa) { const o = criarTela(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = alfa; g.fillStyle = cor; g.fillRect(0, 0, o.width, o.height); return o; }
+function tingir(c, cor, alfa, modo = '') { const o = criarTela(c.width, c.height), g = o.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = alfa; g.fillStyle = cor; if (modo) g.globalCompositeOperation = modo; g.fillRect(0, 0, o.width, o.height); if (modo) { g.globalAlpha = 1; g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); } return o; } // modo: mistura que preserva o traço escuro
 // Criatura parada num canvas da interface (códex). silhueta = ainda não vista.
 export function desenharBicho(c, arte, tipo, silhueta) {
   const s = arte.obter(tipo).dir[0], g = c.getContext('2d'), k = Math.min(c.width / s.width, c.height / s.height), w = s.width * k, h = s.height * k;

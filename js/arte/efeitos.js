@@ -46,7 +46,7 @@ const PX = { teia: 130, sol: 170, solForte: 150, rastro: 40, tornado: 64, estour
 const METADE = { teia: 1.06, sol: 1.03, solForte: 1.03, rastro: 1.03, tornado: 1.05, estouro: 1.03, escudo: 1.06, ampulheta: 1.02, ponteiro: 1, poca: 1.02, geloLiso: 1.02, areiaMovedica: 1.02, brasaChao: 1.02, nivel: 1.03, faisca: 1, ...METADE4 };
 
 export class ArteEfeitos {
-  constructor() { this.reduzido = false; this.daltonico = false; this.cache = new Map(); this.esc = 1; }
+  constructor() { this.reduzido = false; this.daltonico = false; this.cache = new Map(); this.esc = 1; this.traje = ''; }
   tem(nome) { return !!DESENHOS[nome]; }
   preparar(escala) { if (escala !== this.esc) { this.esc = escala; this.cache.clear(); } }
   carimbo(nome, cor) { // Map aninhado: evita criar string de chave a cada quadro
@@ -78,7 +78,7 @@ export class ArteEfeitos {
   // Ilusão do caçador: chapada na cor da magia, cortada em faixas, sem rosto nem círculo dourado. Acelera o tremor antes de sumir.
   clones(g, P, t, patrono) {
     for (let i = 0; i < P.n; i++) {
-      const z = P.itens[i]; if (!z.vivo || z.tipo !== 'clone') continue; const resta = z.dur - z.t, abre = Math.min(1, z.t / 0.2), c = fantasma(patrono, z.cor, this.esc), treme = Math.sin(t * 31 + z.id) * 1.4, al = (0.62 + Math.sin(t * (resta < 0.7 ? 34 : 9) + z.id) * 0.16) * abre;
+      const z = P.itens[i]; if (!z.vivo || z.tipo !== 'clone') continue; const resta = z.dur - z.t, abre = Math.min(1, z.t / 0.2), c = fantasma(patrono, z.cor, this.esc, this.traje), treme = Math.sin(t * 31 + z.id) * 1.4, al = (0.62 + Math.sin(t * (resta < 0.7 ? 34 : 9) + z.id) * 0.16) * abre;
       g.globalAlpha = 0.7 * abre; g.strokeStyle = z.cor; g.lineWidth = 1.8; g.setLineDash([5, 6]); g.lineDashOffset = t * 24; g.beginPath(); g.ellipse(z.x, z.y + 13, 24, 12, 0, 0, TAU); g.stroke(); g.setLineDash([]);
       g.globalAlpha = al * 0.35; g.drawImage(c, z.x - 35 - 6 + treme, z.y - 65, 70, 84); g.globalAlpha = al; g.drawImage(c, z.x - 35 + treme, z.y - 65 + (1 - abre) * 12, 70, 84);
     }

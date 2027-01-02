@@ -411,9 +411,9 @@ function vaguear(j, e, dt) { // cego: sem rumo, sem mira
   e.buscaT -= dt; if (e.buscaT <= 0) { e.buscaT = j.rng.entre(0.5, 1.1); e.ang = j.rng() * TAU; } rumar(e, e.ang, e.vel * 0.6, dt);
 }
 
-const FOLGA_BANDO = 1.16; // distância entre vizinhos, em somas de raios: acima de 1 sobra um vão e o bando não vira um bolo
+const FOLGA_BANDO = 1.45; // distância entre vizinhos, em somas de raios: acima de 1 sobra um vão e o bando não vira um bolo
 function separar(j, e, dt) {
-  const v = j.inimigosEm(e.x, e.y, e.r * 1.4, vizinhos); let sx = 0, sy = 0;
+  const v = j.inimigosEm(e.x, e.y, e.r * 1.9, vizinhos); let sx = 0, sy = 0;
   for (let i = 0, n = 0; i < v.length && n < 8; i++) {
     const o = v[i]; if (o === e || o.nasce > 0) continue; n++;
     let dx = e.x - o.x, dy = e.y - o.y, d = Math.hypot(dx, dy);

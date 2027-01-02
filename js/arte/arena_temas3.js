@@ -2,7 +2,7 @@
 import { ARENA } from '../config.js';
 import { TAU } from '../util.js';
 import { poli, losango, circulo, estrela } from './formas.js';
-import { CX, CY, espelhado, linha, arcoO, tinta, lajes, folha, ziguezague, petalas, sombraCopa } from './arena_temas.js';
+import { CX, CY, espelhado, linha, arcoO, tinta, lajes, folha, ziguezague, petalas, sombraCopa, tessela } from './arena_temas.js';
 import { TINTA } from './criaturas_base.js';
 
 const { x0: X0, x1: X1, y0: Y0, y1: Y1 } = ARENA, W = ARENA.w, LT = X1 - X0, AT = Y1 - Y0;
@@ -16,13 +16,16 @@ function tijolos(g, x0, y0, x1, y1, w, h, cor, esp = 1.8) { // só as juntas, so
 function espiral(g, x, y, r, voltas, a0 = 0, dir = 1) { g.beginPath(); const n = Math.ceil(voltas * 22); for (let i = 0; i <= n; i++) { const k = i / n, a = a0 + dir * k * voltas * TAU; g.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); } g.stroke(); }
 const LEAO = 'M0 -20L-14 -22L-44 -20Q-54 -22 -56 -34Q-60 -40 -64 -34Q-60 -18 -52 -12L-56 0L-48 0L-42 -9L-36 0L-29 0L-32 -10L-10 -8L-14 0L-6 0L2 -9L10 0L17 0L12 -13Q22 -16 24 -22L34 -22L33 -32Q28 -42 16 -41Q4 -38 0 -20Z'; // leão em marcha, relevo de tijolo
 
+const cruz = (g, x, y, r, w) => { g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - r, y - r); g.lineTo(x + r, y + r); g.moveTo(x + r, y - r); g.lineTo(x - r, y + r); g.stroke(); g.lineCap = 'butt'; }; // um ponto de bordado: lê como linha, não como bloco
+
 export const TEMAS3 = {
   // --- Mesopotâmica: muralha esmaltada de azul e ouro, zigurate e lua crescente --------------------
   mesopotamica: {
     pal: { vazio: '#080C1A', piso: ['#16203A', '#1A2644', '#141C33', '#1C2A4C'], junta: '#0D1426', chao2: '#1E2C4E', linha: '#C99A3C', brilho: '#5B9BFF', luz: '150,180,255', parede: '#1C2A5E', clara: '#C99A3C', escura: '#0D1430', degrau: '#C9A25E', frente: '#6E4E2C', chama: '#FFB53A', chamaClara: '#FFF6D0', vao: 'redondo' },
     piso(g, c, rng) {
-      g.fillStyle = c.junta; g.fillRect(0, Y0 - 10, W, AT + 20); lajes(g, c, rng, 74, 40, 1.6, 1.5);
-      for (let i = 0; i < 70; i++) { g.globalAlpha = 0.16; g.fillStyle = i % 3 ? '#3B66C4' : '#B98A34'; const x = X0 + Math.floor(rng() * 11) * 72, y = Y0 + Math.floor(rng() * 28) * 40; g.fillRect(x + 4, y + 4, 62, 31); } // tijolos ainda esmaltados
+      g.fillStyle = c.junta; g.fillRect(0, Y0 - 10, W, AT + 20); const L = 50, H = 25, CS = [[250, 7], [650, 7], [250, 37], [650, 37]]; // pátio de tijolo em amarração regular; os esmaltados formam losangos em degrau
+      for (let l = 0; l * H < AT + 20; l++) for (let x = X0 - 25 + (l % 2) * 25; x <= X1 + 25; x += L) { let d = 99; for (const [cx, cl] of CS) d = Math.min(d, Math.abs(x - cx) / 25 + Math.abs(l - cl)); tessela(g, x - L / 2, Y0 - 10 + l * H, L, H, d === 0 ? '#1F3668' : d === 2 ? '#131D38' : d === 4 ? '#1F3668' : c.piso[Math.floor(rng() * 4)], rng, d < 5 ? 0.12 : 0.05, 1.3); }
+      for (const [cx, cl] of CS) { const cy = Y0 - 10 + (cl + 0.5) * H; linha(g, c.linha, 2.2, 0.34); for (const n of [4]) { g.beginPath(); for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]]) for (let i = 0; i <= n; i++) { const k = sx * sy < 0 ? i : n - i, px = cx + sx * (k + 1) * 25, py = cy + sy * (n - k + 0.5) * H, qy = cy + sy * (n - k - 0.5) * H; if (sx * sy < 0) { g.lineTo(px, py); if (i < n) g.lineTo(px, qy); } else { if (i) g.lineTo(px, qy); g.lineTo(px, py); } } g.closePath(); g.stroke(); } } // filete de ouro na junta
       linha(g, c.linha, 3.4, 0.36); g.strokeRect(X0 + 26, Y0 + 30, LT - 52, AT - 60); g.strokeRect(X0 + 66, Y0 + 70, LT - 132, AT - 140); g.globalAlpha = 0.34; // friso de rosetas em volta do pátio
       for (let x = X0 + 46; x < X1 - 20; x += 59) for (const y of [Y0 + 50, Y1 - 50]) roseta(g, x, y, 14, '#8FB0F0', c.linha); for (let y = Y0 + 108; y < Y1 - 90; y += 58) for (const x of [X0 + 46, X1 - 46]) roseta(g, x, y, 14, '#8FB0F0', c.linha);
     },
@@ -148,12 +151,12 @@ export const TEMAS3 = {
     piso(g, c, rng) {
       g.fillStyle = c.piso[0]; g.fillRect(0, Y0 - 10, W, AT + 20); // neve batida à noite, em dunas baixas
       for (let i = 0; i < 26; i++) { const x = X0 + rng() * LT, y = Y0 + rng() * AT, w = 90 + rng() * 120; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(x - w, y + 10); g.quadraticCurveTo(x - w * 0.3, y - 30, x + w * 0.3, y - 8); g.quadraticCurveTo(x + w * 0.7, y + 2, x + w, y + 12); g.quadraticCurveTo(x, y + 26, x - w, y + 10); g.fillStyle = i % 2 ? c.chao2 : '#1D2340'; g.fill(); linha(g, '#8F98D0', 2, 0.16); g.beginPath(); g.moveTo(x - w * 0.8, y + 2); g.quadraticCurveTo(x - w * 0.2, y - 26, x + w * 0.4, y - 5); g.stroke(); }
-      const s = 9, ponto = (x, y) => { g.fillRect(x + 1, y + 1, s - 2, s - 2); }; g.fillStyle = c.linha; g.globalAlpha = 0.36; // barras de bordado em ponto-cruz
+      const s = 9, ponto = (x, y) => cruz(g, x + s / 2, y + s / 2, s * 0.36, 2.6); g.globalAlpha = 0.09; g.fillStyle = c.linha; for (const y of [Y0 + 28, Y1 - 104]) g.fillRect(X0 + 16, y, LT - 32, s * 7 + 12); g.strokeStyle = c.linha; g.globalAlpha = 0.5; // barras de bordado em ponto-cruz
       for (const y of [Y0 + 34, Y1 - 98]) for (let i = 0; i < 84; i++) { const x = X0 + 22 + i * s, k = i % 12, d = Math.abs(k - 6); ponto(x, y); ponto(x, y + s * 6); ponto(x, y + s * (1 + (d > 3 ? 6 - d : d))); if (d === 0) { ponto(x, y + s * 3); ponto(x, y + s * 5); } if (d === 6) ponto(x, y + s * 3); }
       g.strokeStyle = '#8F98D0'; g.lineWidth = 5; g.lineCap = 'round'; g.globalAlpha = 0.2; for (let i = 0; i < 9; i++) { const k = i / 8, x = 170 + Math.sin(k * 5) * 70 + k * 470, y = 1130 - k * 800, l = i % 2 ? 24 : -24; g.save(); g.translate(x + l, y); g.rotate(0.5); g.beginPath(); for (const a of [-0.55, 0, 0.55, Math.PI]) { g.moveTo(0, 0); g.lineTo(Math.sin(a) * (a > 3 ? 13 : 30), -Math.cos(a) * (a > 3 ? 13 : 30)); } g.stroke(); g.restore(); } g.lineCap = 'butt'; // pegadas de galinha, grandes demais
     },
     motivo(g, c) { // estrela bordada em ponto-cruz: simétrica em oito
-      const s = 20, n = 13; for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { const a = Math.max(Math.abs(i), Math.abs(k)), b = Math.min(Math.abs(i), Math.abs(k)), q = a + b; let v = 0; if (q === 13 || (a === 13 && b < 3)) v = 2; else if (q < 11 && a < 10 && a - b < 4 && a - b > 0 && b > 0) v = 1; else if (b === 0 && a < 9 && a > 2 && a % 2) v = 2; else if (q < 3) v = 2; else if (a === b && a > 6 && a < 9) v = 2; else if (a === 11 && b < 2) v = 1; if (!v) continue; g.globalAlpha = v > 1 ? 0.3 : 0.38; g.fillStyle = v > 1 ? '#C9CFF5' : c.linha; const x = CX + i * s, y = CY + k * s; g.fillRect(x - s / 2 + 1.4, y - s / 2 + 1.4, s - 2.8, s - 2.8); }
+      const s = 20, n = 13; for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { const a = Math.max(Math.abs(i), Math.abs(k)), b = Math.min(Math.abs(i), Math.abs(k)), q = a + b; let v = 0; if (q === 13 || (a === 13 && b < 3)) v = 2; else if (q < 11 && a < 10 && a - b < 4 && a - b > 0 && b > 0) v = 1; else if (b === 0 && a < 9 && a > 2 && a % 2) v = 2; else if (q < 3) v = 2; else if (a === b && a > 6 && a < 9) v = 2; else if (a === 11 && b < 2) v = 1; if (!v) continue; g.globalAlpha = v > 1 ? 0.3 : 0.46; g.strokeStyle = v > 1 ? '#C9CFF5' : c.linha; cruz(g, CX + i * s, CY + k * s, s * 0.36, 5.6); } g.lineCap = 'round'; linha(g, c.linha, 3, 0.4); g.setLineDash([12, 9]); for (const r of [300, 312]) { losango(g, CX, CY, r); g.stroke(); } g.setLineDash([]); g.lineCap = 'butt'; // linha alinhavada fecha o bordado
     },
     fundo(g, c, p, rng) {
       g.fillStyle = '#171540'; g.fillRect(0, -220, W, 420); g.fillStyle = '#2B2460'; g.fillRect(0, 20, W, 180); for (let i = 0; i < 44; i++) { g.globalAlpha = 0.4 + rng() * 0.5; estrela(g, rng() * W, -210 + rng() * 230, 2.8 + rng() * 2, 0.9, 4); g.fillStyle = '#F3EEFF'; g.fill(); }

@@ -20,7 +20,7 @@ export class Render {
     this.bichos = new ArteInimigos(); this.fx = new ArteEfeitos(); this.cena = new CenaTitulo();
     this.rastro = new Float32Array(N_RASTRO * 4); this.iRastro = 0; this.rastroT = 0; this.andar = 0; this.luz = 0;
     this.clima = 0; this.modo = ''; this.zoom = 0; this.qualidade = 1; this.lentidao = 0; this.tremor = 1; this.reduzido = false;
-    this.est = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0 };
+    this.est = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0, ouro: false, skin: '' };
     this.redimensionar();
   }
   redimensionar() {
@@ -67,7 +67,7 @@ export class Render {
     if (j.save.equipado?.aura && j.fim !== 'morte') desenharAura(g, j.save.equipado.aura, p.x, p.y + 13, t, 1.5); // cosmético: sob todo aviso e perigo
     // ordem: zonas do jogador, perigos e avisos no chão; criaturas; magias no ar; traço dos avisos; caçador; tiros inimigos
     fx.zonas(g, j.zonas, t); if (j.evento) desenharEvento(fx, g, j.evento, t, A.area.id, A.area.cores?.brilho); fx.zonas(g, j.zonas, t, 1); fx.telegraphs(g, j.telegraphs, t); desenharOndas(g, j.zonas, t, fx.daltonico); fx.gemas(g, j.gemas, t);
-    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh, A.nevoa || 0, p.x, p.y); fx.zonas(g, j.zonas, t, 2); fx.clones(g, j.zonas, t, j.patrono.id); desenharAltos3(fx, g, j.zonas, t);
+    this.bichos.desenhar(g, j.inimigos, t, cx, cy, cx + vw, cy + vh, A.nevoa || 0, p.x, p.y); fx.zonas(g, j.zonas, t, 2); fx.traje = j.save.equipado?.skin || ''; fx.clones(g, j.zonas, t, j.patrono.id); desenharAltos3(fx, g, j.zonas, t);
     fx.projeteis(g, j.projeteis, t); fx.efeitos(g, j.efeitos); fx.particulas(g, j.particulas); fx.contornos(g, j.telegraphs, t);
     this.chao(g, j, p, t); this.cacador(g, j, p, dt); fx.projInimigos(g, j.projInimigos, t); fx.textos(g, j.textos, p.x, p.y - 15);
 
@@ -93,13 +93,13 @@ export class Render {
     g.restore();
   }
   cacador(g, j, p, dt) {
-    const id = j.patrono.id, E = this.est, R = this.rastro; // rastro: x,y,olhar,vida
+    const id = j.patrono.id, traje = j.save.equipado?.skin || '', E = this.est, R = this.rastro; // rastro: x,y,olhar,vida
     if (p.dashT > 0) { this.rastroT -= dt; if (this.rastroT <= 0) { this.rastroT = 0.022; const i = this.iRastro = (this.iRastro + 1) % N_RASTRO; R[i * 4] = p.x; R[i * 4 + 1] = p.y; R[i * 4 + 2] = p.olhar; R[i * 4 + 3] = 1; } } else this.rastroT = 0;
     if (j.save.equipado?.rastro) desenharRastro(g, j.save.equipado.rastro, p, dt, this.t, this.reduzido);
-    const sil = silhueta(id, this.esc);
+    const sil = silhueta(id, this.esc, traje);
     for (let i = 0; i < N_RASTRO; i++) { const a = R[i * 4 + 3]; if (a <= 0) continue; R[i * 4 + 3] = a - dt * 3.4; g.save(); g.translate(R[i * 4], R[i * 4 + 1]); g.scale(R[i * 4 + 2], 1); g.globalAlpha = a * 0.42; g.drawImage(sil, -35, 13 - 78, 70, 84); g.restore(); }
     const v = Math.hypot(p.vx, p.vy); this.andar += (Math.min(1, v / 150) - this.andar) * Math.min(1, dt * 12);
-    E.t = this.t; E.andar = this.andar; E.olhar = p.olhar; E.costas = p.dirY < -0.72 && this.andar > 0.3; E.vx = limitar(p.vx * p.olhar / 260, -1, 1); E.estica = p.dashT > 0 ? 1 : 0; E.ouro = (j.patrono.nivel || 0) >= 5;
+    E.t = this.t; E.andar = this.andar; E.olhar = p.olhar; E.costas = p.dirY < -0.72 && this.andar > 0.3; E.vx = limitar(p.vx * p.olhar / 260, -1, 1); E.estica = p.dashT > 0 ? 1 : 0; E.ouro = (j.patrono.nivel || 0) >= 5; E.skin = traje;
     if (j.andar.lentoT > 0) { g.strokeStyle = '#120C2E'; g.lineWidth = 8; g.beginPath(); for (let i = 0; i < 2; i++) { const a = this.t * 3 + i * 3.1; g.moveTo(p.x + Math.cos(a) * 27, p.y + 8 - i * 7 + Math.sin(a) * 11); g.ellipse(p.x, p.y + 8 - i * 7, 27, 11, 0, a, a + 2.5); } g.stroke(); g.strokeStyle = '#F0E2BC'; g.lineWidth = 4.5; g.stroke(); } // faixas da Múmia
     // piscar: alterna entre cheio e translúcido, sem nunca sumir
     g.globalAlpha = p.invisivel > 0 ? 0.6 : p.invT > 0 && p.dashT <= 0 && (this.reduzido || Math.sin(this.t * 42) > 0.1) ? 0.78 : 1;
