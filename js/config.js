@@ -1,5 +1,5 @@
 // Constantes globais do BABELION. Nada aqui depende de DOM: pode ser importado em testes.
-export const VERSAO = '4.0.0';
+export const VERSAO = '5.0.0';
 
 export const PALETA = {
   indigo: '#141033', indigoClaro: '#241C5C', violeta: '#5B2EE5', dourado: '#E8B84B',

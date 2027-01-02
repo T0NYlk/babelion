@@ -49,7 +49,8 @@ js/placar.js                dano por magia, passiva e relíquia
 js/falas.js                 escolhe a fala do deus pelo contexto
 js/reliquias.js, progresso.js, conquistas.js, tutorial.js, save.js
 js/dados/                   CONTEÚDO: textos, preços e números para ajustar sem mexer na lógica
-js/arte/, js/ui/, audio.js  desenho por código, telas e som sintetizado
+js/arte/, js/ui/             desenho por código e telas
+js/audio.js, js/musica_*.js  efeitos e trilha sintetizados (partitura, instrumentos, tocador e operário)
 testes/                     testes, simulador e teste no navegador
 docs/contratos.md           contratos entre os módulos
 ```
