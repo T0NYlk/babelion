@@ -1,49 +1,38 @@
-// Som 100% sintetizado em WebAudio: efeitos curtos com limite por nome e trilha ambiente gerada por agendador.
+// Som 100% sintetizado em WebAudio: efeitos curtos com limite por nome, barramento e a porta da trilha (js/musica_*.js).
+import { Tocador } from './musica_tocador.js';
 const A4 = 440, nota = (m) => A4 * 2 ** ((m - 69) / 12);
-const MODO = [0, 1, 4, 5, 7, 8, 10]; // frígio dominante sobre ré: antigo e misterioso
+const MODO = [0, 1, 4, 5, 7, 8, 10]; // escala dos efeitos, sobre ré
 const grau = (g, base = 50, modo = MODO) => base + 12 * Math.floor(g / 7) + modo[((g % 7) + 7) % 7];
-// Cada área muda a escala, o tom, o passo e o timbre da harpa; a estrutura da trilha é a mesma.
-const PADRAO_AREA = { modo: MODO, tom: 0, bpm: 1, harpa: 'triangle', dur: 1, bumbo: [0, 6, 10], aro: [4, 13], dens: 1 };
-const AREAS = {
-  akan: { modo: [0, 2, 4, 5, 7, 9, 10], tom: 0, bpm: 1.08, harpa: 'triangle', dur: 0.45, bumbo: [0, 3, 6, 10, 12], aro: [2, 5, 8, 11, 14], dens: 1.25 },
-  xintoista: { modo: [0, 1, 5, 7, 8, 12, 13], tom: 2, bpm: 0.84, harpa: 'sine', dur: 1.6, bumbo: [0, 11], aro: [14], dens: 0.8 },
-  mexica: { modo: [0, 3, 5, 7, 10, 12, 15], tom: -2, bpm: 1.04, harpa: 'square', dur: 0.5, vol: 0.34, bumbo: [0, 4, 6, 8, 12], aro: [3, 11], dens: 0.95 },
-  nordica: { modo: [0, 2, 3, 5, 7, 8, 10], tom: -3, bpm: 0.88, harpa: 'triangle', dur: 1.5, bumbo: [0, 8], aro: [12], dens: 0.8 },
-  brasileira: { modo: [0, 2, 4, 6, 7, 9, 10], tom: 3, bpm: 1.12, harpa: 'triangle', dur: 0.5, bumbo: [0, 6, 8, 14], aro: [0, 3, 6, 10, 13], dens: 1.15 },
-  grega: { modo: [0, 1, 3, 5, 7, 8, 10], tom: 0, bpm: 0.96, harpa: 'triangle', dur: 0.9, bumbo: [0, 7, 10], aro: [4, 12], dens: 1 },
-  egipcia: { modo: [0, 1, 4, 5, 7, 8, 11], tom: -1, bpm: 0.94, harpa: 'sawtooth', dur: 0.6, vol: 0.4, bumbo: [0, 2, 8, 10], aro: [4, 6, 12], dens: 1 },
-  // zigurate: escala arábica grave e solene; bosque: dórico em roda; vulcão: pentatônica com tambores; inverno: menor harmônica lenta
-  mesopotamica: { modo: [0, 1, 4, 5, 7, 8, 10], tom: -4, bpm: 0.9, harpa: 'sawtooth', dur: 1.2, vol: 0.36, bumbo: [0, 5, 8], aro: [3, 11, 14], dens: 0.95 },
-  celta: { modo: [0, 2, 3, 5, 7, 9, 10], tom: 2, bpm: 1.06, harpa: 'triangle', dur: 1.25, bumbo: [0, 6, 12], aro: [3, 9, 15], dens: 1.2 },
-  polinesia: { modo: [0, 2, 4, 7, 9, 12, 14], tom: -1, bpm: 1.1, harpa: 'sine', dur: 0.55, vol: 1.1, bumbo: [0, 3, 4, 8, 11, 12], aro: [2, 6, 10, 14], dens: 1 },
-  eslava: { modo: [0, 2, 3, 5, 7, 8, 11], tom: -2, bpm: 0.86, harpa: 'square', dur: 1.3, vol: 0.3, bumbo: [0, 10], aro: [6, 14], dens: 0.85 },
-  hindu: { modo: [0, 1, 4, 6, 7, 9, 11], tom: 1, bpm: 1, harpa: 'sawtooth', dur: 1.1, vol: 0.38, bumbo: [0, 3, 8, 10, 13], aro: [4, 7, 12, 15], dens: 1.15 },
-};
 
 // Intervalo mínimo entre repetições (s), para a horda não virar ruído.
 const LIMITE = { disparo: 0.07, acerto: 0.06, morteInimigo: 0.085, xp: 0.05, essencia: 0.06, explosao: 0.08, raio: 0.09, singularidade: 0.25, cura: 0.2, telegraph: 0.12, investida: 0.12, dano: 0.1, escudo: 0.15, toque: 0.03, letra: 0.045, progresso: 0.16 };
-const ESTADOS = { // bpm, drone, densidade da harpa, bateria, oitava
-  titulo: { bpm: 66, drone: 0.5, harpa: 0.42, bat: 0, tenso: 0 },
-  andar: { bpm: 92, drone: 0.42, harpa: 0.34, bat: 0.55, tenso: 0 },
-  chefe: { bpm: 124, drone: 0.6, harpa: 0.26, bat: 1, tenso: 1 },
-  fim: { bpm: 54, drone: 0.5, harpa: 0.3, bat: 0, tenso: 0 },
-};
+const ESTADOS = ['titulo', 'andar', 'chefe', 'fim'], VOL_MUSICA = 0.34;
+// Avisos que o jogador precisa ouvir: a música se abaixa 6 dB por um instante.
+const ABRE_ESPACO = new Set(['telegraph', 'dano', 'investida', 'explosao', 'raio', 'escudo', 'nivel', 'chefe', 'fase', 'chefeMorre', 'morte', 'pacto', 'missao', 'mensageiro']);
+// Última defesa contra estouro: reta até 0,6 e depois dobra, sem nunca passar de 0,88 (-1,1 dBFS).
+const DOBRA = new Float32Array(2049).map((_, i) => { const x = (i / 1024 - 1) * 2, a = Math.abs(x); return Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.28 * Math.tanh((a - 0.6) / 0.28)); });
 
 export class Som {
-  constructor() { this.ctx = null; this.mudo = false; this.volume = 1; this.estado = 'titulo'; this.ult = {}; this.passo = 0; this.prox = 0; this.timer = 0; this.sobeXp = 0; this.ar = PADRAO_AREA; }
+  constructor() { this.ctx = null; this.mudo = false; this.volume = 1; this.estado = 'titulo'; this.ult = {}; this.timer = 0; this.sobeXp = 0; this.area = ''; this.pacto = ''; this.tensao = null; }
 
   iniciar() { // só pode ser chamado dentro de um toque
-    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.ctx.resume().catch(() => {}); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) this.retomar(); return; }
     const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return;
     try {
       const c = this.ctx = new C({ latencyHint: 'interactive' });
+      // efeitos → compressor ↘
+      //                        limitador → dobra → volume geral → saída. A música entra depois do compressor: a horda não a faz bombear.
+      // música ────────────────↗
       const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 6; comp.attack.value = 0.004; comp.release.value = 0.18;
-      this.mestre = c.createGain(); this.mestre.gain.value = this.mudo ? 0 : 0.85 * this.volume; comp.connect(this.mestre); this.mestre.connect(c.destination);
-      this.fx = c.createGain(); this.fx.gain.value = 0.62; this.fx.connect(comp); this.mus = c.createGain(); this.mus.gain.value = 0.46; this.mus.connect(comp);
-      // eco barato que dá a sala de pedra
-      const d = c.createDelay(1), r = c.createGain(), f = c.createBiquadFilter(); d.delayTime.value = 0.31; r.gain.value = 0.36; f.type = 'lowpass'; f.frequency.value = 1500; this.eco = c.createGain(); this.eco.gain.value = 0.5; this.eco.connect(d); d.connect(f); f.connect(r); r.connect(d); f.connect(this.mus);
+      const lim = c.createDynamicsCompressor(), dob = c.createWaveShaper(), ent = c.createGain(); lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12; ent.gain.value = 0.36; /* metade (a curva vai de -2 a 2) menos o ganho automático do limitador */ dob.curve = DOBRA; comp.connect(lim); lim.connect(ent); ent.connect(dob);
+      this.mestre = c.createGain(); this.mestre.gain.value = this.mudo ? 0 : 0.85 * this.volume; dob.connect(this.mestre); this.mestre.connect(c.destination);
+      this.fx = c.createGain(); this.fx.gain.value = 0.62; this.fx.connect(comp); this.mus = c.createGain(); this.mus.gain.value = VOL_MUSICA; this.vao = c.createGain(); this.mus.connect(this.vao); this.vao.connect(lim);
+      // eco barato dos efeitos
+      const d = c.createDelay(1), r = c.createGain(), f = c.createBiquadFilter(), ve = c.createGain(); d.delayTime.value = 0.31; r.gain.value = 0.36; f.type = 'lowpass'; f.frequency.value = 1500; ve.gain.value = 0.46; this.eco = c.createGain(); this.eco.gain.value = 0.5; this.eco.connect(d); d.connect(f); f.connect(r); r.connect(d); f.connect(ve); ve.connect(comp);
       const n = c.createBuffer(1, c.sampleRate, c.sampleRate), b = n.getChannelData(0); for (let i = 0; i < b.length; i++) b[i] = Math.random() * 2 - 1; this.ruido = n;
-      this._drone(); this.musica(this.estado); this._ligarRelogio(); c.resume?.().catch(() => {});
+      this.trilha = new Tocador(c, this.mus); this.trilha.definirArea(this.area); if (this.tensao) this.trilha.definirTensao(this.tensao, 0); this.musica(this.estado); this._ligarRelogio(); c.resume?.().catch(() => {});
+      // no toque, o navegador só libera o som quando o dedo sai da tela: tenta de novo nessa hora
+      for (const ev of ['pointerup', 'touchend', 'click']) globalThis.addEventListener?.(ev, () => { if (this.ctx && this.ctx.state !== 'running' && !document.hidden) this.retomar(); }, { capture: true, passive: true });
     } catch { this.ctx = null; }
   }
   suspender() { clearInterval(this.timer); this.timer = 0; this.ctx?.suspend().catch(() => {}); }
@@ -65,40 +54,17 @@ export class Som {
   tocar(nome) {
     const c = this.ctx, fn = SONS[nome]; if (!c || !fn || this.mudo || c.state !== 'running') return;
     const t = c.currentTime; if (t - (this.ult[nome] ?? -9) < (LIMITE[nome] ?? 0.04)) return; this.ult[nome] = t;
+    if (ABRE_ESPACO.has(nome)) { const g = this.vao.gain; g.cancelScheduledValues(t); g.setTargetAtTime(0.5, t, 0.02); g.setTargetAtTime(1, t + 0.22, 0.18); }
     try { fn(this, 0.94 + Math.random() * 0.12); } catch { /* som nunca derruba o jogo */ }
   }
 
-  // --- trilha ------------------------------------------------------------------------
-  musica(estado) {
-    if (!ESTADOS[estado]) return; this.estado = estado; if (!this.ctx) return; const t = this.ctx.currentTime, e = ESTADOS[estado];
-    this.gDrone.gain.setTargetAtTime(e.drone * 0.2, t, 0.8); this.fDrone.frequency.setTargetAtTime(e.tenso ? 620 : 300, t, 1); this.gTenso.gain.setTargetAtTime(e.tenso * 0.07, t, 0.6);
-  }
-  definirArea(id) { this.ar = { ...PADRAO_AREA, ...AREAS[id] }; }
-  _drone() {
-    const c = this.ctx, g = this.gDrone = c.createGain(), f = this.fDrone = c.createBiquadFilter(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 2; f.connect(g); g.connect(this.mus);
-    for (const [n, d, v] of [[38, -5, 0.5], [38, 6, 0.5], [45, 3, 0.26]]) { const o = c.createOscillator(), k = c.createGain(); o.type = 'sawtooth'; o.frequency.value = nota(n); o.detune.value = d; k.gain.value = v; o.connect(k); k.connect(f); o.start(); }
-    const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.07; lg.gain.value = 110; l.connect(lg); lg.connect(f.frequency); l.start();
-    this.gTenso = c.createGain(); this.gTenso.gain.value = 0; this.gTenso.connect(this.mus); const o = c.createOscillator(), tr = c.createGain(), tl = c.createOscillator(), tg = c.createGain(); o.type = 'triangle'; o.frequency.value = nota(63); tr.gain.value = 0.5; tl.frequency.value = 6.2; tg.gain.value = 0.5; tl.connect(tg); tg.connect(tr.gain); o.connect(tr); tr.connect(this.gTenso); o.start(); tl.start();
-  }
-  _ligarRelogio() { if (this.timer) return; this.prox = this.ctx.currentTime + 0.1; this.timer = setInterval(() => this._agendar(), 60); }
-  _agendar() {
-    const c = this.ctx; if (!c || c.state !== 'running') return; if (this.prox < c.currentTime - 0.3) this.prox = c.currentTime + 0.05;
-    while (this.prox < c.currentTime + 0.22) { if (!this.mudo) this._passo(this.passo, Math.max(0, this.prox - c.currentTime)); this.prox += 60 / (ESTADOS[this.estado].bpm * this._area().bpm) / 4; this.passo = (this.passo + 1) % 256; }
-  }
-  _area() { return this.estado === 'andar' || this.estado === 'chefe' ? this.ar : PADRAO_AREA; }
-  _passo(p, t) { // semicolcheias; frases de 64 passos com contorno fixo e pequenas variações
-    const e = ESTADOS[this.estado], A = this._area(), N = (g, b) => nota(grau(g, b, A.modo) + A.tom), m = this.mus, q = p % 16, frase = Math.floor(p / 16) % 8, raiz = [0, 0, 1, 0, 0, 3, 1, 0][frase];
-    const acaso = ((p * 7919 + frase * 104729) % 101) / 101;
-    if (acaso < e.harpa * A.dens && (q % 2 === 0 || e.tenso)) { const g = raiz + [0, 4, 7, 2, 5, 8, 4, 9][(p * 5 + frase * 3) % 8]; this.tom(N(g, 62), e.tenso ? 0.35 : 1.1 * A.dur, { tipo: A.harpa, vol: (q === 0 ? 0.17 : 0.11) * (A.vol ?? 1), t, saida: m, eco: 0.7 }); }
-    if (q === 0 && frase % 2 === 0) this.tom(N(raiz, 38), 1.8, { tipo: 'sine', vol: 0.34, t, saida: m, ataque: 0.03 });
-    if (e.tenso && q % 2 === 0) this.tom(N(raiz + [0, 0, 1, 0, 4, 0, 1, 3][q / 2], 38), 0.17, { tipo: 'sawtooth', vol: 0.085, t, saida: m });
-    if (e.bat) {
-      const bumbo = e.tenso ? [0, 3, 6, 8, 11, 14] : A.bumbo, aro = e.tenso ? [4, 12, 15] : A.aro;
-      if (bumbo.includes(q)) this.tom(q ? 92 : 112, 0.3, { tipo: 'sine', para: 42, vol: (q ? 0.34 : 0.5) * e.bat, t, saida: m });
-      if (aro.includes(q)) { this.tom(310, 0.07, { tipo: 'triangle', para: 210, vol: 0.14 * e.bat, t, saida: m }); this.sopro(0.06, { f: 2400, q: 1.5, vol: 0.09 * e.bat, t, saida: m }); }
-      if (q % 4 === 2) this.sopro(0.04, { f: 7000, tipo: 'highpass', vol: 0.045 * e.bat, t, saida: m });
-    }
-  }
+  // --- trilha: o estado fica guardado mesmo antes do primeiro toque -------------------
+  musica(estado) { if (!ESTADOS.includes(estado)) return; this.estado = estado; this.trilha?.tocar(estado, this.ctx.currentTime); }
+  definirArea(id) { this.area = id; this.trilha?.definirArea(id); }
+  definirPacto(deusId) { this.pacto = deusId; this.trilha?.definirPacto(deusId); }
+  definirTensao(t) { this.tensao = t; this.trilha?.definirTensao(t, this.ctx.currentTime); }
+  _ligarRelogio() { if (!this.timer) this.timer = setInterval(() => this._agendar(), 60); }
+  _agendar() { const c = this.ctx; if (!c || c.state !== 'running') return; this.trilha.calada = this.mudo || !this.volume; try { this.trilha.agendar(c.currentTime); } catch { /* música nunca derruba o jogo */ } }
 }
 
 const arp = (s, graus, passo, op = {}) => graus.forEach((g, i) => s.tom(nota(grau(g, 62)), op.dur ?? 0.5, { vol: 0.2, eco: 0.5, ...op, t: (op.t ?? 0) + i * passo }));
