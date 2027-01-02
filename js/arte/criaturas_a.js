@@ -88,9 +88,14 @@ export const CRIATURAS_A = {
     p.l(`M-2 ${-48 + b}L6 ${-44 + b}`, '#F5EFE0', 4); p.e(4, -40 + b, 3.6, 3, 0.2);
   } },
   // Raposa branca; o leque de caudas é maior do que ela.
-  kitsune: { u: 0.56, caixa: [-76, -70, 62, 44], chao: 36, somb: 32, rim: '#FFD0B0', ritmo: 9, d(p, a) {
+  kitsune: { u: 0.56, caixa: [-92, -76, 62, 44], chao: 36, somb: 32, rim: '#FFD0B0', ritmo: 9, d(p, a) {
     const s = a.s * 9, b = a.c * 2, C = '#FFF6EA', S = '#CDB4C6';
-    for (let i = 0; i < 5; i++) { const q = -2.95 + i * 0.37 + a.s * 0.06 * (i - 2), L = 46 - Math.abs(i - 2) * 2, x = -20 + Math.cos(q) * L, y = -2 + b + Math.sin(q) * L, mx = -20 + Math.cos(q + 0.3) * L * 0.55, my = -2 + b + Math.sin(q + 0.3) * L * 0.55; p.t([-20, -2 + b, mx, my, x, y], 7, 19, i % 2 ? '#F1E2E0' : C, S, 4); p.o(x, y, 9.5, 9.5, '#FF7A3D', '#C23A2A'); p.o(x + Math.cos(q) * 4, y + Math.sin(q) * 4, 4, 4, '#FFD36E'); }
+    // Cinco caudas em leque aberto, cada uma com o contorno inteiro: pé fino, bojo perto da ponta e ponta clara. A de trás vem primeiro; a ponta balança um quarto de ciclo depois do meio, e cada cauda depois da vizinha.
+    const fa = Math.atan2(a.s, a.c); for (const i of [0, 4, 1, 3, 2]) {
+      const at = i * 0.55, meio = Math.sin(fa - at) * 0.05, pta = Math.sin(fa - at - 1.3) * 0.13, q = -3.42 + i * 0.47, L = i === 2 ? 66 : i % 4 ? 63 : 57, X = -20, Y = -1 + b, P = (k, ang) => [X + Math.cos(ang) * L * k, Y + Math.sin(ang) * L * k], D = (k, ang, w) => { const [x, y] = P(k, ang); return [x - Math.sin(ang) * w, y + Math.cos(ang) * w]; }, q1 = q + meio, q2 = q + meio * 0.4 + pta, v = (o) => o.map((n) => n.toFixed(1)).join(' ');
+      const contorno = `M${v(D(0.1, q, -2.5))}Q${v(D(0.5, q1, -5))} ${v(D(0.7, q1, -9.5))}Q${v(D(0.9, q2, -9))} ${v(P(1.06, q2))}Q${v(D(0.9, q2, 9))} ${v(D(0.7, q1, 9.5))}Q${v(D(0.5, q1, 5))} ${v(D(0.1, q, 2.5))}Z`;
+      p.f(contorno, '#E8663C', '#B23A2C', 3); const pt = `M${v(D(0.73, q1, -7.6))}L${v(P(0.66, q1))}L${v(D(0.73, q1, 7.6))}Q${v(D(0.9, q2, 7.4))} ${v(P(1.03, q2))}Q${v(D(0.9, q2, -7.4))} ${v(D(0.73, q1, -7.6))}Z`; p.g.fillStyle = '#FFF9EE'; p.g.fill(new Path2D(pt));
+    }
     p.perna(-14, 6, -s, 36, 8, S, null, 1, '#C9432F'); p.perna(16, 6, s, 36, 8, S, null, 1, '#C9432F');
     p.f(`M-26 ${2 + b}Q-26 ${-16 + b} -6 ${-16 + b}Q16 ${-20 + b} 26 ${-12 + b}Q30 ${4 + b} 16 ${9 + b}Q-10 ${16 + b} -26 ${2 + b}Z`, C, S, 6);
     p.perna(-19, 4, s, 36, 9, C, S, 1, '#E0563F'); p.perna(20, 4, -s, 36, 9, C, S, 1, '#E0563F');

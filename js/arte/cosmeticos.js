@@ -4,7 +4,6 @@ import { TAU, limitar } from '../util.js';
 import { criarTela, poli, losango, circulo, estrela } from './formas.js';
 import { desenharCacador, silhueta } from './cacador.js';
 import { COSMETICOS } from '../dados/cosmeticos.js';
-import { TRAJES } from './trajes.js';
 
 const N = 30, V = new Float32Array(N * 4); let ult = 0, espera = 0; // rastro: x, y, vida, semente
 const GLIFOS = ['M-5 -6L5 -6L0 7Z', 'M-5 6L-5 -6L5 0Z M5 6L5 -6', 'M0 -7L0 7M-5 -3L5 3M5 -3L-5 3', 'M-5 -6Q7 -6 5 1Q3 7 -5 5M-1 -1L1 1'].map((d) => new Path2D(d));
@@ -109,7 +108,11 @@ export function desenharAura(g, id, x, y, t, k = 1) { const f = auras[id]; if (!
 // Rastro sem estado: refaz os grãos de um dash que foi de x0 a x1 e começou há `tau` segundos.
 const DASH = 0.28;
 function rastroPronto(g, id, x0, x1, y, tau, t) { const f = grao[id]; if (!f || tau < 0) return; const n = id === 'rastroRunas' ? 6 : esparso(id) ? 9 : 14, solto = id === 'rastroRunas' ? 0 : 24; for (let i = 0; i < n; i++) { const k = 1 - (tau - i / n * DASH) / DUR[id], s = (i * 0.618 + 0.13) % 1; if (k <= 0 || k > 1) continue; g.save(); g.translate(x0 + (x1 - x0) * i / (n - 1) + (s - 0.5) * solto * 0.4, y + ((s * 7) % 1 - 0.5) * solto); f(g, k, s, t); g.restore(); } g.globalAlpha = 1; }
-const sombraPe = (g, x, y) => { g.fillStyle = 'rgba(4,2,16,.5)'; g.beginPath(); g.ellipse(x, y, 20, 7, 0, 0, TAU); g.fill(); };
+// Uma sombra só para toda prévia, presa aos pés.
+const sombraPe = (g, x, y, k = 1) => { g.fillStyle = 'rgba(6,3,24,.55)'; g.beginPath(); g.ellipse(x, y + k, 23 * k, 6.4 * k, 0, 0, TAU); g.fill(); };
+// Altura de cada traje, dos pés ao alto do adorno (medida no desenho). Serve para todos ocuparem a mesma altura na prévia; na arena nada muda.
+const ALTO = { skinAnansi: 65, skinAmaterasu: 70, skinQuetzalcoatl: 76, skinLoki: 74, skinIansa: 68.5, skinCronos: 67.5, skinBastet: 71.5, skinShiva: 72.5, skinEris: 68.5, skinMorfeu: 64, skinHefesto: 72, skinIara: 69.5 }, igual = (skin) => (ALTO[skin] ? 72 / ALTO[skin] : 1);
+const CHAO = 82; // linha dos pés em toda miniatura de 100
 
 // Sala da torre atrás do caçador: parede de nichos em vitral e piso em losangos que fogem para o fundo. Uma tela por tamanho.
 const salas = new Map();
@@ -124,14 +127,14 @@ function sala(w, h, hz, u) {
 // Com t fixo (efeitos reduzidos), t = 1,5 mostra o fim do dash com o rastro ainda no chão.
 const CICLO = 3.1, EST = { t: 0, andar: 0, olhar: 1, costas: false, vx: 0, estica: 0, ouro: false, skin: '' };
 export function previaCacador(canvas, { skin = '', rastro = '', aura = '', deus = 'anansi' } = {}, t = 0) {
-  const w = canvas.width, h = canvas.height, g = canvas.getContext('2d'); if (!w || !h) return; const u = Math.min(h / 114, w / 118), pe = Math.round(h - 30 * u - (h - 114 * u) * 0.4), hz = Math.round(pe - 13 * u), A = Math.min(64, Math.max(14, w / u / 2 - 38));
+  const w = canvas.width, h = canvas.height, g = canvas.getContext('2d'); if (!w || !h) return; const u = Math.min(h / 114, w / 118), pe = Math.round(h - 30 * u - (h - 114 * u) * 0.4), hz = Math.round(pe - 13 * u), A = Math.min(64, Math.max(14, w / u / 2 - 41)), z = igual(skin);
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.drawImage(sala(w, h, hz, u), 0, 0); g.setTransform(u, 0, 0, u, w / 2, pe);
   const ida = Math.floor(t / CICLO) % 2 ? -1 : 1, c = ((t % CICLO) + CICLO) % CICLO, meio = -A * 0.65, tau = c - 1.2; let x, andar = 0, estica = 0; // anda até 1,2 s, dash de 0,28 s, respira
   if (c < 0.25) x = -A; else if (c < 1.2) { x = -A + (meio + A) * (c - 0.25) / 0.95; andar = 1; } else if (tau < DASH) { const q = tau / DASH; x = meio + (A - meio) * (1 - (1 - q) * (1 - q)); estica = 1; andar = 1; } else x = A;
   x *= ida; const m = meio * ida, f = A * ida; if (aura) desenharAura(g, aura, x, 0, t, 1);
-  sombraPe(g, x, 0); rastroPronto(g, rastro, m, f, -9, tau, t);
-  if (tau > 0 && tau < 0.6) { const s = silhueta(deus, 2, skin); for (let i = 0; i < 5; i++) { const nasc = i / 5 * DASH, a = tau < nasc ? 0 : 1 - (tau - nasc) * 3.4; if (a <= 0) continue; const q = i / 5, sx = m + (f - m) * (1 - (1 - q) * (1 - q)); g.save(); g.translate(sx, 0); g.scale(ida, 1); g.globalAlpha = a * 0.42; g.drawImage(s, -35, -78, 70, 84); g.restore(); } g.globalAlpha = 1; }
-  EST.t = t; EST.andar = andar; EST.olhar = ida; EST.vx = andar * 0.7; EST.estica = estica; EST.skin = skin; desenharCacador(g, deus, x, 0, 1, EST); g.setTransform(1, 0, 0, 1, 0, 0);
+  sombraPe(g, x, 0, z); rastroPronto(g, rastro, m, f, -9, tau, t);
+  if (tau > 0 && tau < 0.6) { const s = silhueta(deus, 2, skin); for (let i = 0; i < 5; i++) { const nasc = i / 5 * DASH, a = tau < nasc ? 0 : 1 - (tau - nasc) * 3.4; if (a <= 0) continue; const q = i / 5, sx = m + (f - m) * (1 - (1 - q) * (1 - q)); g.save(); g.translate(sx, 0); g.scale(ida * z, z); g.globalAlpha = a * 0.42; g.drawImage(s, -35, -78, 70, 84); g.restore(); } g.globalAlpha = 1; }
+  EST.t = t; EST.andar = andar; EST.olhar = ida; EST.vx = andar * 0.7; EST.estica = estica; EST.skin = skin; desenharCacador(g, deus, x, 0, z, EST); g.setTransform(1, 0, 0, 1, 0, 0);
 }
 
 // Miniaturas de moldura e tema: dão a ideia; o desenho em tamanho real é do códex e da tela de Início.
@@ -162,10 +165,10 @@ export function previaCosmetico(g, id, t, deus = 'anansi', _t) {
   t = t || 0; const tam = Math.min(w, h), tipo = COSMETICOS[id]?.tipo; if (!tam || !tipo) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, w, h);
   if (tipo === 'tema') { g.beginPath(); const r = tam * 0.06; g.roundRect ? g.roundRect((w - tam) / 2, (h - tam) / 2, tam, tam, r) : g.rect((w - tam) / 2, (h - tam) / 2, tam, tam); g.clip(); }
   g.translate((w - tam) / 2, (h - tam) / 2); g.scale(tam / 100, tam / 100);
-  if (tipo === 'skin') { const c = t % 4.4, anda = c > 2 ? 1 : 0; g.fillStyle = TRAJES[id].aro; g.globalAlpha = 0.16; g.beginPath(); g.ellipse(50, 90, 36, 9, 0, 0, TAU); g.fill(); g.globalAlpha = 1; sombraPe(g, 50, 90); desenharCacador(g, deus, 50, 91, 1.16, { t, olhar: 1, andar: anda, vx: anda * 0.5, skin: id }); } // respira, depois anda no lugar
-  else if (tipo === 'aura') { desenharAura(g, id, 50, 72, t, 0.94); desenharCacador(g, deus, 50, 78, 0.9, { t, olhar: 1 }); }
-  else if (tipo === 'rastro') { const c = (t + 1) % 1.8, q = limitar(c / 0.5, 0, 1), x = -10 + q * 88; rastroLargo(g, id, c, t); desenharCacador(g, deus, x, 84, 0.86, { t, olhar: 1, andar: q < 1 ? 1 : 0, vx: q < 1 ? 0.8 : 0, estica: q < 1 && c > 0.03 ? 1 : 0 }); } // corre da esquerda para a direita e solta o rastro
+  if (tipo === 'skin') { const c = t % 4.4, anda = c > 2 ? 1 : 0; const k = 1.06 * igual(id); sombraPe(g, 50, CHAO, k); desenharCacador(g, deus, 50, CHAO, k, { t, olhar: 1, andar: anda, vx: anda * 0.5, skin: id }); } // respira, depois anda no lugar
+  else if (tipo === 'aura') { desenharAura(g, id, 50, CHAO - 5, t, 0.84); sombraPe(g, 50, CHAO, 0.9); desenharCacador(g, deus, 50, CHAO, 0.9, { t, olhar: 1 }); }
+  else if (tipo === 'rastro') { const c = (t + 1) % 1.8, q = limitar(c / 0.5, 0, 1), x = -10 + q * 88; rastroLargo(g, id, c, t); sombraPe(g, x, CHAO, 0.9); desenharCacador(g, deus, x, CHAO, 0.9, { t, olhar: 1, andar: q < 1 ? 1 : 0, vx: q < 1 ? 0.8 : 0, estica: q < 1 && c > 0.03 ? 1 : 0 }); } // corre da esquerda para a direita e solta o rastro
   else if (tipo === 'moldura') cartao(g, id, t); else if (tipo === 'tema') torrinha(g, id, t);
   g.restore(); g.globalAlpha = 1;
 }
-function rastroLargo(g, id, c, t) { const f = grao[id], n = id === 'rastroRunas' ? 6 : esparso(id) ? 7 : 13; for (let i = 0; i < n; i++) { const gx = 4 + i * 74 / (n - 1), k = 1 - (c - (gx + 10) / 88 * 0.5) / (DUR[id] * 1.35), s = (i * 0.618 + 0.13) % 1; if (k <= 0 || k > 1) continue; g.save(); g.translate(gx, 62 + (id === 'rastroRunas' ? 0 : ((s * 7) % 1 - 0.5) * 22)); g.scale(1.1, 1.1); f(g, k, s, t); g.restore(); } g.globalAlpha = 1; }
+function rastroLargo(g, id, c, t) { const f = grao[id], n = id === 'rastroRunas' ? 6 : esparso(id) ? 7 : 13; for (let i = 0; i < n; i++) { const gx = 4 + i * 74 / (n - 1), k = 1 - (c - (gx + 10) / 88 * 0.5) / (DUR[id] * 1.35), s = (i * 0.618 + 0.13) % 1; if (k <= 0 || k > 1) continue; g.save(); g.translate(gx, CHAO - 22 + (id === 'rastroRunas' ? 0 : ((s * 7) % 1 - 0.5) * 22)); g.scale(1.1, 1.1); f(g, k, s, t); g.restore(); } g.globalAlpha = 1; }
