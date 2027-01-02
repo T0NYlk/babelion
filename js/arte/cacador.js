@@ -1,6 +1,7 @@
 // O caçador: figura encapuzada sem rosto. Cada deus muda manto, acessório e cor dos olhos.
 import { TAU } from '../util.js';
 import { criarTela, poli, losango, circulo, estrela, sol } from './formas.js';
+import { TRAJES, pintarTraje } from './trajes.js';
 
 const OURO = '#E8B84B', OURO_SOMBRA = '#A87A24';
 export const VESTES = {
@@ -30,11 +31,16 @@ function corpo(g) { // silhueta do manto
 function capuz(g) { g.beginPath(); g.moveTo(-11.5, -32); g.quadraticCurveTo(-15, -45, -6, -51.5); g.lineTo(-9, -56); g.quadraticCurveTo(4, -57, 10, -49); g.quadraticCurveTo(15, -42, 12, -32); g.quadraticCurveTo(0, -26, -11.5, -32); g.closePath(); }
 function pena(g, x, y, ang, c, cor) { g.save(); g.translate(x, y); g.rotate(ang); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-4, -c * 0.5, 0, -c); g.quadraticCurveTo(4, -c * 0.5, 0, 0); g.fillStyle = cor; g.fill(); g.beginPath(); g.moveTo(0, -1); g.lineTo(0, -c * 0.85); g.strokeStyle = OURO; g.lineWidth = 0.8; g.stroke(); g.restore(); }
 
-// (x,y) = pés. estado: { t, andar (0..1), olhar, costas, vx (-1..1), pulo, estica }
+let chapado = false; // figura que vai ganhar halo ou virar silhueta: sem partículas soltas
+function favor5(g, t) { for (const l of [-1, 1]) { poli(g, [l * 5, -33, l * 15, -29, l * 16, -22, l * 8, -25], '#FFD04A'); g.strokeStyle = '#7A4F14'; g.lineWidth = 0.9; g.stroke(); } estrelas5(g, t); } // ombreiras e estrelas douradas
+function estrelas5(g, t) { for (let i = 0; i < 3; i++) { const a = t * 0.9 + i * TAU / 3; estrela(g, Math.cos(a) * 25, -32 + Math.sin(a) * 9 - 10, 3.6, 1.1, 4); g.fillStyle = '#FFF0B8'; g.fill(); } }
+
+// (x,y) = pés. estado: { t, andar (0..1), olhar, costas, vx (-1..1), pulo, estica, ouro, skin }. skin = id de traje (js/arte/trajes.js) ou ''.
 export function desenharCacador(g, patronoId, x, y, escala = 1, estado = {}) {
   const v = VESTES[patronoId] || VESTES.anansi, t = estado.t || 0, and = estado.andar || 0, ol = estado.olhar || 1, costas = !!estado.costas, est = estado.estica || 0;
   const passo = Math.sin(t * 13) * and, quica = Math.abs(Math.sin(t * 13)) * 2.2 * and + Math.sin(t * 2.4) * 0.5 * (1 - and);
   g.save(); g.translate(x, y); g.scale(escala * ol * (1 + est * 0.22), escala * (1 - est * 0.16)); g.lineJoin = 'round'; g.lineCap = 'round';
+  const traje = estado.skin && TRAJES[estado.skin]; if (traje) { pintarTraje(g, traje, estado, quica, !chapado); if (estado.ouro) estrelas5(g, t); g.restore(); return; } // com traje, o favor 5 fica no contorno de ouro e nas estrelas: ombreiras cobririam a roupa
   // botas
   for (const s of [-1, 1]) { const px = s * 5 + passo * s * 2.5, py = Math.max(0, passo * s) * -3.5; poli(g, [px - 3.5, py - 13, px + 3, py - 13, px + 3.5, py - 2, px + 6, py, px - 3.5, py], v.bota); g.fillStyle = OURO_SOMBRA; g.fillRect(px - 3.5, py - 8, 6.8, 1.6); }
   g.translate(0, -quica); bainha(t, and, estado.vx || 0);
@@ -90,36 +96,36 @@ export function desenharCacador(g, patronoId, x, y, escala = 1, estado = {}) {
   else if (v.acessorio === 'papoulas') { for (const [x, y, q] of [[-7, -48, 4.4], [-1, -53, 3.8], [-10.5, -41.5, 3.4]]) { for (let i = 0; i < 4; i++) { circulo(g, x + Math.cos(i * TAU / 4 + 0.6) * q * 0.55, y + Math.sin(i * TAU / 4 + 0.6) * q * 0.55, q * 0.62); g.fillStyle = i % 2 ? '#D8434F' : '#F0646A'; g.fill(); } circulo(g, x, y, q * 0.36); g.fillStyle = '#1E1030'; g.fill(); } const b = Math.abs(Math.sin(t * 7)), mx = 20 + Math.sin(t * 1.3) * 3, my = -50 + Math.cos(t * 1.7) * 3; for (const l of [-1, 1]) poli(g, [mx, my, mx + l * (2 + 5 * b), my - 5, mx + l * (2 + 4 * b), my + 3], '#E8E2F7'); } // papoulas e mariposa
   else if (v.acessorio === 'bronze') { const b = Math.sin(t * 13) * and * 2; for (const [w, c] of [[11, v.contorno], [8.4, '#5E3418']]) { g.beginPath(); g.moveTo(11, -28); g.lineTo(18, -20 + b); g.lineTo(15, -10 + b); g.strokeStyle = c; g.lineWidth = w; g.stroke(); } g.beginPath(); g.moveTo(11, -28); g.lineTo(18, -20 + b); g.lineTo(15, -10 + b); g.strokeStyle = '#E0974A'; g.lineWidth = 5.8; g.stroke(); circulo(g, 11, -28, 6); g.fillStyle = '#E0974A'; g.fill(); g.strokeStyle = '#5E3418'; g.lineWidth = 1.4; g.stroke(); circulo(g, 11, -28, 2.2); g.fillStyle = '#FFE0A0'; g.fill(); circulo(g, 18, -20 + b, 3.2); g.fillStyle = '#FFE0A0'; g.fill(); circulo(g, 14.6, -7.5 + b, 5.2); g.fillStyle = '#E0974A'; g.fill(); g.stroke(); poli(g, [-11, -49, 11, -50, 12, -46, -12, -45], '#5E3418'); circulo(g, 4, -47.5, 3); g.fillStyle = '#FFB03A'; g.fill(); } // braço de bronze e óculos de forja
   else if (v.acessorio === 'ondas') { for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - 0.5; g.beginPath(); g.ellipse(-7 + Math.cos(a) * 3.4, -47 + Math.sin(a) * 3.4, 3.4, 2, a, 0, TAU); g.fillStyle = '#FFE9B0'; g.fill(); } circulo(g, -7, -47, 1.8); g.fillStyle = '#F2A93B'; g.fill(); for (let i = 0; i < 3; i++) { const k = (t * 0.5 + i / 3) % 1; circulo(g, 15 + Math.sin(t * 2 + i * 2) * 4, -18 - k * 34, 2.3 - k); g.strokeStyle = '#D6FFF6'; g.lineWidth = 1; g.stroke(); } } // flor e bolhas
-  if (estado.ouro) { for (const l of [-1, 1]) { poli(g, [l * 5, -33, l * 15, -29, l * 16, -22, l * 8, -25], '#FFD04A'); g.strokeStyle = '#7A4F14'; g.lineWidth = 0.9; g.stroke(); } for (let i = 0; i < 3; i++) { const a = t * 0.9 + i * TAU / 3; estrela(g, Math.cos(a) * 25, -32 + Math.sin(a) * 9 - 10, 3.6, 1.1, 4); g.fillStyle = '#FFF0B8'; g.fill(); } } // favor 5: ombreiras e estrelas douradas
+  if (estado.ouro) favor5(g, t);
   if (!costas && v.acessorio !== 'aranha' && v.acessorio !== 'orelhas') { circulo(g, 1.5, -26, 2.1); g.fillStyle = OURO; g.fill(); if (v.acessorio === 'sol') poli(g, [0, -24, 3, -24, 3.6, -16, -0.6, -16], '#C1272D'); }
   g.restore();
 }
 
 // Para a interface (tela de pacto, códex): (x,y) = pés; ~62 unidades de altura × escala. ouro = detalhe do favor 5.
-export function desenharCacadorEm(g, x, y, escala, deusId, t = 0, ouro = false) { desenharCacador(g, deusId, x, y, escala, { t, olhar: 1, ouro }); }
+export function desenharCacadorEm(g, x, y, escala, deusId, t = 0, ouro = false, skin = '') { desenharCacador(g, deusId, x, y, escala, { t, olhar: 1, ouro, skin }); }
 
 // O caçador na arena: mesma figura com contorno claro fino e um escuro por fora, para nunca se perder na horda. Quatro telas pequenas reaproveitadas, uma figura por quadro.
 const LT = 100, AT = 112, PX0 = 50, PY0 = 96; let telas = null, escTelas = 0, feita = '', feitaT = -1;
 export function desenharCacadorVivo(g, id, x, y, estado, escala) {
   if (!telas || escTelas !== escala) { escTelas = escala; feitaT = -1; telas = [0, 1, 2, 3].map(() => criarTela(LT * escala, AT * escala)); }
-  const [A, B, C, D] = telas, pose = id + estado.olhar + (estado.costas ? 1 : 0) + estado.estica + (estado.ouro ? 1 : 0), idade = estado.t - feitaT, por = () => g.drawImage(D, x - PX0, y - PY0, D.width / escala, D.height / escala);
+  const [A, B, C, D] = telas, pose = id + estado.olhar + (estado.costas ? 1 : 0) + estado.estica + (estado.ouro ? 1 : 0) + (estado.skin || ''), idade = estado.t - feitaT, por = () => g.drawImage(D, x - PX0, y - PY0, D.width / escala, D.height / escala);
   if (pose === feita && idade >= 0 && idade < 0.031) { por(); return; } feita = pose; feitaT = estado.t; const a = A.getContext('2d'); // a figura é refeita ~30 vezes por segundo
-  a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, A.width, A.height); a.setTransform(escala, 0, 0, escala, 0, 0); desenharCacador(a, id, PX0, PY0, 0.96, estado);
+  a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, A.width, A.height); a.setTransform(escala, 0, 0, escala, 0, 0); chapado = true; desenharCacador(a, id, PX0, PY0, 0.96, estado); chapado = false;
   for (const [t, cor] of [[B, '#FFFFFF'], [C, '#0B0820']]) { const q = t.getContext('2d'); q.globalCompositeOperation = 'copy'; q.drawImage(A, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = cor; q.fillRect(0, 0, t.width, t.height); }
   const d = D.getContext('2d'), e = escala; d.clearRect(0, 0, D.width, D.height); // montado à parte para a transparência (invencível, invisível) valer para o conjunto
   for (const [t, r] of [[C, 3.1], [B, 1.4]]) for (let i = 0; i < 8; i++) d.drawImage(t, Math.cos(i * TAU / 8) * r * e, Math.sin(i * TAU / 8) * r * e); d.drawImage(A, 0, 0); por();
 }
 
 const silhuetas = new Map(); // rastro do dash: silhueta chapada na cor do deus
-export function silhueta(id, escala) {
-  const k = id + escala; let c = silhuetas.get(k); if (c) return c;
-  c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); desenharCacador(g, id, 35, 78, 1, { andar: 0.6, t: 0.1 });
+export function silhueta(id, escala, skin = '') {
+  const k = id + escala + skin; let c = silhuetas.get(k); if (c) return c;
+  c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); chapado = true; desenharCacador(g, id, 35, 78, 1, { andar: 0.6, t: 0.1, skin }); chapado = false;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = (VESTES[id] || VESTES.anansi).aro; g.fillRect(0, 0, c.width, c.height); silhuetas.set(k, c); return c;
 }
 // Cópia ilusória (Espelhos, Ilusão): figura chapada em duas cores, com faixas vazadas.
-export function fantasma(id, cor, escala) {
-  const k = 'f' + id + cor + escala; let c = silhuetas.get(k); if (c) return c;
-  c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); desenharCacador(g, id, 35, 78, 1, { t: 0.2 });
+export function fantasma(id, cor, escala, skin = '') {
+  const k = 'f' + id + cor + escala + skin; let c = silhuetas.get(k); if (c) return c;
+  c = criarTela(70 * escala, 84 * escala); const g = c.getContext('2d'); g.scale(escala, escala); chapado = true; desenharCacador(g, id, 35, 78, 1, { t: 0.2, skin }); chapado = false;
   g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = cor; g.fillRect(0, 0, 70, 84); g.globalAlpha = 1; g.globalCompositeOperation = 'destination-out'; for (let y = 2; y < 84; y += 6) g.fillRect(0, y, 70, 1.8); silhuetas.set(k, c); return c;
 }
 export const limparSilhuetas = () => silhuetas.clear();
