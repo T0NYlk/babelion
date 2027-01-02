@@ -12,6 +12,12 @@ export function ajustes(save, { naRun = false, voltar = false } = {}) {
     <h3>Imagem</h3>${barra('tremor', 'Tremor de tela', 0, 1, 0.1)}${chave('efeitosReduzidos', 'Reduzir flashes e partículas')}${chave('daltonico', 'Avisos para daltônicos', 'Azul e amarelo, com listras e sinal de alerta.')}<div class="g-previa"><canvas class="g-aviso" width="520" height="150" role="img" aria-label="Exemplo de aviso de ataque"></canvas></div>
     <h3>Progresso salvo</h3><div class="g-save"><div class="acoes"><button class="botao sec" data-acao="exportar">Exportar</button>${naRun ? '' : '<button class="botao sec" data-acao="importar">Importar</button>'}</div>${naRun ? '<p class="nota">Para importar, volte ao título.</p>' : ''}<div data-save></div></div></div>`;
 }
+export const ERROS_SAVE = {
+  vazio: 'Cole o texto do progresso antes de conferir.',
+  incompleto: 'O texto foi cortado. Use o botão Copiar e cole de novo, do começo ao fim.',
+  alterado: 'O texto chegou incompleto ou mudado. Use o botão Copiar e cole de novo.',
+  desconhecido: 'Isto não parece um progresso do BABELION. O texto começa com BABELION1.',
+};
 export const caixaExportar = () => '<label class="nota" for="txt-save">Guarde este texto para recuperar seu progresso.</label><textarea id="txt-save" readonly rows="4"></textarea><button class="botao" data-acao="copiar">Copiar</button><p class="g-aviso-save" role="status"></p>';
 export const caixaImportar = () => '<label class="nota" for="txt-save">Cole aqui o texto exportado.</label><textarea id="txt-save" rows="4" autocapitalize="off" autocomplete="off" spellcheck="false"></textarea><button class="botao" data-acao="confirmarImportar">Conferir</button><p class="g-aviso-save" role="status"></p>';
 export const resumoImportar = (s) => `Progresso encontrado: ${s.recordeAndar ? 'andar ' + s.recordeAndar : 'sem recorde'}, ${n(s.essencia)} de essência. O progresso atual será substituído.`;

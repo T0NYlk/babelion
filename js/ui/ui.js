@@ -6,10 +6,10 @@ import { comprarRuna, comprarMelhoria, comprarCosmetico, equiparCosmetico, nivel
 import { aceitarMissao } from '../patrocinadores.js';
 import { falaDe, falaDePacto, falaDeFim } from '../falas.js';
 import { Retrato, pintarMinis, movimentoReduzido } from '../arte/retrato.js';
-import { exportarSave, importarSave } from '../save.js';
+import { exportarSave, lerSave } from '../save.js';
 import { ehAndarDeChefe } from '../jogo.js';
 import * as T from './telas.js';
-import { ajustes, caixaExportar, caixaImportar, resumoImportar } from './ajustes.js';
+import { ajustes, ERROS_SAVE, caixaExportar, caixaImportar, resumoImportar } from './ajustes.js';
 import { Casca } from './casca.js';
 import { Pager, ligarGesto, resistir, decidirFim } from './pager.js';
 import { IC, iconeEvento } from './icones.js';
@@ -188,14 +188,14 @@ export class UI {
       case 'chave': s.config[id] = !s.config[id]; b.setAttribute('aria-checked', s.config[id]); app.aplicarConfig(); app.salvar(); this.hudEl.mudo(s.config.mudo); if (id === 'vibracao' && s.config[id]) navigator.vibrate?.(45); if (id === 'daltonico') this.previaAviso(); this.som('toque'); return true;
       case 'exportar': this.som('toque'); caixa().innerHTML = caixaExportar(); caixa().querySelector('textarea').value = exportarSave(s); caixa().scrollIntoView({ block: 'end' }); return true;
       case 'copiar': {
-        const t = caixa().querySelector('textarea'), manual = () => { t.focus(); t.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* sem suporte */ } dizer(ok ? 'Copiado.' : 'Não deu para copiar sozinho. Segure o texto selecionado e copie.', !ok); };
+        const t = caixa().querySelector('textarea'), manual = () => { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); let ok = false; try { ok = document.execCommand('copy'); } catch { /* sem suporte */ } dizer(ok ? 'Copiado.' : 'Não deu para copiar sozinho. Segure o texto selecionado e copie.', !ok); };
         if (navigator.clipboard?.writeText) navigator.clipboard.writeText(t.value).then(() => dizer('Copiado.'), manual); else manual(); this.som('toque'); return true;
       }
       case 'importar': this.som('toque'); this.novoSave = null; caixa().innerHTML = caixaImportar(); caixa().querySelector('textarea').addEventListener('input', () => { this.novoSave = null; this.raiz.querySelector('[data-acao=confirmarImportar]').textContent = 'Conferir'; dizer(''); }); caixa().scrollIntoView({ block: 'end' }); return true;
       case 'confirmarImportar':
         if (!this.novoSave) {
-          this.novoSave = importarSave(caixa().querySelector('textarea').value); this.som('toque');
-          if (!this.novoSave) { dizer('Este texto não é um progresso válido. Copie tudo de novo, do começo ao fim.', true); return true; }
+          const lido = lerSave(caixa().querySelector('textarea').value); this.novoSave = lido.save; this.som('toque');
+          if (!this.novoSave) { dizer(ERROS_SAVE[lido.erro], true); return true; }
           dizer(resumoImportar(this.novoSave)); b.textContent = 'Substituir progresso'; this.livreEm = performance.now() + GUARDA_MS; return true;
         }
         app.trocarSave(this.novoSave); this.novoSave = null; this.hudEl.mudo(app.save.config.mudo); this.som('missao'); app.voltarAoTitulo(); this.avisar('Progresso importado'); return true;

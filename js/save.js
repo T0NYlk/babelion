@@ -68,12 +68,33 @@ export function salvar(save, loja = armazem()) {
 const PREFIXO = 'BABELION1.';
 const soma = (t) => { let h = 5381; for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
 export function exportarSave(save) {
-  const b = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(save)))); return PREFIXO + b + '.' + soma(b);
+  const by = new TextEncoder().encode(JSON.stringify(save)); let t = '';
+  for (let i = 0; i < by.length; i += 8192) t += String.fromCharCode(...by.subarray(i, i + 8192)); // em pedaços: save grande estourava a pilha
+  const b = btoa(t); return PREFIXO + b + '.' + soma(b);
 }
-export function importarSave(texto) { // null se o texto estiver incompleto ou adulterado
+// Copiar e colar estraga o texto de vários jeitos: caracteres invisíveis, quebras, aspas, texto em volta, colagem repetida, '+' virando espaço.
+// Tudo isso é desfeito aqui; a soma continua obrigatória, então código cortado ou adulterado não passa.
+const INVISIVEIS = /[\u00AD\u034F\u061C\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFE00-\uFE0F\uFEFF]/g;
+const decodificar = (b) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0))));
+const ehSave = (o) => ehObj(o) && ['versao', 'essencia', 'recordeAndar', 'favor', 'estat'].filter((k) => k in o).length >= 3;
+function lerJson(t) {
+  const a = t.indexOf('{'), z = t.lastIndexOf('}'); if (a < 0 || z < a) return null; const c = t.slice(a, z + 1);
+  for (const x of [c, c.replace(/[\u201C\u201D\u201E]/g, '"')]) try { const o = JSON.parse(x); if (ehSave(o)) return o; } catch { /* tenta a próxima */ }
+  return null;
+}
+// { save, erro }: erro = '' | 'vazio' | 'incompleto' | 'alterado' | 'desconhecido'
+export function lerSave(texto) {
+  const t = String(texto ?? '').replace(INVISIVEIS, '').trim(); if (!t) return { save: null, erro: 'vazio' };
+  let erro = 'desconhecido';
   try {
-    const t = String(texto).replace(/\s+/g, ''); if (!t.startsWith(PREFIXO)) return null;
-    const [b, s] = t.slice(PREFIXO.length).split('.'); if (!b || soma(b) !== s) return null;
-    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), (c) => c.charCodeAt(0)))); return ehObj(o) ? normalizar(o) : null;
-  } catch { return null; }
+    for (const junto of [t.replace(/\s+/g, ''), t.replace(/[\r\n\t]+/g, '').replace(/ /g, '+')]) for (const parte of junto.split(/BABELION1\./i).slice(1)) {
+      const m = /^([A-Za-z0-9+/_-]+)(=*)\.([a-z0-9]+)/i.exec(parte); if (!m) { if (erro === 'desconhecido') erro = 'incompleto'; continue; }
+      const nu = m[1].replace(/-/g, '+').replace(/_/g, '/'), b = nu + '='.repeat((4 - nu.length % 4) % 4);
+      if (m[3].toLowerCase().startsWith(soma(b))) { const o = decodificar(b); if (ehObj(o)) return { save: normalizar(o), erro: '' }; }
+      erro = 'alterado';
+    }
+    const o = erro === 'desconhecido' && lerJson(t); if (o) return { save: normalizar(o), erro: '' }; // JSON puro do save: para depuração, sem soma
+  } catch { erro = 'alterado'; }
+  return { save: null, erro };
 }
+export const importarSave = (texto) => lerSave(texto).save; // null se não der para ler
