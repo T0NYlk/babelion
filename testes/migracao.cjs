@@ -1,0 +1,15 @@
+// Save da versão 3 (loja antiga zerada, essência sobrando) aberto na versão atual. Uso: node testes/migracao.cjs [url]
+const { chromium } = require('playwright'); const { spawn } = require('child_process'); const assert = require('assert/strict'); const path = require('path');
+let url = process.argv[2], srv;
+(async () => {
+  if (!url) { srv = spawn('python3', ['-m', 'http.server', '8152'], { cwd: path.join(__dirname, '..'), stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 900)); url = 'http://localhost:8152/'; }
+  const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await c.newPage(), er = []; p.on('pageerror', (e) => er.push(e.message)); p.on('console', (m) => m.type() === 'error' && er.push(m.text()));
+  await p.goto(url); await p.waitForFunction(() => window.app);
+  const v3 = await p.evaluate(() => { const s = structuredClone(app.save); Object.assign(s, { versao: 3, essencia: 4818, recordeAndar: 28, melhorias: { vida: 8, dash: 6, essencia: 8, reroll: 4 }, runasLiberadas: ['ressonancia', 'fratura', 'colheita', 'impeto'], cosmeticos: ['rastroBrasas', 'rastroOndas', 'rastroPetalas', 'auraRunas', 'auraLotus', 'auraConstelacao'], equipado: { rastro: 'rastroBrasas', aura: 'auraRunas' }, tutorial: ['mover', 'dash', 'montagem', 'escada'] }); s.favor.loki = 64; s.estat.runs = 4; s.estat.chefes = 9; delete s.magiasLiberadas; window.onbeforeunload = null; return s; });
+  const ids = await p.evaluate(async () => Object.keys((await import('./js/dados/cosmeticos.js')).COSMETICOS)); v3.cosmeticos = v3.cosmeticos.filter((x) => ids.includes(x)); assert.ok(v3.cosmeticos.length >= 3);
+  const q = await c.newPage(); q.on('pageerror', (e) => er.push(e.message)); await p.close(); await q.addInitScript((s) => { if (!sessionStorage.posto) { sessionStorage.posto = 1; localStorage.setItem('torre-assiste-save-v1', s); } }, JSON.stringify(v3));
+  await q.goto(url); await q.waitForFunction(() => window.app); const s = await q.evaluate(() => structuredClone(app.save));
+  assert.equal(s.versao, 4); assert.equal(s.essencia, 4818); for (const k of ['recordeAndar', 'melhorias', 'runasLiberadas', 'cosmeticos', 'favor', 'estat']) assert.deepEqual(s[k], v3[k], k); assert.equal(s.equipado.rastro, 'rastroBrasas'); assert.equal(s.equipado.aura, 'auraRunas'); console.log('ok  save da versão 3 mantém essência, compras, favor e o que estava em uso');
+  await q.evaluate(() => app.ui.mostrar('loja')); await q.waitForTimeout(900); assert.match(await q.locator('.cs-loja').textContent(), /4\.818/); await q.evaluate(() => app.novaRun('loki')); await q.waitForTimeout(1500); assert.equal(await q.evaluate(() => app.jogo.mods.escudoAndar), 0); await q.reload(); await q.waitForFunction(() => window.app); assert.ok(await q.evaluate(() => app.save.essencia) >= 4818); console.log('ok  loja abre com o saldo, a run começa e o save sobrevive ao recarregar');
+  assert.deepEqual(er, []); console.log('ok  sem erros'); await b.close(); srv?.kill();
+})().catch((e) => { console.error('FALHOU', e); srv?.kill(); process.exit(1); });

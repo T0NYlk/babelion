@@ -217,7 +217,7 @@ export class UI {
   // --- Conquistas (fila) e dica do tutorial ----------------------------------------
   proximoFeito() {
     this.feitoT = 0; this.caixaFeito.replaceChildren(); if (!this.feitos.length) return;
-    const ocupado = this.avisos.firstChild || this.app.jogo?.cena || (this.nome && this.nome !== 'fim' && !this.casca); // nunca por cima de uma escolha
+    const ocupado = this.avisos.firstChild || this.app.jogo?.cena || (this.app.jogo && !this.app.jogo.fim && this.app.jogo.chefe?.vivo) || (this.nome && this.nome !== 'fim' && !this.casca); // nunca por cima de uma escolha nem de um chefe vivo
     if (ocupado) { this.feitoT = setTimeout(() => this.proximoFeito(), 400); return; }
     const c = this.feitoAtual = this.feitos.shift(), e = document.createElement('div'); e.className = 'feito moldura'; if (c.cor) e.style.setProperty('--cf', c.cor); e.innerHTML = `${c.icone || IC.feitos}<p><small>${c.rotulo || 'Conquista'}</small><strong></strong><span></span></p>`; e.querySelector('strong').textContent = c.nome; e.querySelector('span').textContent = c.desc;
     this.caixaFeito.classList.toggle('alto', !!this.nome); this.caixaFeito.append(e); this.som('feito'); this.feitoT = setTimeout(() => this.proximoFeito(), 3000);

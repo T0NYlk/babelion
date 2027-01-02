@@ -37,6 +37,7 @@ js/jogador.js, inimigos.js, chefes.js, andares.js, eventos.js
 js/runas.js                 pipeline de runas (pura) e descrição gerada
 js/magias.js                execução das magias
 js/magias_novas.js, magias_deuses.js   magias gerais novas e temáticas dos deuses
+js/magias_loja.js            magias que entram no sorteio depois de compradas
 js/sinergias.js             pares de runas com efeito extra
 js/perigos.js               perigos de cenário de cada área
 js/chefes/                  roteiros (fases e `peso`), golpes e entrada dos chefes
@@ -62,7 +63,7 @@ python3 -m http.server 8000           # abra http://localhost:8000
 npm test                              # lógica (Node 20 ou mais novo, sem instalar nada)
 node testes/simulador.mjs 6 20        # bot joga 6 runs por deus, até o andar 20
 node testes/navegador.cjs -           # ponta a ponta no Chromium (precisa de Playwright)
-node testes/telas.cjs                 # gestos e telas; testes/codex.cjs faz o mesmo no códex
+node testes/telas.cjs                 # gestos e telas; testes/codex.cjs e testes/loja.cjs fazem o mesmo no códex e na loja
 ```
 
 Modo de depuração: acrescente `?debug=1` ao endereço. Mostra FPS e entidades, e permite pular para uma área, ganhar qualquer magia ou runa, abrir a arena com bonecos de treino (dano por segundo) e mais.
