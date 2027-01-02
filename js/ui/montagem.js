@@ -11,7 +11,7 @@ import { emblema, iconeRuna, iconeMagia } from './icones.js';
 const dono = (id) => PATROCINADORES[id] ?? null;
 const selo = (d) => (d ? `<i class="mt-deus" style="--cd:${d.corClara}" title="${d.nome}">${emblema(d.id)}</i>` : '');
 const rotulo = (r) => `${r.nome}${r.evento ? ', runa de evento' : ''}${r.tematica ? `, runa de ${dono(r.tematica)?.nome}` : ''}`;
-const DICA_EVENTO = 'O que vem depois de uma runa de evento vale só a partir dele.';
+const DICA_EVENTO = 'Depois de uma runa de evento, as próximas valem só a partir dele.';
 
 // Sinergias a uma runa de distância nesta magia: [{ sin, falta, tem }]. Só sugere o que o jogador pode de fato conseguir:
 // primeiro o que já está na mão, depois o que entra no sorteio dele. Com a magia cheia fica só uma linha.
@@ -46,7 +46,7 @@ export function montarTelaMontagem(container, j, { aoFechar = () => {}, aoSom = 
     let depois = false, slots = '';
     for (let s = 0; s < m.slots.length; s++) { if (s) slots += `<span class="mt-seta${depois ? ' depois' : ''}" aria-hidden="true">→</span>`; slots += htmlSlot(m, im, s); if (RUNAS[m.slots[s]]?.evento) depois = true; }
     const d = dono(m.def.inicial), sin = sinergiasDe(m.slots), faltas = faltasDe(m.slots, { livres: j.runas, liberada: (id) => runaLiberada(j.save, id) });
-    return `<article class="mt-cartao${d ? ' divina' : ''}" style="--cm:${m.def.cor}${d ? `;--cd:${d.corClara}` : ''}"><div class="mt-dentro"><h3>${iconeMagia(m.id)}<span>${m.def.nome}${d ? `<small>${emblema(d.id)}de ${d.nome}</small>` : ''}</span><em>Nível ${m.nivel}</em></h3><div class="mt-slots">${slots}</div>${sin.length ? `<ul class="mt-sin">${sin.map((x) => `<li style="--a:${RUNAS[x.runas[0]].cor};--b:${RUNAS[x.runas[1]].cor}"><b>${x.nome}</b> ${x.desc}</li>`).join('')}</ul>` : ''}${faltas.length ? `<ul class="mt-falta">${faltas.map((x) => `<li class="${x.tem ? 'tem' : ''}" style="--c:${RUNAS[x.falta].cor}">${iconeRuna(x.falta)}<span>${x.tem ? 'Encaixe' : 'Falta'} <b>${RUNAS[x.falta].nome}</b> para <b class="s">${x.sin.nome}</b></span></li>`).join('')}</ul>` : ''}<p class="mt-desc">${descrever(m.def, m.slots)}</p></div></article>`;
+    return `<article class="mt-cartao${d ? ' divina' : ''}" style="--cm:${m.def.cor}${d ? `;--cd:${d.corClara}` : ''}"><h3>${iconeMagia(m.id)}<span>${m.def.nome}${d ? `<small>${emblema(d.id)}de ${d.nome}</small>` : ''}</span><em>Nível ${m.nivel}</em></h3><div class="mt-slots">${slots}</div>${sin.length ? `<ul class="mt-sin">${sin.map((x) => `<li><b>${x.nome}</b> ${x.desc}</li>`).join('')}</ul>` : ''}${faltas.length ? `<ul class="mt-falta">${faltas.map((x) => `<li class="${x.tem ? 'tem' : ''}" style="--c:${RUNAS[x.falta].cor}">${iconeRuna(x.falta)}<span>${x.tem ? 'Encaixe' : 'Falta'} <b>${RUNAS[x.falta].nome}</b> para <b class="s">${x.sin.nome}</b></span></li>`).join('')}</ul>` : ''}<p class="mt-desc">${descrever(m.def, m.slots)}</p></article>`;
   };
   function desenhar() {
     if (sel >= j.runas.length) sel = -1;
@@ -54,9 +54,9 @@ export function montarTelaMontagem(container, j, { aoFechar = () => {}, aoSom = 
     lista.innerHTML = j.magias.map(htmlMagia).join('');
     inv.innerHTML = j.runas.length ? j.runas.map((id, i) => { const r = RUNAS[id]; return `<button type="button" class="mt-runa${i === sel ? ' sel' : ''}${r.evento ? ' evento' : ''}" style="--c:${r.cor}" data-i="${i}" aria-pressed="${i === sel}" aria-label="${rotulo(r)}">${iconeRuna(id)}<b>${r.nome}</b>${selo(dono(r.tematica))}</button>`; }).join('')
       : '<p class="mt-nada">Nenhuma runa livre. Toque num slot para soltar a runa dele.</p>';
-    const r = sel >= 0 ? RUNAS[j.runas[sel]] : null, par = r ? j.magias.flatMap((m) => sinergiasPossiveis(m.slots, r.id).map((x) => `${x.nome} em ${m.def.nome}`))[0] : '';
+    const temEvento = j.runas.some((id) => RUNAS[id].evento) || j.magias.some((m) => m.slots.some((id) => RUNAS[id]?.evento)), r = sel >= 0 ? RUNAS[j.runas[sel]] : null, par = r ? j.magias.flatMap((m) => sinergiasPossiveis(m.slots, r.id).map((x) => `${x.nome} em ${m.def.nome}`))[0] : '';
     info.innerHTML = r ? `<p><strong style="color:${r.cor}">${r.nome}</strong>${r.evento ? '<span class="mt-selo">evento</span>' : ''} ${r.desc}</p><p class="mt-dica">${par ? `<span class="mt-selo sin">sinergia</span> ${par}` : r.evento ? DICA_EVENTO : r.tematica ? `Runa de ${dono(r.tematica).nome}. Toque num slot para encaixar.` : 'Toque num slot para encaixar.'}</p>`
-      : `<p>${j.runas.length ? 'Toque numa runa e depois num slot.' : 'Arraste um slot sobre outro para trocar a ordem.'}</p><p class="mt-dica"><span class="mt-selo">evento</span> ${DICA_EVENTO}</p>`;
+      : `<p>${j.runas.length ? 'Toque numa runa e depois num slot.' : 'Arraste um slot sobre outro para trocar a ordem.'}</p>${temEvento ? `<p class="mt-dica">${DICA_EVENTO}</p>` : ''}`;
     if (dica) apontar();
     lista.scrollTop = rolagem; inv.scrollLeft = rolagemInv; mexeu = '';
   }

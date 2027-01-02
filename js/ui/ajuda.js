@@ -17,7 +17,7 @@ export const GLOSSARIO = [
   [IC.missao, 'Missão', 'O deus pede algo no andar 2. Na fácil você escolhe o prêmio; na difícil ele é maior e dobra o favor.'],
   [IC.favor, 'Favor', 'Sua ligação com cada deus. Cresce com missões e chefes. São 5 níveis: runa, duas magias, passiva melhor e título.'],
   [iconeRuna('dividir'), 'Runa', 'Muda uma magia. Repetir a mesma runa soma o efeito.'],
-  [iconeRuna('explodir'), 'Runa de evento', 'Age em um momento, como ao acertar ou ao matar. As runas à direita dela valem só a partir dali. Tem um traço dourado em cima e embaixo.'],
+  [iconeRuna('explodir'), 'Runa de evento', 'Age em um momento, como ao acertar ou ao matar. As runas à direita dela valem só a partir dali. Tem um traço claro em cima e embaixo.'],
   [iconeRuna('orbitar'), 'Sinergia', 'Duas runas certas na mesma magia ganham um efeito a mais. A montagem mostra qual falta.'],
   [IC.flick, 'Dash', 'Um arranco rápido que atravessa golpes. As cargas aparecem no círculo aos seus pés e voltam sozinhas.'],
   [iconeEvento('mensageiro'), 'Mensageiro da Torre', 'Raro. Aparece, foge e guarda uma runa rara. Derrote-o antes que escape.'],

@@ -7,9 +7,9 @@ const FUNDO = '#141033';
 export const BATE_EM = 250, DUR_CARIMBO = 880; // ms: o selo encosta no papel; a run começa (css/telas.css, .carimbo)
 
 // Composição: h = altura da figura em alturas do palco; lado = borda da tela onde o corte do desenho encosta; y = topo (fração do palco);
-// x = centro da figura (fração da largura); mw = largura máxima (fração da tela); rosto = [x, y, lado] em fração da imagem (lado sobre a largura).
+// x = centro da figura (fração da largura); mw e lw = largura máxima e mínima (fração da tela); rosto = [x, y, lado] em fração da imagem (lado sobre a largura).
 const POSE = {
-  anansi: { h: 1.32, lado: 'esq', y: 0.015, rosto: [0.34, 0.09, 0.44] },
+  anansi: { h: 1.2, lado: 'esq', y: 0.06, lw: 0.9, rosto: [0.34, 0.09, 0.44] },
   amaterasu: { h: 1.16, lado: 'dir', y: -0.02, rosto: [0.63, 0.31, 0.46] },
   quetzalcoatl: { h: 1.02, x: 0.5, y: 0.03, mw: 1.03, rosto: [0.63, 0.25, 0.36] },
   loki: { h: 1.14, x: 0.5, y: 0.02, rosto: [0.53, 0.26, 0.46] },
@@ -175,9 +175,10 @@ export class Retrato {
   }
   posicionar() {
     const p = POSE[this.id], i = this.img; if (!p || !i?.naturalWidth) return; const { w, h } = this, ar = i.naturalWidth / i.naturalHeight, [rx, ry, rl] = p.rosto;
-    let H = p.h * h, y = p.y * h, W; if (this.busto) { H = Math.max(H, Math.min(h * 0.52, w * 0.4) / rl / ar); }
+    let H = p.h * h, y = p.y * h, W; if (this.busto) { H = Math.min(Math.max(H, Math.min(h * 0.52, w * 0.4) / rl / ar), h * 0.46 / ry); }
+    if (p.lw && !this.busto) H = Math.max(H, p.lw * Math.min(w, 430) / ar); // em tela baixa o rosto não some atrás do botão de voltar
     W = H * ar; const mw = (this.busto ? 1.5 : p.mw ?? 1.02) * w; if (W > mw) { W = mw; H = W / ar; }
-    if (this.busto) y = Math.min(p.y * h, h * 0.4 - ry * H);
+    if (this.busto) y = h * 0.02; // a cabeça nunca sai pelo alto
     const folga = 14; let x; if (p.lado === 'esq') x = -folga; else if (p.lado === 'dir') x = w - W + folga; else { x = p.x * w - W / 2; if (this.busto) x = (x + (w * 0.5 - rx * W)) / 2; }
     const s = this.fig.style; s.width = W + 'px'; s.height = H + 'px'; s.left = x + 'px'; s.top = y + 'px'; s.setProperty('--ox', p.lado === 'esq' ? '0%' : p.lado === 'dir' ? '100%' : '50%'); s.setProperty('--de', p.lado === 'esq' ? '-24px' : '24px');
     s.setProperty('--corta', Math.max(0, Math.min(1, (h * 1.1 - y) / H)) * 100 + '%');

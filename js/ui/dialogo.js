@@ -1,8 +1,8 @@
-// Caixa de diálogo: nome do deus em destaque e a fala surgindo letra a letra. Nunca prende a tela: os botões funcionam o tempo todo.
+// Caixa de diálogo: nome do deus em destaque e a fala. Na run ela surge letra a letra (Fala); no resumo aparece inteira. Nunca prende a tela.
 export const MAX_MS = 2000, POR_LETRA = 21;
-export const caixaFala = (nome, texto, sub = '') => `<div class="fala"><strong class="fala-nome">${nome}${sub ? `<small>${sub}</small>` : ''}</strong>${textoFala(texto)}</div>`;
+export const caixaFala = (nome, texto, sub = '', { inteira = false } = {}) => `<div class="fala"><strong class="fala-nome">${nome}${sub ? `<small>${sub}</small>` : ''}</strong>${inteira ? `<blockquote class="fala-texto">${texto}</blockquote>` : textoFala(texto)}</div>`;
 // O texto inteiro já ocupa o lugar (a parte não dita fica invisível), então nada salta; leitores de tela recebem a fala completa.
-export const textoFala = (t) => `<blockquote class="fala-texto" data-fala><span class="sr">${t}</span><span aria-hidden="true" class="dita"></span><span aria-hidden="true" class="resta">${t}</span></blockquote>`;
+const textoFala = (t) => `<blockquote class="fala-texto" data-fala><span class="sr">${t}</span><span aria-hidden="true" class="dita"></span><span aria-hidden="true" class="resta">${t}</span></blockquote>`;
 
 export class Fala {
   constructor(el, { reduzido = false, aoLetra = () => {} } = {}) {
