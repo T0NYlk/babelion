@@ -61,7 +61,7 @@ const REGRAS = {
       p.velBonus = Math.floor(p.vento) * 0.015; p.escudoCarga = p.vento / teto; // o arco do escudo mostra as cargas
     },
     multDano: (j) => 1 + Math.floor(j.jogador.vento) * 0.03,
-    missao: { aoAcertar(j, m, e, o) { if (o?.magia?.id === 'tempestade' || o?.raio) contar(m, e); } },
+    missao: { aoAcertar(j, m, e, o) { if (o?.magia?.id === 'tempestade' || o?.magia?.id === 'corrente' || o?.raio) m.prog++; } }, // todo acerto conta, inclusive saltos da cadeia e repetidos no mesmo inimigo
   },
   cronos: {
     iniciarRun(j) { j.mods.recargaDash *= 0.7; j.lentoT = 0; j.lentoCd = 0; },

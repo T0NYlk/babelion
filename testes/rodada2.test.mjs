@@ -8,21 +8,21 @@ import { tabelaDano } from '../js/placar.js'; import { falaDe, falaDePacto } fro
 import { simular } from './simulador.mjs';
 
 const novo = (patronoId = 'anansi', save = savePadrao()) => new Jogo({ patronoId, save, semente: 5 });
-const METAS = { anansi: [40, 80], amaterasu: [60, 120], quetzalcoatl: [6, 12], loki: [30, 60], iansa: [80, 160], cronos: [50, 100], bastet: [40, 80], shiva: [60, 120], eris: [20, 40], morfeu: [30, 60], hefesto: [40, 80], iara: [25, 50] };
+const METAS = { anansi: [125, 250], amaterasu: [85, 170], quetzalcoatl: [5, 10], loki: [45, 90], iansa: [250, 500], cronos: [150, 300], bastet: [45, 90], shiva: [85, 170], eris: [30, 60], morfeu: [100, 200], hefesto: [90, 180], iara: [22, 44] }; // recalibradas na rodada 4
 
 test('12 deuses selecionáveis: run começa com a magia inicial certa', () => { assert.equal(ORDEM_PATROCINADORES.length, 12); for (const id of ORDEM_PATROCINADORES) { const j = novo(id); assert.equal(j.magias[0].id, PATROCINADORES[id].magias[0]); for (let i = 0; i < 300 && !j.fim; i++) { if (j.telas.length) j.concluirTela(); j.atualizar(1 / 60, { x: 0, y: 0 }); } } });
 test('cada deus tem 3 magias e 1 runa próprias, todas existentes', () => { const vistas = new Set(); for (const d of Object.values(PATROCINADORES)) { assert.equal(d.magias.length, 3); for (const m of d.magias) { assert.ok(MAGIAS[m], m); assert.equal(MAGIAS[m].inicial, d.id, m); assert.ok(!vistas.has(m)); vistas.add(m); } assert.equal(RUNAS[d.runa]?.tematica, d.id, d.runa); } assert.equal(vistas.size, 36); });
 test('metas de missão são exatamente as pedidas', () => { for (const [id, [f, d]] of Object.entries(METAS)) { const o = opcoesMissao(novo(id)); assert.deepEqual(o.map((x) => x.alvo), [f, d]); for (const x of o) assert.ok(x.texto.includes(String(x.alvo))); } });
-test('escolha de missão aparece no andar 2, uma vez só', () => { const j = novo(); assert.equal(j.telas.length, 0); j.irParaAndar(2); assert.equal(j.telas[0].nome, 'missao'); aceitarMissao(j, 'dificil'); j.concluirTela(); assert.equal(j.missao.alvo, 80); assert.ok(j.missao.dificil); j.irParaAndar(3); assert.equal(j.telas.length, 0); });
+test('escolha de missão aparece no andar 2, uma vez só', () => { const j = novo(); assert.equal(j.telas.length, 0); j.irParaAndar(2); assert.equal(j.telas[0].nome, 'missao'); aceitarMissao(j, 'dificil'); j.concluirTela(); assert.equal(j.missao.alvo, 250); assert.ok(j.missao.dificil); j.irParaAndar(3); assert.equal(j.telas.length, 0); });
 test('missão fácil: escolha entre runa rara, cura de 50% e 30 garantidos', () => {
-  const s = savePadrao(), j = novo('anansi', s); aceitarMissao(j, 'facil'); j.missao.prog = 40; ganchoMissao(j, 'atualizar', 0); assert.ok(j.missao.cumprida); assert.equal(j.telas.at(-1).nome, 'recompensa'); assert.equal(j.garantida, 0);
+  const s = savePadrao(), j = novo('anansi', s); aceitarMissao(j, 'facil'); j.missao.prog = j.missao.alvo; ganchoMissao(j, 'atualizar', 0); assert.ok(j.missao.cumprida); assert.equal(j.telas.at(-1).nome, 'recompensa'); assert.equal(j.garantida, 0);
   const ops = gerarRecompensas(j); assert.deepEqual(ops.map((o) => o.tipo), ['runa', 'cura50', 'essenciaFixa']); assert.equal(RUNAS[ops[0].id].raridade, 'rara'); aplicarRecompensa(j, ops[2]); assert.equal(s.essencia, 30); j.jogador.vida = 10; aplicarRecompensa(j, ops[1]); assert.equal(j.jogador.vida, 60);
 });
 test('missão difícil: runa rara, 60 garantidos e favor dobrado', () => {
-  const s = savePadrao(), j = novo('anansi', s); aceitarMissao(j, 'dificil'); j.missao.prog = 80; ganchoMissao(j, 'atualizar', 0); assert.equal(s.essencia, 60); assert.equal(j.runas.length, 1); assert.equal(RUNAS[j.runas[0]].raridade, 'rara'); assert.equal(favorDaRun(j).total, 30);
+  const s = savePadrao(), j = novo('anansi', s); aceitarMissao(j, 'dificil'); j.missao.prog = j.missao.alvo; ganchoMissao(j, 'atualizar', 0); assert.equal(s.essencia, 60); assert.equal(j.runas.length, 1); assert.equal(RUNAS[j.runas[0]].raridade, 'rara'); assert.equal(favorDaRun(j).total, 30);
 });
 test('progresso parcial vira favor proporcional; chefe soma 2', () => {
-  const j = novo(); assert.equal(favorDaRun(j).total, 0); aceitarMissao(j, 'facil'); j.missao.prog = 26; assert.equal(favorDaRun(j).total, 6); j.chefesMortos = 2; assert.equal(favorDaRun(j).total, 10); j.terminar('morte'); const s = savePadrao(), r = aplicarFimDeRun(s, j.resumo()); assert.equal(s.favor.anansi, 10); assert.equal(r.favorNovos[0].nivel, 1);
+  const j = novo(); assert.equal(favorDaRun(j).total, 0); aceitarMissao(j, 'facil'); j.missao.prog = j.missao.alvo * 0.65; assert.equal(favorDaRun(j).total, 6); j.chefesMortos = 2; assert.equal(favorDaRun(j).total, 10); j.terminar('morte'); const s = savePadrao(), r = aplicarFimDeRun(s, j.resumo()); assert.equal(s.favor.anansi, 10); assert.equal(r.favorNovos[0].nivel, 1);
 });
 test('favor libera nos níveis 10, 30, 60, 100 e 150', () => {
   assert.deepEqual(NIVEIS_FAVOR, [10, 30, 60, 100, 150]);
@@ -33,7 +33,7 @@ test('favor libera nos níveis 10, 30, 60, 100 e 150', () => {
   }
   assert.equal(ganharFavor(savePadrao(), 'loki', 65).length, 3);
 });
-test('missão do Quetzalcóatl conta distância corrida, não empurrão', () => { const j = novo('quetzalcoatl'); aceitarMissao(j, 'facil'); j.jogador.distancia += DIST_ANDAR * 2.5; ganchoMissao(j, 'atualizar', 0); assert.equal(textoMissao(j), '2,5/6'); });
+test('missão do Quetzalcóatl conta distância corrida, não empurrão', () => { const j = novo('quetzalcoatl'); aceitarMissao(j, 'facil'); j.jogador.distancia += DIST_ANDAR * 2.5; ganchoMissao(j, 'atualizar', 0); assert.equal(textoMissao(j), '2,5/5'); });
 test('progresso conta cada inimigo uma vez', () => { const j = novo(); aceitarMissao(j, 'facil'); for (let i = 0; i < 90; i++) j.atualizar(1 / 60, { x: 0, y: 0 }); const e = j.inimigos.itens[0]; e.nasce = 0; const a = j.missao.prog; e.contado = ''; e.teia = 0; for (let i = 0; i < 4; i++) { j.aplicar(e, 'teia', 1); e.teia = 0; } assert.equal(j.missao.prog, a + 1); });
 
 test('morte mantém 50% arredondado para cima; garantida fica inteira', () => {

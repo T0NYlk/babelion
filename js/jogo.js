@@ -1,5 +1,5 @@
 // Estado e laço de uma run. Não toca em DOM, canvas ou áudio: roda igual no navegador e em simulação (Node).
-import { ARENA, LIMITES, MAX_MAGIAS, SLOTS_RUNA, BONUS_ESSENCIA_POR_CHEFE, JOGADOR, ESCADA, ANDARES_POR_CHEFE } from './config.js';
+import { ARENA, LIMITES, MAX_MAGIAS, SLOTS_RUNA, BONUS_ESSENCIA_POR_CHEFE, JOGADOR, ESCADA, ANDARES_POR_CHEFE, ESSENCIA_POR_ANDAR } from './config.js';
 import { criarRng, Pool, Grade, dist2 } from './util.js';
 import { criarJogador, atualizarJogador, curar } from './jogador.js';
 import { criarPatrono, ganchoMissao } from './patrocinadores.js';
@@ -9,7 +9,7 @@ import { atualizarInimigos, atualizarProjInimigos, atualizarTelegraphs, inimigoM
 import { ganchoReliquias, multReliquias, atualizarReliquias, ganharReliquia, sortearReliquia } from './reliquias.js';
 import { iniciarAndar, atualizarAndar } from './andares.js';
 import { criarMagia, recompilar, atualizarMagias, magiaMatou } from './magias.js';
-import './magias_novas.js'; // registram formas e zonas em js/magias.js
+import './magias_loja.js'; import './magias_novas.js'; // registram formas e zonas em js/magias.js
 import './magias_deuses.js';
 import { golpeNoMensageiro } from './mensageiro.js';
 import { sortearRuna } from './escolhas.js';
@@ -96,7 +96,7 @@ export class Jogo {
     if (this.rodando && this.andar.escadaAberta && p.y < ESCADA.zonaY - 40 && Math.abs(p.x - ESCADA.x) < ESCADA.w / 2) this.subir();
   }
   subir() {
-    if (this.subindo || this.celebra > 0) return; this.subindo = true; this.transicao = 0.45; this.som('escada');
+    if (this.subindo || this.celebra > 0) return; this.subindo = true; this.transicao = 0.45; this.som('escada'); this.garantir(ESSENCIA_POR_ANDAR(this.andar.n), true);
     this.patrono.fimAndar?.(this); ganchoMissao(this, 'fimAndar');
   }
   // Chamado por andares.js quando a última onda cai (ou o chefe morre).
@@ -132,7 +132,7 @@ export class Jogo {
     this.som('missao'); this.avisar('missao', this.patrono.id); this.pedirTela('recompensa', { dificil, runa }); // fácil: a tela oferece gerarRecompensas(j)
   }
   // Essência que não se perde: vai direto para o save.
-  garantir(v) { v = Math.round(v); if (v <= 0) return; this.garantida += v; this.save.essencia += v; this.avisar('salvar'); this.avisar('garantida', v); }
+  garantir(v, calado = false) { v = Math.round(v); if (v <= 0) return; this.garantida += v; this.save.essencia += v; this.avisar('salvar'); if (!calado) this.avisar('garantida', v); }
   essenciaSeTerminar(motivo = 'morte') { return motivo === 'saida' ? Math.ceil(this.essencia) : Math.ceil(Math.ceil(this.essencia) * MANTIDO_NA_MORTE); }
 
   // --- Magias e runas ------------------------------------------------------

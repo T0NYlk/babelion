@@ -27,3 +27,4 @@ export const MAX_MAGIAS = 4;
 export const SLOTS_RUNA = 3;
 export const ANDARES_POR_CHEFE = 5;
 export const BONUS_ESSENCIA_POR_CHEFE = 0.5;
+export const ESSENCIA_POR_ANDAR = (n) => 8 + 2 * n; // garantida a cada escada: uma queda cedo ainda rende algo (curva da loja na rodada 4)
