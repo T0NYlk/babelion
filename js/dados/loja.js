@@ -6,23 +6,23 @@ const dom = (d) => ({ ...d, max: d.comuns + d.especiais.length });
 export const MELHORIAS = {
   vida: dom({
     id: 'vida', nome: 'Carne de Torre', desc: 'Vida máxima e proteção.', comuns: 8, preco: 40, efeito: (n) => `+${Math.min(8, n) * 8} de vida`,
-    especiais: [E(900, 'Selo do Degrau', 'Todo andar começa com um escudo que anula um golpe.'), E(1500, 'Selo Partido', 'Quando o escudo quebra, explode e fere quem está perto.')],
+    especiais: [E(900, 'Selo do Degrau', 'Todo andar começa com um escudo que anula um golpe.'), E(1300, 'Selo Partido', 'Quando o escudo quebra, explode e fere quem está perto.')],
     aplicar: (m, n) => { m.vidaMax += Math.min(8, n) * 8; m.escudoAndar = Math.max(0, n - 8); },
   }),
   dash: dom({
     id: 'dash', nome: 'Fôlego Curto', desc: 'Recarga e força do dash.', comuns: 6, preco: 60, efeito: (n) => `Recarrega ${pc(Math.min(6, n) * 0.05)} mais rápido`,
-    especiais: [E(800, 'Passo Cortante', 'O dash deixa um rastro que fere quem pisa.'), E(1400, 'Passo Profundo', 'O rastro fica maior, dura o dobro e deixa lento.')],
+    especiais: [E(800, 'Passo Cortante', 'O dash deixa um rastro que fere quem pisa.'), E(1200, 'Passo Profundo', 'O rastro fica maior, dura o dobro e deixa lento.')],
     aplicar: (m, n) => { m.recargaDash *= 1 - Math.min(6, n) * 0.05; m.rastroDash = Math.max(0, n - 6); },
   }),
   essencia: dom({
     id: 'essencia', nome: 'Mãos de Ouro', desc: 'Ganho de essência.', comuns: 8, preco: 70, efeito: (n) => `+${pc(Math.min(8, n) * 0.06)} de essência`,
-    especiais: [E(1600, 'Chamado do Ouro', 'A essência do chão vem sozinha até você.')],
+    especiais: [E(1400, 'Chamado do Ouro', 'A essência do chão vem sozinha até você.')],
     marco: { nivel: 3, chefes: 5 }, // do 4º nível em diante só depois de 5 chefes: ela encurta a própria loja
     aplicar: (m, n) => { m.essencia *= 1 + Math.min(8, n) * 0.06; m.imaEssencia = n > 8; },
   }),
   reroll: dom({
     id: 'reroll', nome: 'Segunda Opinião', desc: 'Trocar e ampliar as opções ao subir de nível.', comuns: 4, preco: 90, efeito: (n) => { const k = Math.min(4, n); return `${k} ${k === 1 ? 'troca' : 'trocas'} por run`; },
-    especiais: [E(1200, 'Quarta Via', 'Subir de nível oferece quatro opções.'), E(1700, 'Olho Clínico', 'Uma das opções é sempre rara ou melhor.')],
+    especiais: [E(1200, 'Quarta Via', 'Subir de nível oferece quatro opções.'), E(1500, 'Olho Clínico', 'Uma das opções é sempre rara ou melhor.')],
     aplicar: (m, n) => { m.rerolls = (m.rerolls || 0) + Math.min(4, n); m.quartaOpcao = n > 4; m.opcaoRara = n > 5; },
   }),
 };
