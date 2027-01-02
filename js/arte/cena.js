@@ -2,6 +2,7 @@
 // Tudo sai do tempo da cena e de um índice: não guarda estado nem aloca por quadro.
 import { TAU, limitar } from '../util.js';
 import { halo } from './chefes_rig.js';
+import { criarTela } from './formas.js';
 
 const SERIFA = 'Palatino,"Palatino Linotype","Noto Serif",Georgia,serif', FUNDO = '#0B0820';
 const suave = (v) => { v = limitar(v, 0, 1); return v * v * (3 - 2 * v); }, salto = (v) => { v = limitar(v, 0, 1) - 1; return 1 + 2.4 * v * v * v + 1.4 * v * v; };
@@ -20,7 +21,14 @@ export function desenharCena(g, j, W, H, dpr = 1, reduzido = false) {
   const c = j.cena; if (!c) return; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); const u = Math.min(dpr * 1.15, W / 340, H / 520);
   if (c.tipo === 'entrada') entrada(g, j, c, W, H, u, reduzido); else if (c.tipo === 'vitoria') vitoria(g, j, c, W, H, u, reduzido); g.restore(); g.globalAlpha = 1;
 }
+// Penumbra com um claro no lugar do chefe: a presença vem da luz e da sombra, não do tamanho dele. Um carimbo só, esticado.
+let penumbra = null;
+function escurecer(g, j, W, H, alfa) {
+  if (!penumbra) { penumbra = criarTela(128, 128); const q = penumbra.getContext('2d'), r = q.createRadialGradient(64, 64, 8, 64, 64, 64); r.addColorStop(0, 'rgba(5,3,15,0)'); r.addColorStop(0.42, 'rgba(5,3,15,.12)'); r.addColorStop(1, 'rgba(5,3,15,1)'); q.fillStyle = r; q.fillRect(0, 0, 128, 128); }
+  const e = j.chefe, v = j.vista; if (!e || !v?.w || alfa < 0.02) return; const k = W / v.w, x = ((e.x1 ?? e.x) - v.x) * k, y = ((e.y1 ?? e.y) - v.y) * k, r = Math.hypot(Math.max(x, W - x), Math.max(y, H - y)); g.globalAlpha = alfa; g.drawImage(penumbra, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1;
+}
 function entrada(g, j, c, W, H, u, reduzido) {
+  escurecer(g, j, W, H, 0.62 * Math.min(suave(c.t / 0.35), suave((c.dur - c.t) / 0.5)));
   const t = c.t, fim = c.dur - t, k = Math.min(suave(t / 0.3), suave(fim / 0.3)), cor = j.andar?.area?.cores?.brilho || '#E8B84B', hs = H * 0.075, hi = H * 0.08, ds = reduzido ? 0 : (1 - k) * hs, di = reduzido ? 0 : (1 - k) * hi;
   g.globalAlpha = reduzido ? k : 1; g.fillStyle = '#05030F'; g.fillRect(0, -ds, W, hs); g.fillRect(0, H - hi + di, W, hi); g.fillStyle = cor; g.fillRect(0, hs - ds - 2 * u, W, 2 * u);
   // véu sob o letreiro: texto legível em qualquer piso, sem tapar o chefe (que fica acima)

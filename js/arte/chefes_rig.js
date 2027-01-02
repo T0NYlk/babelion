@@ -7,13 +7,16 @@ import { Pincel, TINTA } from './criaturas_base.js';
 import { criarTela } from './formas.js';
 import { CAIXAS } from './chefes_caixas.js';
 
-const ARO = 2.3, TRACO = 2.5, MAX = 260, PASSOS = 6, ESTREITO = 0.64;
+const ARO = 2.3, TRACO = 2.5, MAX = 260, PASSOS = 6, ESTREITO = 0.8;
 export const DEFS = {}; // id → { chao, somb, rim, rimF, passada, pes, apoios, po, enterra, pose(R,c), emite(c,dt,P), partes }
 // pes: [x, y, fase 0..1, altura do passo, raio da sombra, fase na corrida]; apoios: [x, raio] de quem se arrasta; po: cor da poeira da pisada
 // mat(g, nome, x0, y0, x1, y1, f): material do chefe, pintado uma vez por cima de cada parte já pronta e recortado nela.
+// Ganchos opcionais: caixas { parte: [x0,y0,x1,y1] } completa ou corrige js/arte/chefes_caixas.js; aura: cor do anel no chão (padrão: rim);
+// ajusta(c, e): última palavra sobre c.alt e c.oculto (só o desenho) antes da pose.
+// tona: quanto do lombo continua à vista enquanto ele nada sob o chão (só com enterra).
 // ESCALA: o desenho fica com 2,5 a 3 caçadores de altura. Só o desenho: e.r (toque e acerto) não muda.
 const ESCALA = { sasabonsamAnciao: 0.66, oniRei: 0.6, cipactli: 0.72, filhoteFenrir: 0.74, boitata: 0.72, minotauro: 0.6, ammit: 0.74, nagaRei: 0.64, lamassuAnciao: 0.6, dullahan: 0.6, mooRei: 0.74, casaBabaYaga: 0.5 };
-export function registrar(defs) { for (const id in defs) { const d = DEFS[id] = defs[id]; d.id = id; d.r /= ESCALA[id] || 1; d.cx = CAIXAS[id] || {}; for (const n in d.partes) { const p = d.partes[n]; d.partes[n] = typeof p === 'function' ? { d: p, v: '' } : { d: p[1], v: p[0] }; const q = d.partes[n]; q.nome = n; q.miolo = MIOLO.has(n); q.f = q.v.includes('f'); q.q = q.v.includes('q'); q.cor = []; q.aro = []; q.luz = []; q.cx = d.cx[n] || [-170, -170, 170, 170]; } } }
+export function registrar(defs) { for (const id in defs) { const d = DEFS[id] = defs[id]; d.id = id; d.r /= ESCALA[id] || 1; d.cx = { ...CAIXAS[id], ...d.caixas }; for (const n in d.partes) { const p = d.partes[n]; d.partes[n] = typeof p === 'function' ? { d: p, v: '' } : { d: p[1], v: p[0] }; const q = d.partes[n]; q.nome = n; q.miolo = MIOLO.has(n); q.f = q.v.includes('f'); q.q = q.v.includes('q'); q.cor = []; q.aro = []; q.luz = []; q.cx = d.cx[n] || [-170, -170, 170, 170]; } } }
 
 const MIOLO = new Set(['goela', 'boca', 'olho', 'janela', 'folha', 'cilio', 'porta', 'dentesC', 'dentesB', 'perna']); // sempre dentro da silhueta: o aro delas nunca aparece
 const PX = new Float32Array(40), PY = new Float32Array(40), CX = new Float32Array(MAX), CY = new Float32Array(MAX), NX = new Float32Array(MAX), NY = new Float32Array(MAX), HW = new Float32Array(MAX);
@@ -24,24 +27,23 @@ class Rig {
     const ic = (p.f && f ? 3 : 0) + (p.q ? q : 0), ia = (f ? 3 : 0) + (p.q ? q : 0); if (p.aro[ia] && p.cor[ic]) return ic;
     const k = Math.min(3.2, this.esc * 1.08), m = ARO + TRACO + 1, [x0, y0, x1, y1] = p.cx, W = x1 - x0 + m * 2, H = y1 - y0 + m * 2;
     p.x = x0 - m; p.y = y0 - m; p.w = W; p.h = H;
-    if (!p.cor[ic]) { const c = criarTela(W * k, H * k), g = c.getContext('2d'); g.scale(c.width / W, c.height / H); g.translate(m - x0, m - y0); p.d(new Pincel(g, TRACO), { f, q }); if (this.def.mat) { g.save(); g.globalCompositeOperation = 'source-atop'; this.def.mat(g, p.nome, x0, y0, x1, y1, f); g.restore(); } p.cor[ic] = c; if (aosPoucos) return -1; } // -1: falta o aro, que fica para o quadro seguinte
+    if (!p.cor[ic]) { const c = criarTela(W * k, H * k), g = c.getContext('2d'); g.scale(c.width / W, c.height / H); g.translate(m - x0, m - y0); p.d(new Pincel(g, TRACO), { f, q }); if (this.def.mat) { g.save(); g.globalCompositeOperation = 'source-atop'; this.def.mat(g, p.nome, x0, y0, x1, y1, f); g.restore(); } if (!p.miolo) volume(c, c.width / W); p.cor[ic] = c; if (aosPoucos) return -1; } // -1: falta o aro, que fica para o quadro seguinte
     const c = p.cor[ic], s = criarTela(c.width, c.height), h = s.getContext('2d'), a = criarTela(c.width, c.height), g = a.getContext('2d');
     h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-atop'; h.fillStyle = f ? this.def.rimF || '#FF8A6B' : this.def.rim; h.fillRect(0, 0, s.width, s.height);
     for (let i = 0; i < 8; i++) g.drawImage(s, Math.cos(i * TAU / 8) * ARO * k, Math.sin(i * TAU / 8) * ARO * k);
-    const b = criarTela(c.width / 2, c.height / 2), u = b.getContext('2d'); u.drawImage(s, 0, 0, b.width, b.height); u.globalCompositeOperation = 'source-in'; u.fillStyle = '#FFF4F0'; u.fillRect(0, 0, b.width, b.height); p.luz[ia] = b; // silhueta clara do golpe recebido, em meia resolução
-    p.aro[ia] = a; return ic;
+    p.aro[ia] = a; if (this.vetor) return ic; // no retrato ninguém apanha
+    const b = criarTela(c.width / 2, c.height / 2), u = b.getContext('2d'); u.drawImage(s, 0, 0, b.width, b.height); u.globalCompositeOperation = 'source-in'; u.fillStyle = '#FFF4F0'; u.fillRect(0, 0, b.width, b.height); p.luz[ia] = b; return ic; // silhueta clara do golpe recebido, em meia resolução
   }
   em(x, y, rot = 0, sx = 1, sy = sx) { const g = this.g; g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy); }
   fim() { this.g.restore(); }
   p(nome, x = 0, y = 0, rot = 0, sx = 1, sy = Math.abs(sx)) {
     const p = this.def.partes[nome], o = this.o, g = this.g; if (!p || (!this.modo && p.miolo)) return;
     g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy);
-    if (this.vetor) { if (this.modo) p.d(this.vetor, o); }
-    else { const ic = this.montar(p, o.f, o.q), ia = (o.f ? 3 : 0) + (p.q ? o.q : 0); g.drawImage(this.modo ? p.cor[ic] : p.aro[ia], p.x, p.y, p.w, p.h); if (this.modo && this.claro > 0.01) { g.globalAlpha = this.claro; g.drawImage(p.luz[ia], p.x, p.y, p.w, p.h); g.globalAlpha = 1; } }
+    { const ic = this.montar(p, o.f, o.q), ia = (o.f ? 3 : 0) + (p.q ? o.q : 0); g.drawImage(this.modo ? p.cor[ic] : p.aro[ia], p.x, p.y, p.w, p.h); if (this.modo && this.claro > 0.01) { g.globalAlpha = this.claro; g.drawImage(p.luz[ia], p.x, p.y, p.w, p.h); g.globalAlpha = 1; } }
     g.restore();
   }
   // Peça solta do corpo: leva o próprio contorno claro também por dentro da silhueta, como recorte de papel.
-  s(nome, x = 0, y = 0, rot = 0, sx = 1, sy = Math.abs(sx)) { if (this.modo && !this.vetor) { const p = this.def.partes[nome], o = this.o, g = this.g; this.montar(p, o.f, o.q); g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy); g.globalAlpha = 0.62; g.drawImage(p.aro[(o.f ? 3 : 0) + (p.q ? o.q : 0)], p.x, p.y, p.w, p.h); g.globalAlpha = 1; g.restore(); } this.p(nome, x, y, rot, sx, sy); }
+  s(nome, x = 0, y = 0, rot = 0, sx = 1, sy = Math.abs(sx)) { if (this.modo) { const p = this.def.partes[nome], o = this.o, g = this.g; this.montar(p, o.f, o.q); g.save(); g.translate(x, y); if (rot) g.rotate(rot); if (sx !== 1 || sy !== 1) g.scale(sx, sy); g.globalAlpha = 0.62; g.drawImage(p.aro[(o.f ? 3 : 0) + (p.q ? o.q : 0)], p.x, p.y, p.w, p.h); g.globalAlpha = 1; g.restore(); } this.p(nome, x, y, rot, sx, sy); }
   // Membro de dois ossos: (x,y) raiz, (tx,ty) alvo, l1/l2 comprimentos, dobra ±1. As partes apontam para baixo a partir do pivô.
   ik(x, y, tx, ty, l1, l2, dobra) {
     let dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 0.01; let m = (l1 + l2) * 0.998; this.est = 1; if (d > m) { const k = this.est = Math.min(1.34, d / m); l1 *= k; l2 *= k; m *= k; } if (d > m) { dx *= m / d; dy *= m / d; d = m; } const mi = Math.abs(l1 - l2) + 1; if (d < mi) { dx *= mi / d; dy *= mi / d; d = mi; }
@@ -79,7 +81,7 @@ class Rig {
     const q = HW[0] * kL; if (q > 2) { const b = Math.atan2(-NY[0], -NX[0]); g.arc(CX[0] - off * HW[0], CY[0] - off * HW[0], q, b, b - Math.PI, true); } g.closePath();
   }
   tubo(w0, w1, cor, somb, wm) { this.curva(w0, w1, wm); this.pele(cor, somb); }
-  pele(cor, somb) { const g = this.g; this.contorno(); this.traca(cor && somb ? somb : cor); if (this.modo && somb) { g.fillStyle = cor; this.contorno(0.74, 0.2); g.fill(); } }
+  pele(cor, somb) { const g = this.g; this.contorno(); this.traca(cor && somb ? somb : cor); if (this.modo && somb) { g.fillStyle = cor; this.contorno(0.74, 0.2); g.fill(); g.globalAlpha = 0.16; g.fillStyle = '#FFFFFF'; this.contorno(0.3, 0.42); g.fill(); g.globalAlpha = 1; } } // sombra, cor e um fio de luz: o tubo é roliço
   // Pinta o caminho atual como as demais peças: aro no modo 0, tinta e cor no modo 1.
   traca(cor, tr = TRACO) { const g = this.g; g.lineJoin = g.lineCap = 'round'; if (!this.modo) { if (this.vetor) return; g.strokeStyle = this.corAro; g.lineWidth = (ARO + tr) * 2; g.stroke(); return; } g.strokeStyle = TINTA; g.lineWidth = tr * 2; g.stroke(); g.fillStyle = cor; g.fill(); if (this.claro > 0.01) { g.globalAlpha = this.claro; g.fillStyle = '#FFF4F0'; g.fill(); g.globalAlpha = 1; } }
   idx(u) { return limitar(Math.round(u * (this.n - 1)), 0, this.n - 1); }
@@ -103,6 +105,13 @@ class Rig {
   brilho(x, y, r, cor, a = 0.5) { if (!this.modo) return; const g = this.g, k = g.globalAlpha; g.globalAlpha = k * a * 0.6; g.drawImage(halo(cor), x - r, y - r, r * 2, r * 2); g.globalAlpha = k; }
   luz(x, y, rx, ry, cor, rot = 0) { if (!this.modo) return; const g = this.g; g.fillStyle = cor; g.beginPath(); g.ellipse(x, y, Math.max(0.1, rx), Math.max(0.1, ry), rot, 0, TAU); g.fill(); }
 }
+// Volume cozido na parte: luz na borda de cima à esquerda, sombra na de baixo à direita, por dentro do contorno de tinta. Roda uma vez por carimbo.
+let rasc = null; const FAIXAS_LUZ = [[1, 5, '#FFFFFF', 0.17], [1, 10, '#FFF1DC', 0.1], [-1, 6, '#0B0430', 0.26], [-1, 13, '#0B0430', 0.2]];
+function volume(c, k) {
+  const W = c.width, H = c.height, lim = Math.min(W, H) * 0.24, tinta = (TRACO * 2 + 0.4) * k; rasc ||= criarTela(1, 1); rasc.width = W; rasc.height = H; const s = rasc.getContext('2d'), g = c.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop';
+  for (const [l, d, cor, a] of FAIXAS_LUZ) { const q = Math.min(d * k, lim) * l, t0 = Math.min(tinta, lim) * l * 0.75; s.setTransform(1, 0, 0, 1, 0, 0); s.globalCompositeOperation = 'copy'; s.drawImage(c, t0, t0); s.globalCompositeOperation = 'destination-out'; s.drawImage(c, t0 + q * 0.75, t0 + q); s.globalCompositeOperation = 'source-in'; s.fillStyle = cor; s.fillRect(0, 0, W, H); g.globalAlpha = a; g.drawImage(rasc, 0, 0); }
+  const r = g.createLinearGradient(0, 0, W * 0.5, H); r.addColorStop(0, 'rgba(255,255,255,.1)'); r.addColorStop(0.45, 'rgba(255,255,255,0)'); r.addColorStop(1, 'rgba(8,3,40,.2)'); g.globalAlpha = 1; g.fillStyle = r; g.fillRect(0, 0, W, H); g.restore(); rasc.width = rasc.height = 1;
+}
 const DP = [[1.45, null], [1, null]]; const DUPLO = (a, b) => { DP[0][1] = a; DP[1][1] = b; return DP; };
 const halos = new Map();
 export function halo(cor) { let c = halos.get(cor); if (!c) { c = criarTela(64, 64); const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 1, 32, 32, 32); r.addColorStop(0, cor); r.addColorStop(0.45, cor + '88'); r.addColorStop(1, cor + '00'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); halos.set(cor, c); } return c; }
@@ -111,7 +120,8 @@ export const R = new Rig();
 // --- Contexto de animação --------------------------------------------------------
 export const CLASSES = ['bote', 'salto', 'golpe', 'tiro', 'rugido', 'pisao', 'mergulho', 'giro', 'sopro'];
 const zero = () => Object.fromEntries(CLASSES.map((k) => [k, 0]));
-export const novoContexto = () => ({ id: -1, t: 0, dt: 0, x: 0, y: 0, passo: 0, anda: 0, lado: 1, alvo: 1, dor: 0, cansa: 0, f: 0, ft: 0, q: 0, olha: 0, boca: 0, alt: 0, oculto: 0, vel: 0, resp: 0, a: zero(), g: zero(), k: 'tiro', antes: '', imp: 0, impK: 'tiro', ataque: '', estado: 'anda', prog: 0, suave: false, ang: 0, giro: 0, pouso: 0, quebra: 0, sem: 0, mira: 0, tras: 0,
+export const novoContexto = () => ({ id: -1, t: 0, dt: 0, x: 0, y: 0, passo: 0, anda: 0, lado: 1, alvo: 1, dor: 0, cansa: 0, f: 0, ft: 0, q: 0, olha: 0, boca: 0, alt: 0, oculto: 0, vel: 0, resp: 0, a: zero(), g: zero(), k: 'tiro', antes: '', imp: 0, impK: 'tiro', ataque: '', estado: 'anda', prog: 0, suave: false, ang: 0, giro: 0, pouso: 0, quebra: 0, sem: 0, mira: 0, tras: 0, varre: 0, estV: 0, dur0: 0, tensao: 0, prep: 0, // tensao: último aperto antes de soltar o golpe; prep: 0..1 do preparo em curso
+ 
   z: 1, ox: 0, oy: 0, ar: 0, rasto: 0, corre: 0, vx: 0, vy: 0, valt: 0, solto: 0, pes: Array.from({ length: 5 }, () => ({ wx: 0, wy: 0, sx: 0, sy: 0, v: -1, h: 0 })),
   // molas: inc = inclinação do corpo; cab/cabY = atraso da cabeça; cau/cau2 = cauda, pano e pelo; esq = esmagado (+) ou esticado (-)
   inc: 0, cab: 0, cabY: 0, cau: 0, cau2: 0, esq: 0, bat: 0, mv: new Float32Array(6) });
@@ -124,18 +134,22 @@ function mola(c, i, alvo, rig, am, dt) { const n = molas[i], v = c.mv[i] += ((al
 const rumoA = (v, alvo, taxa, dt) => v + (alvo - v) * (1 - Math.exp(-taxa * dt));
 
 export function atualizarContexto(c, e, t, def) {
-  if (c.id !== e.id || c.tipo !== e.tipo || t < c.t - 0.001 || t - c.t > 3) { c.id = e.id; c.tipo = e.tipo; c.t = t; c.x = e.x; c.y = e.y; c.passo = 0; c.anda = c.dor = c.cansa = c.ft = c.olha = c.imp = c.pouso = c.boca = 0; c.ar = c.corre = c.vx = c.vy = c.valt = c.solto = c.rasto = 0; for (const n of molas) c[n] = 0; c.mv.fill(0); c.alt = e.alt > 0 ? e.alt : 0; c.z = e.r / def.r; c.q = e.partes || 0; c.lado = c.alvo = e.olhar < 0 ? -1 : 1; for (const k of CLASSES) c.a[k] = c.g[k] = 0; c.estado = e.estado; plantar(c, def); limparParticulas(); }
+  if (c.id !== e.id || c.tipo !== e.tipo || t < c.t - 0.001 || t - c.t > 3) { c.id = e.id; c.tipo = e.tipo; c.t = t; c.x = e.x; c.y = e.y; c.passo = 0; c.anda = c.dor = c.cansa = c.ft = c.olha = c.imp = c.pouso = c.boca = 0; c.ar = c.corre = c.vx = c.vy = c.valt = c.solto = c.rasto = 0; for (const n of molas) c[n] = 0; c.mv.fill(0); c.alt = e.alt > 0 ? e.alt : 0; c.z = e.r / def.r; c.q = e.partes || 0; c.lado = c.alvo = e.olhar < 0 ? -1 : 1; for (const k of CLASSES) c.a[k] = c.g[k] = 0; c.estado = e.estado; c.estV = c.dur0 = e.estT || 0; c.tensao = 0; plantar(c, def); limparParticulas(); }
   const dt = c.dt = limitar(t - c.t, 0, 0.05); c.t = t; if (dt <= 0) return;
-  const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy), v = d > 220 ? 0 : d / dt, vx = d > 220 ? 0 : dx / dt; const vy = d > 220 ? 0 : dy / dt; c.x = e.x; c.y = e.y; c.z = e.r / def.r; if (d > 220) plantar(c, def); c.vel = rumoA(c.vel, v, 12, dt); const ax0 = c.vx; c.vx = rumoA(c.vx, vx, 14, dt); c.vy = rumoA(c.vy, vy, 14, dt); const ac = (c.vx - ax0) / dt;
+  const dx = e.x - c.x, dy = e.y - c.y, d = Math.hypot(dx, dy), v = d > 220 ? 0 : d / dt, vx = d > 220 ? 0 : dx / dt; const vy = d > 220 ? 0 : dy / dt; c.x = e.x; c.y = e.y; c.z = e.r / def.r; if (d > 220) plantar(c, def); c.vel = rumoA(c.vel, v, v > 260 ? 34 : 12, dt); const ax0 = c.vx; c.vx = rumoA(c.vx, vx, 14, dt); c.vy = rumoA(c.vy, vy, 14, dt); const ac = (c.vx - ax0) / dt;
   c.anda = rumoA(c.anda, e.alt > 2 ? 0 : limitar(c.vel / Math.max(40, e.vel || 60), 0, 2.2), 10, dt); c.bat += dt * (4.2 + Math.min(1, c.anda * 0.6) * 5 + (e.alt > 8 ? 5 : 0)); c.corre = limitar((c.vel - 170) / 180, 0, 1); c.rasto += v * dt * (vx * c.lado < -12 ? -1 : 1);
-  const est = e.estado || 'anda', prep = !!PREPARA[est], livre = !!LIVRE[est], at = e.ataque || 'leque', k = POR_ESTADO[est] || classeDe(at); c.sem = est === 'semCabeca' ? 1 : 0; c.quebra = rumoA(c.quebra || 0, est === 'quebra' ? 1 : 0, 12, dt);
-  if (est !== c.estado) { if (PREPARA[c.estado] && !prep) { c.imp = 1; c.impK = c.k; if (c.k === 'pisao' || c.k === 'golpe') { c.mv[5] += 2.4; c.mv[2] += 130; } } c.estado = est; } if (!livre) { c.ataque = at; c.k = k; }
-  c.imp = Math.max(0, c.imp - dt / 0.42); c.prog = e.estDur > 0 ? limitar(1 - e.estT / e.estDur, 0, 1) : prep ? 0.8 : 0;
-  for (const q of CLASSES) { const ag = est === 'salto' && c.alt < 4 && c.prog < 0.3, sobe = prep && q === k ? 0.35 + 0.65 * Math.sqrt(c.prog) : ag && q === k ? 1 : 0, bate = !ag && !livre && !prep && q === k ? 1 : c.imp > 0 && q === c.impK ? Math.min(1, c.imp * 1.6) : 0; c.a[q] = rumoA(c.a[q], sobe, sobe > c.a[q] ? 11 : 20, dt); c.g[q] = rumoA(c.g[q], bate, bate > c.g[q] ? 26 : 8, dt); }
+  // A varredura junta aviso e golpe num estado só: até a primeira linha cair o corpo ainda está recolhendo. c.varre = 0..1 do arco já varrido.
+  const est = e.estado || 'anda', P0 = est === 'varre' && e.pontos?.length > 1 ? e.pontos[1] : 0, recolhe = P0 > 0 && e.brasaT < P0, prep = !!PREPARA[est] || recolhe; c.varre = P0 > 0 ? limitar((e.brasaT - P0) / Math.max(0.05, e.estDur - P0), 0, 1) : 0; const livre = !!LIVRE[est], at = e.ataque || 'leque', k = POR_ESTADO[est] || classeDe(at); c.sem = est === 'semCabeca' ? 1 : 0; c.quebra = rumoA(c.quebra || 0, est === 'quebra' ? 1 : 0, 12, dt);
+  // Golpe emendado: o estado continua 'carga', mas o relógio recomeça. O anterior caiu, e o corpo precisa batê-lo antes de recolher de novo.
+  const novo = est !== c.estado || e.estT > c.estV + 0.1; if (novo) { c.dur0 = e.estT; if (est === c.estado && PREPARA[est]) { c.imp = 1; c.impK = c.k; if (c.k === 'pisao' || c.k === 'golpe') { c.mv[5] += 2.4; c.mv[2] += 130; } } } c.estV = e.estT;
+  if (est !== c.estado) { if (PREPARA[c.estado] && !prep && est !== 'quebra') { c.imp = 1; c.impK = c.k; if (c.k === 'pisao' || c.k === 'golpe') { c.mv[5] += 2.4; c.mv[2] += 130; } } c.estado = est; } if (!livre) { c.ataque = at; c.k = k; }
+  c.imp = Math.max(0, c.imp - dt / 0.42); c.prog = recolhe ? limitar(e.brasaT / P0, 0, 1) : c.dur0 > 0 ? limitar(1 - e.estT / c.dur0, 0, 1) : prep ? 0.8 : 0; c.tensao = rumoA(c.tensao, prep ? limitar((c.prog - 0.72) / 0.2, 0, 1) : 0, prep ? 20 : 30, dt); c.prep = prep ? c.prog : 0;
+  for (const q of CLASSES) { const ag = (est === 'salto' && c.alt < 4 && c.prog < 0.3) || (est === 'gira' && c.prog < 0.28), sobe = prep && q === k ? (c.imp > 0.5 ? 0 : 0.3 + 0.7 * Math.pow(c.prog, 0.6)) : ag && q === k ? 1 : 0, bate = !ag && !livre && !prep && q === k ? 1 : c.imp > 0 && q === c.impK ? Math.min(1, c.imp * 1.6) : 0; c.a[q] = rumoA(c.a[q], sobe, sobe > c.a[q] ? 11 : 20, dt); c.g[q] = rumoA(c.g[q], bate, bate > c.g[q] ? 26 : 8, dt); }
   c.cansa = rumoA(c.cansa, est === 'pausa' || est === 'atordoado' ? 1 : 0, 6, dt); c.dor = rumoA(c.dor, Math.min(1, e.dor || 0), 24, dt); c.f = e.fase2 ? 1 : 0; c.ft = rumoA(c.ft, c.f, 4, dt); c.q = limitar(e.partes || 0, 0, 2) | 0; c.estProg = c.prog;
-  if (!prep && (c.alt > 4 && !(e.alt > 4))) { c.pouso = 1; c.esq = Math.max(c.esq, 0.13); c.mv[5] = 1.6; c.mv[2] += 210; } c.pouso = Math.max(0, c.pouso - dt / 0.3); const al0 = c.alt; c.alt = e.alt > 0 ? e.alt : 0; c.valt = rumoA(c.valt, (c.alt - al0) / dt, 20, dt); c.ar = rumoA(c.ar, c.alt > 8 ? 1 : 0, c.alt > 8 ? 14 : 30, dt); c.oculto = e.oculto > 0 ? Math.min(1, e.oculto) : 0;
+  if (!prep && (c.alt > 4 && !(e.alt > 4))) { c.pouso = 1; c.esq = Math.max(c.esq, 0.13); c.mv[5] = 1.6; c.mv[2] += 210; if (c.valt < -60) poeiraDeQueda(c, def, c.z); } c.pouso = Math.max(0, c.pouso - dt / 0.3); const al0 = c.alt; c.alt = e.alt > 0 ? e.alt : 0; c.valt = rumoA(c.valt, (c.alt - al0) / dt, 20, dt); c.ar = rumoA(c.ar, c.alt > 8 ? 1 : 0, c.alt > 8 ? 14 : 30, dt); c.oculto = e.oculto > 0 ? Math.min(1, e.oculto) : 0; def.ajusta?.(c, e);
   // Vira para onde anda; parado ou mirando, encara o alvo.
-  const ca = Math.cos(e.ang || 0), al = est === 'quebra' ? c.alvo : (prep || !livre) && Math.abs(ca) > 0.15 && e.ang !== undefined && k !== 'rugido' ? Math.sign(ca) : Math.abs(vx) > 14 ? Math.sign(vx) : e.olhar < 0 ? -1 : 1; if (al !== c.alvo && (c.viraT = (c.viraT || 0) + dt) > 0.12) { c.alvo = al; c.viraT = 0; } else if (al === c.alvo) c.viraT = 0;
+  const ca = Math.cos(e.ang || 0), al = est === 'quebra' || c.imp > 0.25 || c.alt > 30 ? c.alvo : // no golpe e no ar ele não troca de lado
+    (prep || !livre) && Math.abs(ca) > 0.15 && e.ang !== undefined && k !== 'rugido' ? Math.sign(ca) : Math.abs(vx) > 14 ? Math.sign(vx) : e.olhar < 0 ? -1 : 1; if (al !== c.alvo && (c.viraT = (c.viraT || 0) + dt) > 0.12) { c.alvo = al; c.viraT = 0; } else if (al === c.alvo) c.viraT = 0;
   c.lado = rumoA(c.lado, c.alvo, 20, dt); c.ang = e.ang || 0; c.mira = rumoA(c.mira || 0, Math.atan2(Math.sin(c.ang), Math.abs(ca)), 16, dt); c.tras = ca * c.alvo < -0.1 ? 1 : 0; if (c.g.giro > 0.3) c.giro += dt * 17; else c.giro = rumoA(c.giro % TAU, 0, 10, dt);
   const hx = Math.abs((e.alvoX ?? e.x + 100) - e.x) + 60, hy = (e.alvoY ?? e.y) - e.y; c.olha = rumoA(c.olha, limitar(Math.atan2(hy, hx), -0.6, 0.6), 6, dt);
   const B = Math.max(c.a.tiro * 0.35, c.g.tiro, c.a.rugido, c.g.rugido, c.a.sopro * 0.7, c.g.sopro * 1.15, c.a.bote * 0.45, c.g.bote * 0.9, c.a.pisao * 0.3, c.g.mergulho * 0.8, c.quebra, c.cansa * (0.3 + 0.12 * Math.sin(t * 9)), c.f * 0.16, c.dor * 0.5); c.boca = rumoA(c.boca, B, 18, dt);
@@ -151,16 +165,17 @@ export function atualizarContexto(c, e, t, def) {
 // Põe todos os pés na posição de repouso, sob o corpo.
 function plantar(c, def) { const P = def.pes, s = c.lado < 0 ? -1 : 1; if (P) for (let i = 0; i < P.length; i++) { const f = c.pes[i]; f.wx = c.x + s * P[i][0] * c.z; f.wy = c.y + P[i][1] * c.z; f.v = -1; f.h = 0; } c.ladoPes = s; }
 // Subindo ou descendo a tela o passo é mais curto: a perna não se estica para baixo.
+// Correndo, o apoio é curto e há fase de voo: nenhuma pata fica no chão por mais tempo do que a perna alcança, então nenhuma escorrega.
 // Cada pé espera no chão até chegar a vez dele no ciclo (medido em distância) e então vai pousar à frente do corpo.
 function andarPes(c, def, dist, dt) {
-  const P = def.pes, cor = c.corre, frente = Math.abs(c.vy) / (Math.abs(c.vx) + Math.abs(c.vy) + 1), ciclo = TAU * (def.passada || 13) * (1 + cor * 0.9) * (1 - 0.42 * frente), D = 0.62 - cor * 0.22, du = dist / ciclo; c.passo = (c.passo + du * TAU) % (TAU * 1000); if (!P) return;
+  const P = def.pes, cor = c.corre, frente = Math.abs(c.vy) / (Math.abs(c.vx) + Math.abs(c.vy) + 1), ciclo = TAU * (def.passada || 13) * (1 + cor * 0.9) * (1 - 0.42 * frente), D = 0.62 - cor * 0.34, du = dist / ciclo; c.passo = (c.passo + du * TAU) % (TAU * 1000); if (!P) return;
   const s = c.lado < 0 ? -1 : 1; if (s !== c.ladoPes) { c.ladoPes = s; for (let i = 0; i < P.length; i++) { const f = c.pes[i]; f.wx = 2 * c.x - f.wx; f.sx = 2 * c.x - f.sx; } } // virou: o boneco inteiro espelha, os pés também
   const v = Math.hypot(c.vx, c.vy), m = limitar(v / 45, 0, 1) * D * ciclo * 0.5 / (v || 1), parado = v < 22; c.solto = parado ? c.solto + dt : 0; let noAr = 0; for (let i = 0; i < P.length; i++) if (c.pes[i].v >= 0) noAr++;
   for (let i = 0; i < P.length; i++) {
     const f = c.pes[i], d = P[i], rx = c.x + s * d[0] * c.z, ry = c.y + d[1] * c.z; if (c.alt > 6 || c.oculto > 0.9) { f.wx = rx; f.wy = ry; f.v = -1; f.h = 0; continue; }
-    const tx = rx + c.vx * m, ty = ry + c.vy * m, longe = Math.hypot(f.wx - rx, f.wy - ry), teto = D * ciclo * 0.5 + 16; let u = (c.passo / TAU + (cor > 0.3 && d[5] !== undefined ? d[5] : d[2])) % 1;
-    if (f.v < 0 && ((!parado && u >= D && u < D + (1 - D) * 0.5) || longe > teto * 1.35 || (c.solto > 0.1 && longe > 8 && !noAr))) { f.v = 0; f.sx = f.wx; f.sy = f.wy; noAr++; }
-    if (f.v >= 0) {
+    const tx = rx + c.vx * m, ty = ry + c.vy * m, longe = Math.hypot(f.wx - rx, f.wy - ry), teto = D * ciclo * 0.5 + 16 - cor * 9; let u = (c.passo / TAU + (cor > 0.3 && d[5] !== undefined ? d[5] : d[2])) % 1;
+    if (f.v < 0 && ((!parado && u >= D && u < D + (1 - D) * 0.5) || longe > teto * (1.35 - cor * 0.3) || (c.solto > 0.1 && longe > 8 && !noAr))) { f.v = 0; f.sx = f.wx; f.sy = f.wy; noAr++; }
+    if (f.v >= 0) { f.sx += c.vx * dt * cor * 0.85; f.sy += c.vy * dt * cor * 0.85; // no galope a pata vai junto com o corpo enquanto recolhe
       f.v += Math.max(du / (1 - D), dt / (parado || longe > teto * 1.5 ? 0.2 : 0.42)); if (f.v >= 1) { f.v = -1; f.h = 0; f.wx = tx; f.wy = ty; if (def.po && !parado) { emitir(1, tx - s * 6, ty + 8, -c.vx * 0.12 - 12, -14, 0, 6 + cor * 5, 0.45, def.po); emitir(1, tx + s * 8, ty + 8, -c.vx * 0.12 + 14, -9, 0, 5 + cor * 4, 0.4, def.po); } if (!parado) c.mv[2] += 24 + cor * 20; continue; }
       const k = f.v * f.v * (3 - 2 * f.v); f.wx = f.sx + (tx - f.sx) * k; f.wy = f.sy + (ty - f.sy) * k; f.h = Math.sin(f.v * Math.PI) * d[3] * (1 + cor * 0.4) * (parado ? 0.5 : 1);
     }
@@ -191,8 +206,8 @@ function desenharParticulas(g, t, camada) { // 1 = atrás do corpo (poeira, fuma
 // --- Composição ------------------------------------------------------------------
 // Gesto de corpo inteiro comum a todos: agacha antes do salto, estica no bote, recua na dor.
 function raiz(c, def) {
-  const a = c.a, b = c.g, K = def.chao; let x = 0, rot = c.inc, sy = 1 - limitar(c.esq + c.pouso * 0.05 + Math.max(0, 1 - Math.abs(c.lado)) * -0.1, -0.2, 0.26); // na virada ele estica, e não só afina
-  rot += -a.bote * 0.1 + b.bote * 0.1 - a.rugido * 0.03 - a.tiro * 0.05 + b.tiro * 0.06 - a.golpe * 0.05 + b.golpe * 0.07; x += -a.bote * 22 + b.bote * 12 - a.tiro * 7 + b.tiro * 9 - a.golpe * 8 + b.golpe * 10;
+  const a = c.a, b = c.g, K = def.chao; let x = 0, rot = c.inc, sy = 1 - limitar(c.esq + c.pouso * 0.05 + Math.max(0, 1 - Math.abs(c.lado)) * 0.07 + c.tensao * 0.05, -0.2, 0.26); // na virada ele se abaixa e gira sobre os pés
+  rot -= c.tensao * 0.035; x -= c.tensao * 5; rot += -a.bote * 0.1 + b.bote * 0.1 - a.rugido * 0.03 - a.tiro * 0.05 + b.tiro * 0.06 - a.golpe * 0.05 + b.golpe * 0.07; x += -a.bote * 22 + b.bote * 12 - a.tiro * 7 + b.tiro * 9 - a.golpe * 8 + b.golpe * 10;
   rot -= c.dor * 0.07; rot -= c.quebra * 0.14; x -= c.quebra * 12; const tr = c.quebra > 0.3 ? Math.sin(c.t * 70) * 2.5 : Math.max(a.bote, a.golpe, a.pisao, a.tiro * 0.6) > 0.8 ? Math.sin(c.t * 58) * 1.4 : 0; x += tr;
   const sx = (1 / sy) * (1 + b.bote * 0.07); sy *= 1 - b.bote * 0.06; // mais largo quando baixo, mais fino quando alto: o volume não muda
   let l = (c.lado < 0 ? -1 : 1) * Math.max(ESTREITO, Math.abs(c.lado)); // a virada pula o meio: de perfil, o boneco chapado viraria um risco
@@ -218,22 +233,24 @@ export function desenharChefe(g, e, t, suave = false) {
   if (R.fila.length) { const q = R.fila.pop(), f = R.fila.pop(), p = R.fila.pop(); if (def.partes[p.nome] === p) { R.def = def; if (R.montar(p, f, q, true) < 0) R.fila.push(p, f, q); } } // fases seguintes prontas antes de chegar nelas
   const z = e.r / def.r, pe = e.y + def.chao * z, some = def.enterra ? c.oculto : 0, alfa = def.enterra ? 1 : 1 - c.oculto * 0.94;
   // No ar, a sombra encolhe mas fica no chão: é ali que o chefe está. O anel marca a área de contato.
-  const k = 1 - Math.min(0.4, c.alt * 0.004), as = c.alt > 40 ? 1 : alfa, rs = def.somb * z * k; if (some < 0.9) { g.globalAlpha = 0.34 * as; g.fillStyle = '#04020F'; g.beginPath(); g.ellipse(e.x, pe, rs, rs * 0.3, 0, 0, TAU); g.fill(); g.globalAlpha = 0.24 * as; g.beginPath(); g.ellipse(e.x, pe, rs * 1.22, rs * 0.38, 0, 0, TAU); g.fill(); contato(g, c, def, pe, as * (1 - some)); g.globalAlpha = 1; }
-  if (c.ft > 0.02) { const q = rs * (2.0 + 0.1 * Math.sin(t * 6)); g.globalAlpha = (suave ? 0.25 : 0.42) * c.ft * alfa * (1 - some); g.drawImage(halo(def.rimF || '#FF6A4A'), e.x - q, pe - q * 0.45, q * 2, q * 0.9); g.globalAlpha = 1; }
-  const est = e.estado; if (PREPARA[est] && c.oculto < 0.5) anelPreparo(g, e.x, pe, rs * 1.3, est === 'invoca' ? '#B08CFF' : '#FF4B4F', t, c.prog);
+  const k = 1 - Math.min(c.estado === 'entrada' ? 0.75 : 0.4, c.alt * (c.estado === 'entrada' ? 0.0016 : 0.004)), as = c.alt > 40 ? 1 : alfa, rs = def.somb * z * k; if (some < 0.9) { g.globalAlpha = 0.34 * as; g.fillStyle = '#04020F'; g.beginPath(); g.ellipse(e.x, pe, rs, rs * 0.3, 0, 0, TAU); g.fill(); g.globalAlpha = 0.24 * as; g.beginPath(); g.ellipse(e.x, pe, rs * 1.22, rs * 0.38, 0, 0, TAU); g.fill(); contato(g, c, def, pe, as * (1 - some)); g.globalAlpha = 1; }
+  if (c.estado === 'entrada') facho(g, e, c, def, t);
+  if (some < 0.9) aura(g, e, c, def, t, alfa * (1 - some), suave);
   desenharParticulas(g, t, 1);
-  if (some > 0.97) { buraco(g, e.x, pe, rs, t, def, some); desenharParticulas(g, t, 0); return; }
+  const nada = def.tona > 0 && e.estado === 'sob'; c.tona = rumoA(c.tona || 0, nada ? 1 : 0, nada ? 5 : 14, c.dt);
+  if (some > 0.97 && c.tona < 0.05) { buraco(g, e.x, pe, rs, t, def, some, z, c.tona); desenharParticulas(g, t, 0); return; }
   const flash = e.flash > 0 ? (suave ? 0.12 : 0.22) : 0, dor = c.dor * (suave ? 0.1 : 0.22), claro = Math.max(flash, dor);
   if (c.g.giro > 0.2) { g.strokeStyle = def.rim; g.lineCap = 'round'; for (let i = 0; i < 4; i++) { const q = c.giro * 0.9 + i * 1.7, u = rs * (1.15 + i * 0.1), y = pe - 12 - i * 34; g.globalAlpha = 0.5 * c.g.giro; g.lineWidth = 5 - i; g.beginPath(); g.ellipse(e.x, y, u, u * 0.3, 0, q, q + 2.1); g.stroke(); } g.globalAlpha = 1; }
   c.ox = (e.dorX || 0) * c.dor * 9; c.oy = (e.dorY || 0) * c.dor * 7; R.claro = claro;
-  const ox = e.x + c.ox, oy = e.y - c.alt + c.oy, H = (ACIMA + ABAIXO) * z, desce = some * (def.altura || 210) * z;
+  const ox = e.x + c.ox, oy = e.y - c.alt + c.oy, H = (ACIMA + ABAIXO) * z, desce = some * ((def.altura || 210) - c.tona * (def.tona || 0)) * z;
+  if (alfa < 0.1) { desenharParticulas(g, t, 0); return; } // sumiu: ficam só a sombra e o rastro
   if (alfa < 0.99) { // sumindo: o boneco inteiro precisa da mesma transparência, então passa por uma tela à parte
     const s = Math.min(1.5, R.esc); if (!tela) { tela = criarTela(MEIA * 2 * s, (ACIMA + ABAIXO) * s); ctx = tela.getContext('2d'); } const kx = tela.width / (MEIA * 2), ky = tela.height / (ACIMA + ABAIXO);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, tela.width, tela.height); ctx.setTransform(kx, 0, 0, ky, MEIA * kx, ACIMA * ky); corpo(ctx, c, def);
     g.globalAlpha = Math.max(0, alfa); g.drawImage(tela, ox - MEIA * z, oy - ACIMA * z, MEIA * 2 * z, H);
   } else { g.save(); if (some > 0) recorte(g, e.x, pe, H); g.translate(ox, oy + desce); g.scale(z, z); corpo(g, c, def); g.restore(); }
   R.claro = 0;
-  g.globalAlpha = 1; if (some > 0.02) buraco(g, e.x, pe, rs, t, def, some); desenharParticulas(g, t, 0);
+  g.globalAlpha = 1; if (some > 0.02) buraco(g, e.x, pe, rs, t, def, some, z, c.tona); desenharParticulas(g, t, 0);
 }
 // Sombra de contato: uma mancha curta e escura sob cada apoio. Encolhe quando o pé sobe e some no salto.
 function contato(g, c, def, pe, alfa) {
@@ -242,16 +259,42 @@ function contato(g, c, def, pe, alfa) {
   if (A) for (let i = 0; i < A.length; i++) { const d = A[i], w = Math.sin((d[0] + c.rasto) * 0.05), r = d[1] * z * k * (1 - 0.25 * Math.max(0, -w)); g.globalAlpha = (0.52 + 0.14 * w) * alfa * k; g.beginPath(); g.ellipse(c.x + s * d[0] * z, pe - 2 * z, r, r * 0.26, 0, 0, TAU); g.fill(); }
 }
 function recorte(g, x, pe, H) { g.beginPath(); g.rect(x - 300, pe - H - 260, 600, H + 266); g.clip(); }
-function buraco(g, x, y, r, t, def, some) { // terra ou água remexida onde ele afunda
-  const m = limitar((some - 0.7) / 0.3, 0, 1), L = Math.max(r, def.cx._ ? (def.cx._[2] - def.cx._[0]) * 0.5 : 0), q = (L * (0.78 + 0.36 * some) * (1 - m) + r * 0.95 * m) * (1 + Math.sin(t * 16) * 0.03), A = def.agua, cores = A ? AGUA : TERRA; for (let i = 0; i < 3; i++) { g.globalAlpha = A ? 0.92 : 1; g.fillStyle = cores[i]; g.beginPath(); g.ellipse(x, y + 4 - i * 2, q * (1 - i * 0.16), Math.min(q * 0.3, r * 0.5) * (1 - i * 0.2), 0, 0, TAU); g.fill(); }
+function buraco(g, x, y, r, t, def, some, z, tona = 0) { // terra ou água remexida onde ele afunda
+  const m = limitar((some - 0.7) / 0.3, 0, 1), L = Math.max(r, def.cx._ ? (def.cx._[2] - def.cx._[0]) * 0.5 * z : 0), q = (L * (0.78 + 0.36 * some) * (1 - m) + (r * 0.95 * (1 - tona) + L * 0.74 * tona) * m) * (1 + Math.sin(t * 16) * 0.03), A = def.agua, cores = A ? AGUA : TERRA; for (let i = 0; i < 3; i++) { g.globalAlpha = A ? 0.92 : 1; g.fillStyle = cores[i]; g.beginPath(); g.ellipse(x, y + 4 - i * 2, q * (1 - i * 0.16), Math.min(q * 0.3, r * 0.5) * (1 - i * 0.2), 0, 0, TAU); g.fill(); }
   g.globalAlpha = 1; g.strokeStyle = cores[3]; g.lineWidth = 3; g.beginPath(); for (let i = 0; i < 3; i++) { const a = t * 3 + i * TAU / 3, u = q * (0.55 + i * 0.16); g.moveTo(x + Math.cos(a) * u, y + Math.sin(a) * u * 0.3); g.ellipse(x, y, u, u * 0.3, 0, a, a + 1.5); } g.stroke();
   if (!A) { g.fillStyle = cores[3]; g.beginPath(); for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + 0.3, p = q * (0.95 + 0.1 * Math.sin(t * 13 + i * 2)), X = x + Math.cos(a) * p, Y = y + Math.sin(a) * p * 0.3 - Math.abs(Math.sin(t * 9 + i)) * 7; g.moveTo(X - 6, Y + 4); g.lineTo(X, Y - 7); g.lineTo(X + 7, Y + 3); g.closePath(); } g.fill(); }
 }
 const AGUA = ['#120C2E', '#14506E', '#2A8FA8', '#C9FFF2'], TERRA = ['#120C2E', '#4A3626', '#7E5E38', '#E8CF9A'];
-function anelPreparo(g, x, y, r, cor, t, prog) { const q = r * (1.06 + 0.05 * Math.sin(t * 15)); g.beginPath(); for (let i = 0; i < 36; i++) { const a = i * TAU / 36 + t * 0.8, u = i & 1 ? q * 0.86 : q * 1.08; g.lineTo(x + Math.cos(a) * u, y + Math.sin(a) * u * 0.36); } g.closePath(); g.fillStyle = cor; g.globalAlpha = 0.14 + 0.2 * prog; g.fill(); g.globalAlpha = 0.95; g.strokeStyle = cor; g.lineWidth = 2.6; g.stroke(); g.globalAlpha = 1; }
+// Aura: anel de vitral no chão, do tamanho exato da área de toque (e.r). Discreta andando, acesa no preparo (vermelha no golpe, lilás na invocação) e na fúria.
+const auras = new Map();
+function carimboAura(cor) { // 48 cacos com vãos: lê como luz colorida, não como mais um aviso cheio
+  let a = auras.get(cor); if (a) return a; a = criarTela(192, 192); const g = a.getContext('2d'); g.translate(96, 96); const r = g.createRadialGradient(0, 0, 30, 0, 0, 90); r.addColorStop(0, cor + '00'); r.addColorStop(0.7, cor + '3A'); r.addColorStop(1, cor + '90'); g.fillStyle = r; g.beginPath(); g.arc(0, 0, 90, 0, TAU); g.fill();
+  g.strokeStyle = cor; for (let i = 0; i < 24; i++) { const q = i * TAU / 24; g.lineWidth = i & 1 ? 3 : 6; g.beginPath(); g.arc(0, 0, i & 1 ? 88.5 : 87, q + 0.03, q + TAU / 24 - 0.03); g.stroke(); } auras.set(cor, a); return a;
+}
+function anel(g, x, y, r, cor, alfa, gira) { if (alfa < 0.02) return; g.save(); g.globalAlpha = Math.min(1, alfa); g.translate(x, y); g.rotate(gira); const q = r * 96 / 90; g.drawImage(carimboAura(cor), -q, -q, q * 2, q * 2); g.restore(); }
+function aura(g, e, c, def, t, alfa, suave) {
+  const baixo = limitar(1 - c.alt / 40, 0, 1), chega = c.estado === 'entrada' ? limitar(c.prog * 1.6 - 0.5, 0, 1) : 1, v = alfa * chega * (0.25 + 0.75 * baixo), cor = c.f ? def.rimF || '#FF8A6B' : def.aura || def.rim, p = PREPARA[c.estado] || c.prep > 0 ? 1 : 0, invoca = c.estado === 'invoca', pul = Math.sin(t * (5 + c.f * 3)); c.brasa = rumoA(c.brasa || 0, p, 12, c.dt);
+  const calma = c.brasa < 1 ? 1 - c.brasa : 0; anel(g, e.x, e.y, e.r, cor, v * (0.4 + 0.24 * c.ft + 0.05 * pul) * (0.35 + 0.65 * calma), t * 0.25);
+  if (c.brasa > 0.02) anel(g, e.x, e.y, e.r * (1 + (suave ? 0.01 : 0.03) * Math.sin(t * 15) * c.brasa), invoca ? '#B08CFF' : '#FF4B4F', v * c.brasa * (0.5 + 0.5 * c.prep), -t * 1.2);
+  if (c.ft > 0.02) { const q = e.r * (1.55 + 0.07 * pul); g.globalAlpha = (suave ? 0.1 : 0.16) * c.ft * v; g.drawImage(halo(def.rimF || '#FF6A4A'), e.x - q, e.y - q, q * 2, q * 2); g.globalAlpha = 1; }
+}
+// Entrada: um facho da cor do chefe marca o lugar, a sombra cresce e, no toque, o chão responde com poeira em anel.
+function facho(g, e, c, def, t) {
+  const k = c.prog, v = Math.min(limitar(k / 0.16, 0, 1), limitar((0.98 - k) / 0.3, 0, 1)); if (v <= 0) return; const cor = def.aura || def.rim, q = e.r * 2.5; g.globalAlpha = 0.5 * v; g.drawImage(halo(cor), e.x - q, e.y - q * 0.6, q * 2, q * 1.5);
+  g.fillStyle = cor; for (let i = 0; i < 3; i++) { const w = e.r * (1.25 - i * 0.36), x = e.x + Math.sin(t * 1.3 + i * 2) * 5, y = e.y + e.r * 0.5; g.globalAlpha = 0.09 * v; g.beginPath(); g.moveTo(x - w * 0.5, y - 640); g.lineTo(x + w * 0.5, y - 640); g.lineTo(x + w, y); g.quadraticCurveTo(x, y + w * 0.55, x - w, y); g.closePath(); g.fill(); } g.globalAlpha = 1;
+}
+function poeiraDeQueda(c, def, z) { const y = c.y + def.chao * z; for (let i = 0; i < 14; i++) { const a = i * TAU / 14, q = Math.cos(a), w = Math.sin(a); emitir(1, c.x + q * def.somb * z * 0.8, y + w * 8, q * aoAcaso(90, 170), w * 34 - 16, 30, aoAcaso(8, 15), 0.75, def.po || '#8A7BC8'); } }
 export function topoChefe(e) { const d = DEFS[e.tipo]; return d ? e.y - (e.alt > 0 ? e.alt : 0) + ((d.cx._ || [0, -150])[1]) * e.r / d.r * (1 - (d.enterra ? Math.min(1, e.oculto || 0) : 0)) : e.y - e.r * 2; }
 
 // --- Parado, para carimbos e códex -------------------------------------------------
 const PARADO = novoContexto(); PARADO.boca = 0.12; PARADO.t = 0.6; PARADO.resp = 0.2;
-// Desenha a pose neutra em vetor, na transformação atual de g, sem usar o cache da luta.
-export function desenharParado(g, id, traco = TRACO, furia = false) { const def = DEFS[id]; if (!def) return; const antes = R.vetor; R.vetor = new Pincel(g, traco); R.g = g; R.def = def; R.modo = 1; R.o.f = PARADO.f = furia ? 1 : 0; PARADO.ft = PARADO.f; R.o.q = PARADO.q = 0; g.save(); def.pose(R, PARADO); g.restore(); R.vetor = antes; }
+let quadro = null; // cópia das partes na escala do retrato: some assim que o código da vez termina, para não pesar na luta
+function partesDoRetrato(def, id, esc) {
+  if (quadro?.id === id && quadro.esc === esc) return quadro.def; const d = Object.create(def); d.partes = {}; for (const n in def.partes) d.partes[n] = { ...def.partes[n], cor: [], aro: [], luz: [] };
+  quadro = { id, esc, def: d }; queueMicrotask(() => { quadro = null; }); return d;
+}
+// Desenha a pose neutra na transformação atual de g, com o mesmo material e volume da luta.
+export function desenharParado(g, id, traco = TRACO, furia = false) {
+  const def = DEFS[id]; if (!def) return; const antes = R.vetor, esc = R.esc, T = g.getTransform(); R.vetor = true; R.esc = Math.max(0.5, Math.hypot(T.a, T.b)) / 1.08; R.def = partesDoRetrato(def, id, R.esc); R.g = g; R.modo = 1; R.claro = 0;
+  R.o.f = PARADO.f = furia ? 1 : 0; PARADO.ft = PARADO.f; R.o.q = PARADO.q = 0; R.mx = R.my = R.mr = 0; R.msx = R.msy = 1; g.save(); def.pose(R, PARADO); g.restore(); R.vetor = antes; R.esc = esc; R.def = def;
+}
