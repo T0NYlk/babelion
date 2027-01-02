@@ -8,7 +8,7 @@ test('exportar e importar preserva tudo, inclusive acentos e espaços colados', 
   const s = savePadrao(); s.essencia = 777; s.favor.anansi = 2; s.melhorias.vida = 3; s.vistos.push('ção'); const t = exportarSave(s);
   assert.deepEqual(importarSave(t), s); assert.deepEqual(importarSave(t.slice(0, 40) + '\n ' + t.slice(40)), s);
 });
-test('importar texto inválido devolve null', () => { const t = exportarSave(savePadrao()); for (const x of ['', 'oi', t.slice(0, -3), t.replace('A', 'B'), null, 'BABELION1.%%.0']) assert.equal(importarSave(x), null); });
+test('importar texto inválido devolve null', () => { const t = exportarSave(savePadrao()); for (const x of ['', 'oi', t.slice(0, -40), t.replace('A', 'B'), null, 'BABELION1.%%.0']) assert.equal(importarSave(x), null); });
 test('loja: preço cresce, cobra certo, respeita máximo e saldo', () => {
   for (const id of Object.keys(MELHORIAS)) {
     const s = savePadrao(); assert.equal(comprarMelhoria(s, id), false); s.essencia = 1e6; s.estat.chefes = 5; let ant = 0, gasto = 0;

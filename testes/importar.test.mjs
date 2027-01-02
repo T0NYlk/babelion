@@ -17,7 +17,8 @@ test('estragos comuns de copiar e colar são desfeitos', () => {
 test('código cortado ou adulterado é recusado, com o motivo', () => {
   const t = exportarSave(avancado()), a = 'BABELION1.'.length, z = t.lastIndexOf('.');
   for (let i = a; i < z; i += 37) { const r = lerSave(t.slice(0, i) + (t[i] === 'A' ? 'B' : 'A') + t.slice(i + 1)); assert.equal(r.save, null, 'posição ' + i); assert.equal(r.erro, 'alterado'); }
-  for (const n of [1, 3, 20, 400]) assert.equal(importarSave(t.slice(0, -n)), null, 'corte de ' + n); assert.equal(lerSave(t.slice(0, 300)).erro, 'incompleto'); assert.equal(lerSave('  \n').erro, 'vazio'); assert.equal(lerSave('oi').erro, 'desconhecido');
+  for (const n of [20, 400]) assert.equal(importarSave(t.slice(0, -n)), null, 'corte de ' + n);
+  for (const n of [1, 3]) { const r = lerSave(t.slice(0, -n)); assert.equal(r.save.essencia, avancado().essencia); assert.equal(r.conferido, false, 'soma cortada: entra, mas avisa'); } assert.equal(lerSave(t.slice(0, 300)).erro, 'incompleto'); assert.equal(lerSave('  \n').erro, 'vazio'); assert.equal(lerSave('oi').erro, 'desconhecido');
 });
 test('JSON puro do save entra; outro JSON, não', () => { const s = avancado(); igual(JSON.stringify(s), s); igual('save:\n' + JSON.stringify(s, null, 2), s); for (const x of ['{}', '[1]', '{"a":1}', '{"essencia":5', 'null']) assert.equal(importarSave(x), null, x); });
 test('save muito grande exporta e volta', () => { const s = savePadrao(); for (let i = 0; i < 20000; i++) s.contagem['x' + i] = i; igual(exportarSave(s), s); });
