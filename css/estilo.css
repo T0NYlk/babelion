@@ -12,7 +12,11 @@ button:focus-visible{outline:2px solid var(--turquesa);outline-offset:2px}
 img{-webkit-user-drag:none;pointer-events:none}
 .ic{width:20px;height:20px;flex:none;display:block}
 .emblema{width:100%;height:100%;display:block}
-#tela{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#tela{position:fixed;inset:0;width:100%;height:100%;touch-action:none;visibility:hidden}
+.em-run #tela{visibility:visible} /* js/ui/ui.js liga: a arena só existe na tela com uma run à vista */
+/* Fora da coluna: índigo com a torre tecida em fio de ouro. */
+body{background:radial-gradient(120% 80% at 50% 45%,#0B082000 30%,#0B0820D0),url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22144%22 height=%22216%22 viewBox=%220 0 144 216%22%3E%3Cg fill=%22none%22 stroke=%22%23E8B84B%22 stroke-width=%221.3%22 stroke-linejoin=%22round%22 opacity=%22.2%22%3E%3Cpath d=%22M0 0h-26v-13h5v-13h5v-13h5v-13h5L0 -66L6 -52h5v13h5v13h5v13h5V0zM-21 -13h42M-16 -26h32M-11 -39h22M-6 -52h12M-5 0v-7q5 -6 10 0v7M-9 -80L0 -94L9 -80L0 -73ZM-18 -76L-13 -80M18 -76L13 -80M-15 -90L-11 -87M15 -90L11 -87%22 transform=%22translate%2872 104%29%22/%3E%3Cpath d=%22M0 0h-26v-13h5v-13h5v-13h5v-13h5L0 -66L6 -52h5v13h5v13h5v13h5V0zM-21 -13h42M-16 -26h32M-11 -39h22M-6 -52h12M-5 0v-7q5 -6 10 0v7M-9 -80L0 -94L9 -80L0 -73ZM-18 -76L-13 -80M18 -76L13 -80M-15 -90L-11 -87M15 -90L11 -87%22 transform=%22translate%280 212%29%22/%3E%3Cpath d=%22M0 0h-26v-13h5v-13h5v-13h5v-13h5L0 -66L6 -52h5v13h5v13h5v13h5V0zM-21 -13h42M-16 -26h32M-11 -39h22M-6 -52h12M-5 0v-7q5 -6 10 0v7M-9 -80L0 -94L9 -80L0 -73ZM-18 -76L-13 -80M18 -76L13 -80M-15 -90L-11 -87M15 -90L11 -87%22 transform=%22translate%28144 212%29%22/%3E%3C/g%3E%3Cg fill=%22%237A5CFF%22 opacity=%22.22%22%3E%3Cpath d=%22M0 48l7 11-7 11-7-11zM144 48l7 11-7 11-7-11zM72 156l7 11-7 11-7-11z%22/%3E%3C/g%3E%3Cg fill=%22none%22 stroke=%22%237A5CFF%22 opacity=%22.2%22%3E%3Cpath d=%22M0 36l15 23L0 82l-15-23zM144 36l15 23-15 23-15-23zM72 144l15 23-15 23-15-23z%22/%3E%3C/g%3E%3Cg fill=%22%232EC4B6%22 opacity=%22.2%22%3E%3Cpath d=%22M36 106l3 4-3 4-3-4zM108 106l3 4-3 4-3-4zM36 -2l3 4-3 4-3-4zM108 -2l3 4-3 4-3-4zM36 214l3 4-3 4-3-4zM108 214l3 4-3 4-3-4z%22/%3E%3C/g%3E%3C/svg%3E") 50% 0/144px 216px,linear-gradient(#1D1749,#141033 45%,#0E0A28)}
+@media (min-width:600px){body:not(.em-run) .tela:not(.veu){box-shadow:0 0 0 1.5px #E8B84B77,0 0 0 9px #120C33,0 0 0 10px #E8B84B44,0 0 60px 22px #0B0820}.em-run .t-cena,.em-run .t-meta{box-shadow:0 0 0 100vmax #0B0820C8}}
 
 /* Moldura: duas camadas chanfradas (ouro por fora, índigo por dentro) e uma gema no topo. */
 .moldura{position:relative;isolation:isolate}
@@ -46,6 +50,7 @@ img{-webkit-user-drag:none;pointer-events:none}
 .h-barras i,.h-chefe i{position:absolute;inset:1.5px;transform-origin:0 50%;background:linear-gradient(#EF5A55,var(--carmim) 50%,#8E1626);clip-path:polygon(0 0,calc(100% - 6px) 0,100% 50%,calc(100% - 6px) 100%,0 100%)}
 .h-xp i{background:linear-gradient(#8FF5E6,var(--turquesa) 55%,#1A8D86)}
 .h-vida span{position:absolute;inset:0;padding-left:9px;font-size:13px;line-height:20px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff}
+.h-vida .h-selo{position:absolute;right:12px;top:2px;width:15px;height:16px;padding:0;background:none}.h-selo svg{display:block;width:100%;height:100%}
 .h-vida.baixa{animation:pulsa .7s ease-in-out infinite alternate}
 .h-botoes{display:flex;flex:none;margin-right:-2px}
 .h-botoes em{position:absolute;top:0;right:0;min-width:20px;height:20px;padding:0 5px;border-radius:10px;font:700 13px/20px var(--texto);text-align:center;color:#06231F;background:var(--turquesa);text-shadow:none;font-variant-numeric:tabular-nums}
@@ -89,7 +94,8 @@ img{-webkit-user-drag:none;pointer-events:none}
 @keyframes area{0%{opacity:0;clip-path:inset(0 50%)}14%{opacity:1;clip-path:inset(0)}84%{opacity:1;clip-path:inset(0)}100%{opacity:0;clip-path:inset(0)}}
 #dica{position:fixed;z-index:2;left:12px;right:12px;top:calc(146px + var(--sa-t));width:fit-content;max-width:calc(100vw - 24px);margin:0 auto;display:flex;align-items:center;gap:9px;min-height:40px;padding:5px 22px 5px 16px;font-size:14px;line-height:1.25;pointer-events:none;color:var(--branco);background:#141033E6;border-block:1.5px solid var(--turquesa);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 50%,calc(100% - 10px) 100%,10px 100%,0 50%);animation:surge .25s ease-out}
 body:has(.h-extra>:not([hidden])) #dica{top:calc(186px + var(--sa-t))}
-body:has(.aviso.de-evento) #dica{visibility:hidden}
+#dica[data-passo=risco]{left:auto;right:10px;max-width:272px;padding:9px 13px 10px;clip-path:none;border:1.5px solid var(--turquesa)}#dica[data-passo=risco]::before{content:"";position:absolute;right:42px;top:-7.500px;width:12px;height:12px;rotate:45deg;background:#141033;border:solid var(--turquesa);border-width:1.5px 0 0 1.5px}#dica[data-passo=risco] .ic{animation:none;color:var(--dourado)}
+body:has(.aviso.de-evento) #dica,body:has(.area-nova) #dica[data-passo=risco]{visibility:hidden}
 body:has(.h-chefe:not([hidden])) #dica{top:calc(192px + var(--sa-t))}
 #dica .ic{width:24px;height:24px;color:#8FF5E6;animation:gesto 1.1s ease-in-out infinite alternate}
 #feitos{position:fixed;z-index:5;left:16px;right:16px;top:max(25%,196px);pointer-events:none;display:grid;justify-items:center}

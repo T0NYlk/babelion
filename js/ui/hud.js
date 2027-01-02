@@ -5,11 +5,12 @@ import { nivelFavor } from '../progresso.js';
 import { IC, IC_CANTIL, iconeEvento } from './icones.js';
 import { filaReliquias, carregarReliquias } from './reliquias.js';
 
+const SELO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l10 4v7c0 6-4 9.500-10 12C6 21.500 2 18 2 12V5z" fill="#0B0820"/><path d="M12 3.500l7.500 3v5.500c0 4.500-3 7.300-7.500 9.300-4.500-2-7.500-4.800-7.500-9.300V6.500z" fill="#FFE3A0"/></svg>';
 export class Hud {
   constructor(raiz) {
     this.raiz = raiz; this.v = {}; this.visivel = false; this.pulsoEm = 0;
     raiz.innerHTML = `<div class="h-topo"><div class="h-medalha">${IC.cacador}<b data-e="nivel"></b></div>
-      <div class="h-barras"><div class="h-vida" role="img" aria-label="Vida"><i></i><span data-e="vida"></span></div><div class="h-xp" role="img" aria-label="Experiência"><i></i></div></div>
+      <div class="h-barras"><div class="h-vida" role="img" aria-label="Vida"><i></i><span data-e="vida"></span><em class="h-selo" title="Escudo pronto" hidden>${SELO}</em></div><div class="h-xp" role="img" aria-label="Experiência"><i></i></div></div>
       <div class="h-botoes"><button class="redondo" data-acao="montar" aria-label="Montagem de runas">${IC.runas}<em data-e="livres" hidden></em></button><button class="redondo" data-acao="mudo" aria-label="Som"></button><button class="redondo" data-acao="pausar" aria-label="Pausar">${IC.pausa}</button></div></div>
       <div class="h-linha"><strong data-e="andar"></strong><span class="h-area" data-e="area"></span><span class="h-onda"><i>Onda </i><span data-e="onda"></span></span></div>
       <div class="h-conta"><div class="h-missao" hidden><span class="mini"><canvas></canvas></span><p><b data-e="missao"></b><small data-e="missaoAlvo"></small></p><div class="h-prog"><i></i></div></div>
@@ -18,7 +19,7 @@ export class Hud {
       <div class="h-chefe" hidden><span data-e="chefe"></span><div><i class="h-sangra"></i><i class="h-cv"></i><u style="left:50%"></u><u style="left:30%"></u></div></div>`;
     const q = (s) => raiz.querySelector(s); this.el = {}; for (const e of raiz.querySelectorAll('[data-e]')) this.el[e.dataset.e] = e;
     this.bVida = q('.h-vida i'); this.bXp = q('.h-xp i'); this.bChefe = q('.h-cv'); this.bSangra = q('.h-sangra'); this.cCantil = q('.h-cantil'); this.cEvento = q('.h-evento'); this.marcas = raiz.querySelectorAll('.h-chefe u'); this.bMissao = q('.h-prog i');
-    this.cReliquias = q('.h-reliquias'); this.cMissao = q('.h-missao'); this.cChefe = q('.h-chefe'); this.cVida = q('.h-vida'); this.cGar = q('.h-gar'); this.cOnda = q('.h-onda i'); this.bMudo = q('[data-acao=mudo]');
+    this.cReliquias = q('.h-reliquias'); this.cMissao = q('.h-missao'); this.cChefe = q('.h-chefe'); this.cVida = q('.h-vida'); this.cSelo = q('.h-selo'); this.cGar = q('.h-gar'); this.cOnda = q('.h-onda i'); this.bMudo = q('[data-acao=mudo]');
   }
   mostrar(v) { if (v !== this.visivel) { this.visivel = v; this.raiz.hidden = !v; } }
   mudo(v) { if (this.v.mudo !== v) { this.v.mudo = v; this.bMudo.innerHTML = v ? IC.mudo : IC.som; } }
@@ -34,6 +35,7 @@ export class Hud {
     if (this.muda('deus', j.patrono.id)) { const d = j.patrono.dados; this.raiz.style.setProperty('--cd', d.cor); this.raiz.style.setProperty('--cdc', d.corClara); pintarMini(this.cMissao.querySelector('canvas'), d.id, nivelFavor(j.save, d.id) >= 5).catch(() => {}); }
     this.barra('pv', this.bVida, p.vida / p.vidaMax); this.barra('px', this.bXp, j.xp / j.xpProx);
     const vida = Math.ceil(p.vida); if (this.muda('nv', vida)) { this.el.vida.textContent = vida; this.cVida.classList.toggle('baixa', p.vida / p.vidaMax < 0.3); }
+    if (this.muda('esc', p.escudo > 0)) this.cSelo.hidden = !(p.escudo > 0);
     if (this.muda('nn', j.nivel)) this.el.nivel.textContent = j.nivel;
     if (this.muda('na', a.n)) this.el.andar.textContent = 'Andar ' + a.n;
     if (this.muda('ar', a.area?.nome ?? '')) this.el.area.textContent = a.area?.nome ?? '';

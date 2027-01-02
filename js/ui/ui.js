@@ -2,10 +2,11 @@
 import { compartilhar, textoResultado } from '../compartilhar.js';
 import { PATROCINADORES, ORDEM_PATROCINADORES } from '../dados/patrocinadores.js';
 import { gerarEscolhas, aplicarEscolha, gerarRecompensas, aplicarRecompensa, rerolar } from '../escolhas.js';
-import { comprarRuna, comprarMelhoria, comprarCosmetico, equiparCosmetico, nivelFavor, proximoFavor } from '../progresso.js';
+import { comprarRuna, comprarMagia, comprarMelhoria, comprarCosmetico, equiparCosmetico, nivelFavor, proximoFavor } from '../progresso.js';
 import { aceitarMissao } from '../patrocinadores.js';
 import { falaDe, falaDePacto, falaDeFim } from '../falas.js';
-import { Retrato, pintarMinis, movimentoReduzido } from '../arte/retrato.js';
+import { Retrato, pintarMinis, movimentoReduzido, DUR_CARIMBO, BATE_EM } from '../arte/retrato.js';
+import { dicaNova, cumprirDica } from '../tutorial.js';
 import { exportarSave, lerSave } from '../save.js';
 import { ehAndarDeChefe } from '../jogo.js';
 import * as T from './telas.js';
@@ -15,6 +16,7 @@ import { Pager, ligarGesto, resistir, decidirFim } from './pager.js';
 import { IC, iconeEvento } from './icones.js';
 import { Hud } from './hud.js';
 import { Fala } from './dialogo.js';
+import { ajuda } from './ajuda.js';
 import { CHEFES } from '../dados/chefes.js';
 import { aplicarEvento } from '../eventos.js';
 import { reliquias, carregarReliquias, iconeReliquia } from './reliquias.js';
@@ -25,7 +27,7 @@ const COBRE_AVISO = new Set([...DE_COMBATE, 'pausa', 'config']);
 const MENU = new Set(['titulo', 'loja', 'codex', 'estatisticas', 'config']); // páginas da casca; só `config` abre também durante a run
 const CONFIRMAR = { sairTitulo: 'Sair mesmo?', reiniciar: 'Recomeçar?' };
 const OPACAS = new Set(['pacto', 'montagem', 'missao', 'recompensa', 'chefe', 'fim', ...MENU]);
-const GESTOS = { mover: 'mover', dash: 'flick', montagem: 'runas', escada: 'torre' };
+const GESTOS = { mover: 'mover', dash: 'flick', montagem: 'runas', escada: 'torre', risco: 'essencia' };
 
 export class UI {
   constructor(app) {
@@ -36,12 +38,12 @@ export class UI {
     this.caixaFeito = document.getElementById('feitos'); this.dicaEl = document.getElementById('dica');
     import('./montagem.js').then((m) => { this.montagem = m; }, () => {});
     const cedo = (e) => {
+      if (e.type === 'pointerdown') this.fala?.completar(); // tocar em qualquer lugar completa a fala, até durante a guarda
       if (e.type === 'pointerdown') this.toqueRuim = performance.now() < this.livreEm;
       if (this.toqueRuim || performance.now() < this.livreEm) { e.stopPropagation(); e.preventDefault(); }
     };
     this.raiz.addEventListener('pointerdown', cedo, { capture: true }); this.raiz.addEventListener('click', cedo, { capture: true });
-    this.raiz.addEventListener('pointerdown', () => this.fala?.completar()); // tocar em qualquer lugar completa a fala
-    addEventListener('keydown', (e) => { if (e.target !== document.body || !this.nome) return; const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (this.nome === 'pacto' && d) this.vizinho(d); else (this.casca?.pager || this.pager)?.tecla(e); });
+    addEventListener('keydown', (e) => { if (this.ajudaEl) { if (e.key === 'Escape') this.fecharAjuda(); else if (e.target === document.body) this.ajudaEl.querySelector('[data-pager]').pager?.tecla(e); return; } if (e.target !== document.body || !this.nome) return; const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (this.nome === 'pacto' && d) this.vizinho(d); else (this.casca?.pager || this.pager)?.tecla(e); });
     const clique = (e) => { const b = e.target.closest('[data-acao]'); if (b && !b.disabled) this.acao(b.dataset.acao, b); };
     this.raiz.addEventListener('click', clique); document.getElementById('hud').addEventListener('click', clique);
     this.raiz.addEventListener('input', (e) => { if (e.target.dataset.config) this.deslizar(e.target); }); this.raiz.addEventListener('change', (e) => { if (e.target.dataset.config) { app.salvar(); if (e.target.dataset.config === 'volume') this.som('encaixe'); } });
@@ -49,6 +51,8 @@ export class UI {
   }
   som(n) { this.app.som.tocar(n); }
   reduzido = () => movimentoReduzido(this.app.save.config);
+  // A arena só aparece com uma run à vista: no menu, no pacto e no resumo o fundo é a tapeçaria (css/estilo.css).
+  arena() { const j = this.app.jogo; document.body.classList.toggle('em-run', !!j && !this.casca && this.nome !== 'pacto' && !(j.fim && this.nome)); }
   get cobre() { return OPACAS.has(this.nome); } // tela opaca: não é preciso desenhar a arena atrás
   ouro = (id) => nivelFavor(this.app.save, id) >= 5;
   dizer(id, contexto) { const t = falaDe(this.app.save, id, contexto); this.app.salvar(); return t; }
@@ -59,26 +63,26 @@ export class UI {
     this.retrato = new Retrato(c, { reduzido: movimentoReduzido(this.app.save.config), busto, ouro: this.ouro }); this.retrato.definir(id, { direto: true }); }
 
   // Tudo o que a tela anterior deixou ligado.
-  limpar() { this.retrato?.destruir(); this.casca?.destruir(); this.pager?.destruir(); this.solta?.(); this.retrato = this.casca = this.pager = this.solta = this.fala = null; }
+  limpar() { this.fecharAjuda(true); this.retrato?.destruir(); this.casca?.destruir(); this.pager?.destruir(); this.solta?.(); this.retrato = this.casca = this.pager = this.solta = this.fala = null; }
   // Início, loja, códex, feitos e ajustes são páginas da mesma casca: trocar entre elas é deslizar.
   abrirMenu(nome) {
     this.travada = false; this.confirma = ''; this.ops = null; this.livreEm = 0; this.hudEl.mostrar(false); this.dicar(''); this.avisos.replaceChildren(); this.caixaFeito.classList.add('alto');
     if (this.casca) { this.casca.ir(nome); return; } this.limpar(); this.nome = nome;
-    this.casca = new Casca(this.raiz, this.app, { pagina: nome, reduzido: this.reduzido, som: (n) => this.som(n), aoMudar: (x) => { this.nome = x; }, aoLigarAjustes: (el) => this.previaAviso(el) });
+    this.casca = new Casca(this.raiz, this.app, { pagina: nome, reduzido: this.reduzido, som: (n) => this.som(n), aoMudar: (x) => { this.nome = x; }, aoLigarAjustes: (el) => this.previaAviso(el) }); this.arena();
   }
   mostrar(nome, dados = {}) {
     if (MENU.has(nome) && !(this.app.jogo && !this.app.jogo.fim)) { this.abrirMenu(nome); return; }
     const { app } = this, j = app.jogo; this.nome = nome; this.travada = false; this.confirma = ''; this.ops = null;
     this.livreEm = DE_COMBATE.has(nome) ? performance.now() + GUARDA_MS : 0; let h = '';
-    this.limpar(); const pid = j?.patrono.id;
-    if (nome === 'pacto') { this.ditas = {}; h = T.pacto(app.save, this.sel, this.falaPacto(this.sel)); }
+    this.limpar(); this.arena(); const pid = j?.patrono.id;
+    if (nome === 'pacto') { this.ditas = {}; h = T.pacto(app.save, this.sel, this.falaPacto(this.sel), dicaNova(app.save, 'favor')); }
     else if (nome === 'nivel') { this.ops = gerarEscolhas(j); h = T.nivel(j, this.ops); }
-    else if (nome === 'missao') h = T.missao(j, this.dizer(pid, 'missao'));
+    else if (nome === 'missao') h = T.missao(j, this.dizer(pid, 'missao'), dicaNova(app.save, 'missao'));
     else if (nome === 'recompensa') { this.ops = dados.dificil ? [] : gerarRecompensas(j); h = T.recompensa(j, this.ops, dados, this.dizer(pid, 'recompensa')); }
     else if (nome === 'chefe') h = T.chefe(j, dados, this.dizer(pid, 'chefe'));
     else if (nome === 'evento') { this.ops = dados.ops; dados.runas0 ??= j.runas.length; h = T.evento(j, dados); }
     else if (nome === 'pausa') h = T.pausa(j);
-    else if (nome === 'fim') { dados = { mult: j?.multEssencia, favorPontos: app.save.favor[dados.patrono] || 0, favorProximo: proximoFavor(app.save, dados.patrono), ...dados }; const t = falaDeFim(app.save, dados.patrono, dados); app.salvar(); h = T.fim(dados, t); this.resultado = dados; this.sel = dados.patrono; }
+    else if (nome === 'fim') { dados = { mult: j?.multEssencia, favorPontos: app.save.favor[dados.patrono] || 0, favorProximo: proximoFavor(app.save, dados.patrono), ...dados }; const t = dados.motivo === 'abandono' ? T.falaAbandono(app.save, dados.patrono) : falaDeFim(app.save, dados.patrono, dados); app.salvar(); h = T.fim(dados, t, { titulo: T.tituloDe(app.save), dicaFavor: dicaNova(app.save, 'favor') }); this.resultado = dados; this.sel = dados.patrono; }
     else if (nome === 'config') h = `<section class="tela t-meta">${ajustes(app.save, { naRun: true, voltar: true })}</section>`;
     else { this.app.jogo?.concluirTela(); return; } // tela desconhecida nunca trava a run
     if (nome === 'pacto' || nome === 'fim') this.hudEl.mostrar(false);
@@ -88,10 +92,10 @@ export class UI {
     this.caixaFeito.classList.toggle('alto', nome === 'fim');
     this.raiz.innerHTML = h; if (nome === 'config') this.previaAviso(this.raiz); pintarMinis(this.raiz, this.ouro);
     this.ligarRetrato(nome === 'pacto' ? this.sel : nome === 'fim' ? dados.patrono : pid, nome !== 'pacto'); this.ligarFala(); if (nome === 'pacto') this.ligarPacto();
-    if (nome === 'fim') this.pager = new Pager(this.raiz.querySelector('[data-pager]'), { reduzido: this.reduzido, aoMudar: () => this.som('pagina') });
+    if (nome === 'fim') this.pager = new Pager(this.raiz.querySelector('[data-pager]'), { reduzido: this.reduzido, aoMudar: (i) => { this.som('pagina'); if (i === 2) this.cumprir('favor'); } });
     if (nome === 'recompensa') setTimeout(() => this.retrato?.celebrar(), 260);
   }
-  esconder() { this.nome = ''; this.limpar(); this.raiz.replaceChildren(); const p = this.pend; this.pend = null; if (p) this.avisar(...p); }
+  esconder() { this.nome = ''; this.limpar(); this.arena(); this.raiz.replaceChildren(); const p = this.pend; this.pend = null; if (p) this.avisar(...p); }
 
   acao(a, b) {
     const { app } = this, j = app.jogo;
@@ -99,40 +103,48 @@ export class UI {
     if (a === 'pausar') { this.pausar(); return; }
     if (a === 'montar') { this.abrirMontagemPausada(); return; }
     if (this.travada) return;
+    if (a === 'ajuda') { this.som('toque'); this.abrirAjuda(); return; }
+    if (a === 'fecharAjuda') { this.som('toque'); this.fecharAjuda(); return; }
+    if (a === 'dicaFavor') { this.som('toque'); this.cumprir('favor'); b.remove(); return; }
     if (a === 'selecionar') { this.selecionar(b.dataset.id); return; }
     if (a === 'trocar') { this.trocarOpcoes(); return; }
     if (a === 'irPacto') { this.sel = b.dataset.id; this.som('confirma'); this.mostrar('pacto'); return; }
     if (a === 'compartilhar') { this.compartilhar(b); return; }
-    if (a === 'verFavor') { const i = b.dataset.i = (+b.dataset.i + 1) % 5; this.som('toque'); b.querySelectorAll('.p-losangos i').forEach((e, k) => e.classList.toggle('at', k === i)); b.querySelector('.p-prox').innerHTML = T.textoFavor(app.save, this.sel, i); return; } // cada toque mostra o desbloqueio seguinte
+    if (a === 'verFavor') { this.cumprir('favor'); this.raiz.querySelector('.p-dica')?.remove(); const i = b.dataset.i = (+b.dataset.i + 1) % 5; this.som('toque'); b.querySelectorAll('.p-losangos i').forEach((e, k) => e.classList.toggle('at', k === i)); b.querySelector('.p-prox').innerHTML = T.textoFavor(app.save, this.sel, i); return; } // cada toque mostra o desbloqueio seguinte
     if (this.acaoMeta(a, b)) return;
     if (CONFIRMAR[a] && this.confirma !== a) {
       for (const o of this.raiz.querySelectorAll('[data-rotulo]')) { o.textContent = o.dataset.rotulo; delete o.dataset.rotulo; }
-      this.confirma = a; b.dataset.rotulo = b.textContent; b.textContent = CONFIRMAR[a]; this.raiz.querySelector('[data-aviso]').textContent = 'Conta como queda: metade da essência em risco se perde. Toque de novo para confirmar.'; this.livreEm = performance.now() + GUARDA_MS; this.som('toque'); return; }
+      this.confirma = a; b.dataset.rotulo = b.textContent; b.textContent = CONFIRMAR[a]; this.raiz.querySelector('[data-aviso]').textContent = 'Metade da essência em risco fica na torre. Toque de novo para confirmar.'; this.livreEm = performance.now() + GUARDA_MS; this.som('toque'); return; }
     this.travada = true; // cada tela aceita uma única confirmação
     if (a === 'jogar') { this.som('confirma'); const u = app.save.ultimaRun.deus; if (PATROCINADORES[u]) this.sel = u; this.mostrar('pacto'); }
     else if (a === 'titulo') { this.som('toque'); app.voltarAoTitulo(); }
-    else if (a === 'sairTitulo') { this.som('toque'); app.definirPausa(false); app.voltarAoTitulo(); }
+    else if (a === 'sairTitulo') { this.som('toque'); app.definirPausa(false); app.desistir(); } // mostra o resumo completo
     else if (a === 'reiniciar') { this.som('confirma'); app.novaRun(j.patrono.id); }
-    else if (a === 'firmar') { // o deus avança, as partículas explodem, as bordas escurecem e a run começa
-      const id = this.sel; this.som('pacto'); this.fala?.completar(); this.raiz.firstElementChild.classList.add('firmando');
-      this.retrato.avancar().then(() => { if (this.nome === 'pacto') app.novaRun(id); });
+    else if (a === 'firmar') { // o selo do deus desce, bate com tinta e a run começa
+      const id = this.sel, q = this.reduzido(), t = this.raiz.firstElementChild; this.fala?.completar(); this.cumprir('favor'); t.classList.add('firmando'); t.classList.toggle('seco', q); t.insertAdjacentHTML('beforeend', T.carimbo(id));
+      setTimeout(() => { if (this.nome !== 'pacto') return; this.som('pacto'); t.classList.add('bateu'); if (!q) this.retrato?.baque(); if (app.save.config.vibracao) navigator.vibrate?.(35); }, q ? 0 : BATE_EM);
+      setTimeout(() => { if (this.nome === 'pacto') app.novaRun(id); }, q ? 420 : DUR_CARIMBO);
     }
-    else if (a === 'aceitar') { this.som('confirma'); b.classList.add('eleita'); aceitarMissao(j, b.dataset.id); j.concluirTela(); }
-    else if (a === 'receber') { this.som('confirma'); if (j.runas.length) this.abrirMontagem(() => j.concluirTela()); else j.concluirTela(); }
+    else if (a === 'aceitar') { this.som('confirma'); b.classList.add('eleita'); this.cumprir('missao'); aceitarMissao(j, b.dataset.id); j.concluirTela(); }
+    else if (a === 'receber') { this.som('confirma'); this.seguir(j, !!j.telas[0]?.dados?.runa); }
     else if (a === 'continuar') this.alternarPausa();
     else if (a === 'escolher') {
       const o = this.ops[+b.dataset.i]; this.som('confirma'); b.classList.add('eleita');
       if (this.nome === 'evento') {
         const d = j.telas[0].dados, fica = aplicarEvento(j, o, d.ops) === 'fica'; if (o.vendido) this.som('compra');
-        if (fica) this.mostrar('evento', d); else if (j.runas.length > d.runas0) this.abrirMontagem(() => j.concluirTela()); else j.concluirTela(); return; // montagem só se ganhou runa aqui
+        if (fica) this.mostrar('evento', d); else this.seguir(j, j.runas.length > d.runas0); return;
       }
-      if (this.nome === 'recompensa') aplicarRecompensa(j, o); else aplicarEscolha(j, o);
-      if (o.tipo === 'runa' || o.tipo === 'magia' || j.runas.length) this.abrirMontagem(() => j.concluirTela()); else j.concluirTela();
+      const antes = j.runas.length; if (this.nome === 'recompensa') aplicarRecompensa(j, o); else aplicarEscolha(j, o);
+      this.seguir(j, j.runas.length > antes);
     }
     else if (a === 'sair') { this.som('confirma'); j.sairDaTorre(); }
     else if (a === 'subir') { this.som('confirma'); j.continuarSubindo(); j.concluirTela(); }
     else this.travada = false;
   }
+
+  // Depois de uma escolha: a montagem só abre sozinha se veio runa nova agora.
+  seguir(j, ganhou) { if (ganhou) this.abrirMontagem(() => j.concluirTela()); else j.concluirTela(); }
+  cumprir(id) { if (cumprirDica(this.app.save, id)) this.app.salvar(); }
 
   async compartilhar(b) {
     this.som('toque'); const r = await compartilhar(this.resultado); if (!b.isConnected || r === 'cancelado') return;
@@ -180,8 +192,8 @@ export class UI {
     switch (a) {
       case 'abrir': this.som('toque'); this.mostrar(id); return true;
       case 'voltar': this.voltar(); return true;
-      case 'melhorar': case 'comprar': case 'comprarCosm':
-        if ({ melhorar: comprarMelhoria, comprar: comprarRuna, comprarCosm: comprarCosmetico }[a](s, id)) { app.salvar(); this.som('compra'); this.refazer(); this.livreEm = performance.now() + 250; } // evita compra dupla acidental
+      case 'melhorar': case 'comprar': case 'comprarMagia': case 'comprarCosm':
+        if ({ melhorar: comprarMelhoria, comprar: comprarRuna, comprarMagia, comprarCosm: comprarCosmetico }[a](s, id)) { app.salvar(); this.som('compra'); this.refazer(); this.livreEm = performance.now() + 250; } // evita compra dupla acidental
         else { this.som('toque'); b.classList.remove('nega'); void b.offsetWidth; b.classList.add('nega'); }
         return true;
       case 'equipar': if (equiparCosmetico(s, id)) { app.salvar(); this.som('encaixe'); this.refazer(); } return true;
@@ -211,7 +223,7 @@ export class UI {
     this.caixaFeito.classList.toggle('alto', !!this.nome); this.caixaFeito.append(e); this.som('feito'); this.feitoT = setTimeout(() => this.proximoFeito(), 3000);
   }
   dicar(t, passo) {
-    if (t === this.dicaTxt) return; this.dicaTxt = t; this.dicaEl.hidden = !t; if (!t) return;
+    if (t === this.dicaTxt) return; this.dicaTxt = t; this.dicaEl.hidden = !t; if (!t) return; this.dicaEl.dataset.passo = passo;
     this.dicaEl.innerHTML = `${IC[GESTOS[passo]] || IC.mover}<span></span>`; this.dicaEl.lastChild.textContent = t;
   }
   // --- Montagem --------------------------------------------------------------------
@@ -219,16 +231,23 @@ export class UI {
     if (!this.montagem) { aoFechar(); return; }
     this.limpar(); this.nome = 'montagem'; this.avisos.replaceChildren(); this.livreEm = performance.now() + GUARDA_MS; let fechou = false;
     const caixa = document.createElement('div'); caixa.className = 'tela caixa-montagem'; this.raiz.replaceChildren(caixa);
-    this.montagem.montarTelaMontagem(caixa, this.app.jogo, { aoSom: (n) => this.som(n), aoFechar: () => { if (fechou) return; fechou = true; this.esconder(); aoFechar(); } });
+    this.montagem.montarTelaMontagem(caixa, this.app.jogo, { aoSom: (n) => this.som(n), ensinar: dicaNova(this.app.save, 'encaixe'), aoEnsinar: () => this.cumprir('encaixe'), aoFechar: () => { if (fechou) return; fechou = true; this.esconder(); aoFechar(); } });
   }
   abrirMontagemPausada() {
-    const { app } = this; if (!app.jogo?.rodando || app.pausado || !this.montagem) return;
+    const { app } = this; if (!app.jogo?.rodando || !this.montagem) return;
+    if (app.pausado) { if (this.nome === 'pausa' && !this.travada && !this.ajudaEl) { this.som('toque'); this.abrirMontagem(() => this.mostrar('pausa')); } return; } // da pausa, volta para a pausa
     this.som('toque'); app.definirPausa(true); this.abrirMontagem(() => app.definirPausa(false));
   }
+  // --- Como jogar e glossário: por cima da pausa ou dos Ajustes, sem desmontar o que está embaixo ---
+  abrirAjuda() {
+    if (this.ajudaEl) return; const t = document.createElement('template'); t.innerHTML = ajuda(); const e = this.ajudaEl = t.content.firstElementChild; this.voltaFoco = document.activeElement;
+    for (const x of this.raiz.children) x.inert = true; this.raiz.append(e); new Pager(e.querySelector('[data-pager]'), { reduzido: this.reduzido, aoMudar: () => this.som('pagina') }); e.querySelector('[data-acao=fecharAjuda]').focus({ preventScroll: true });
+  }
+  fecharAjuda(seco = false) { const e = this.ajudaEl; if (!e) return; this.ajudaEl = null; e.querySelector('[data-pager]').pager?.destruir(); e.remove(); for (const x of this.raiz.children) x.inert = false; if (!seco) this.voltaFoco?.focus?.({ preventScroll: true }); }
   // --- Pausa -------------------------------------------------------------------------
   pausar() { const { app } = this; if (!app.jogo?.rodando || app.pausado) return; app.definirPausa(true); this.mostrar('pausa'); this.som('toque'); }
   alternarPausa() {
-    const { app } = this; if (this.casca) { if (this.nome !== 'titulo') this.voltar(); return; } if (this.nome === 'config') { this.voltar(); return; } if (!app.pausado) { this.pausar(); return; }
+    const { app } = this; if (this.ajudaEl) { this.fecharAjuda(); return; } if (this.casca) { if (this.nome !== 'titulo') this.voltar(); return; } if (this.nome === 'config') { this.voltar(); return; } if (!app.pausado) { this.pausar(); return; }
     if (this.nome === 'pausa' || this.nome === 'montagem') { this.som('toque'); this.esconder(); app.definirPausa(false); }
   }
 
@@ -238,7 +257,7 @@ export class UI {
     this.dicar(j.rodando && !this.app.pausado && j.cena?.tipo !== 'entrada' ? j.tutorial?.texto || '' : '', j.tutorial?.passo);
     const a = j.andar, c = !!j.chefe, area = a.area?.id || ''; if (area !== this.areaSom) { this.areaSom = area; this.app.som.definirArea?.(area); }
     if (c !== this.temChefe) { this.temChefe = c; this.app.som.musica(c ? 'chefe' : 'andar'); }
-    if (j.rodando && a !== this.andarVisto) { this.andarVisto = a; if (a.area && (a.areaNova || a.n === 1)) this.transicaoDeArea(a); } // espera telas modais saírem da frente
+    if (j.rodando && !this.app.pausado && a !== this.andarVisto) { this.andarVisto = a; if (a.area && (a.areaNova || a.n === 1)) this.transicaoDeArea(a); } // espera telas modais saírem da frente
   }
   transicaoDeArea({ area }) {
     const e = document.createElement('div'); e.className = 'area-nova'; e.setAttribute('role', 'status'); e.style.setProperty('--ca', area.cores.brilho); e.style.setProperty('--cl', area.cores.linha);
@@ -256,7 +275,8 @@ export class UI {
   aoEvento(ev, d) {
     if (ev === 'andar') {
       const j = this.app.jogo, a = j?.andar, chefe = CHEFES[a?.area?.chefe]?.nome; if (d === 1 || a?.areaNova) return;
-      if (ehAndarDeChefe(d)) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.chefe && !j.fim) this.avisar('Andar ' + d, `${chefe || 'Um guardião'} tranca a escada`); }, 2300); // depois da cena de entrada, que já dá nome e título else { this.avisar('Andar ' + d); const ev2 = j?.evento; if (ev2) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.evento === ev2 && !j.fim) this.anunciar(ev2); }, 950); }
+      if (ehAndarDeChefe(d)) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.chefe && !j.fim) this.avisar('Andar ' + d, `${chefe || 'Um guardião'} tranca a escada`); }, 2300); // depois da cena de entrada, que já dá nome e título
+      else { this.avisar('Andar ' + d); const ev2 = j?.evento; if (ev2) setTimeout(() => { if (this.app.jogo === j && j.andar === a && j.evento === ev2 && !j.fim) this.anunciar(ev2); }, 950); }
     }
     else if (ev === 'evento') {
       const o = { ic: iconeEvento(d.tipo), cor: d.cor };

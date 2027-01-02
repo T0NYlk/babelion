@@ -4,6 +4,7 @@
 import { PATROCINADORES } from '../dados/patrocinadores.js';
 
 const FUNDO = '#141033';
+export const BATE_EM = 250, DUR_CARIMBO = 880; // ms: o selo encosta no papel; a run começa (css/telas.css, .carimbo)
 
 // Composição: h = altura da figura em alturas do palco; lado = borda da tela onde o corte do desenho encosta; y = topo (fração do palco);
 // x = centro da figura (fração da largura); mw = largura máxima (fração da tela); rosto = [x, y, lado] em fração da imagem (lado sobre a largura).
@@ -196,8 +197,8 @@ export class Retrato {
     for (let i = 0; i < n; i++) { const q = this.nova({}), a = Math.random() * 6.283, v = entre(130, 470) * forca; if (q.forma === 'aranha') q.forma = 'estrela'; q.x = o.x + Math.cos(a) * 30; q.y = o.y + Math.sin(a) * 30; q.vx = Math.cos(a) * v; q.vy = Math.sin(a) * v; q.vr = entre(-6, 6); q.k *= 1.25; q.dur = entre(0.7, 1.4); q.solta = true; this.soltas.push(q); }
   }
   celebrar() { this.pulso(); this.explodir(54); }
-  // Firmar pacto: o deus avança, as partículas explodem e as bordas escurecem. Resolve quando a run pode começar.
-  avancar() { this.caixa.classList.add('avanca'); this.pulso(); this.explodir(70, 1.15); return new Promise((ok) => setTimeout(ok, this.reduzido ? 220 : 880)); }
+  // O carimbo do pacto bateu: um pulso de luz e as partículas do deus saltam do papel.
+  baque() { this.pulso(); this.explodir(46, 0.9); }
 
   desenhar(q, alfa) {
     const g = this.g; g.save(); g.translate(q.x + Math.sin(q.f + this.t * 0.9) * this.tipo.osc * (q.solta ? 0 : 1), q.y); g.globalAlpha = alfa;

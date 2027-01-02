@@ -21,8 +21,6 @@
 .rt-luz.vai{animation:rt-luz .52s ease-out}
 .rt-vinheta{background:radial-gradient(75% 50% at 50% 27%,transparent 45%,#0B0820B0 100%),linear-gradient(#0B082088,transparent 12%)}
 .rt-bordas{opacity:0;background:radial-gradient(48% 34% at 50% 30%,transparent 30%,#0B0820E8 90%,#0B0820);transition:opacity .6s ease-in}
-.avanca .rt-bordas{opacity:1}
-.avanca .rt-balanco{scale:1.06}
 .parado .rt-longe,.parado .rt-faixa,.parado .rt-medalhao,.parado .rt-brilho,.parado .rt-balanco,.parado .rt-figura{animation:none}
 .parado .rt-entra{animation-name:rt-surge}
 .parado .rt-balanco{transition:none}

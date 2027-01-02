@@ -32,6 +32,17 @@
 .mt-sin{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:5px}
 .mt-sin li{padding:5px 9px 6px 12px;font-size:13px;line-height:1.35;color:#e6dffa;background:linear-gradient(var(--a),var(--b)) 0 0/4px 100% no-repeat,#0e0a28}
 .mt-sin b{font-size:14px;color:var(--dourado,#E8B84B)}
+/* Sinergias a uma runa de distância: linha discreta; acende quando a runa já está na mão. */
+.mt-falta{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+.mt-falta li{display:flex;align-items:center;gap:7px;padding:4px 9px;font-size:13px;line-height:1.3;color:#c3b7e8;border:1px dashed #6a5ab0}
+.montagem .mt-falta .icone{width:17px;height:17px;color:var(--c)}.mt-falta b{color:var(--c)}.mt-falta .s{color:var(--dourado,#E8B84B)}
+.mt-falta .tem{color:var(--branco,#F5EFE0);border:1px solid var(--turquesa,#2EC4B6);background:#2ec4b61f}
+/* Primeira runa: a seta aponta o espaço vazio (--n = 0, 1 ou 2). */
+.mt-aponta{position:relative;height:34px;margin:-3px 0 8px!important;font-size:15px;font-weight:700;color:#8FF5E6}
+.mt-aponta i{position:absolute;top:0;left:calc((100% + 24px)/3*var(--n) + (100% - 48px)/6 - 11px);width:22px;height:20px;background:#8FF5E6;clip-path:polygon(50% 0,100% 55%,68% 55%,68% 100%,32% 100%,32% 55%,0 55%);animation:mt-sobe .6s ease-in-out infinite alternate}
+.mt-aponta span{position:absolute;top:17px;left:0;line-height:1.2}.mt-aponta i+span{padding-left:0}
+.montagem .mt-slot.ensina{background:#8FF5E6}
+@keyframes mt-sobe{to{transform:translateY(-5px)}}
 .mt-slots{display:flex;align-items:center;gap:3px;margin:10px 0 9px}
 .mt-seta{flex:none;width:18px;text-align:center;font-size:17px;line-height:1;color:#8f80c9}
 .mt-seta.depois{color:var(--dourado,#E8B84B)}
@@ -74,5 +85,5 @@
 .montagem .mt-voltar:active{filter:brightness(1.15)}
 @keyframes mt-pulso{from{filter:brightness(.8)}to{filter:brightness(1.35)}}
 @keyframes mt-encaixe{0%{transform:scale(1.18);filter:brightness(2)}100%{transform:none;filter:none}}
-@media (prefers-reduced-motion:reduce){.montagem .mt-slot{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.montagem .mt-slot,.mt-aponta i{animation:none!important}}
 @media (max-height:640px){.mt-topo p{display:none}.mt-slot,.mt-runa{height:56px}.mt-inv{height:60px}.montagem .mt-voltar{height:50px}}

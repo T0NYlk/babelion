@@ -6,8 +6,9 @@
 .cs-barra{position:relative;z-index:1;flex:none;display:grid;grid-template-columns:repeat(5,1fr);padding:0 6px var(--sa-b);background:#120C33;border-top:1.5px solid #E8B84B66}
 .cs-barra button{position:relative;display:grid;justify-items:center;align-content:center;gap:3px;min-height:56px;font-size:13px;line-height:1.15;color:#B3A6DD;transition:color .2s}
 .cs-barra .ic{width:24px;height:24px;transition:transform .2s}
-.cs-barra [aria-selected=true]{color:#FFE3A0;font-weight:700}.cs-barra [aria-selected=true] .ic{color:var(--dourado);transform:translateY(-1px)}
-.cs-barra button::before{content:"";position:absolute;top:-5.500px;left:50%;width:9px;height:9px;margin-left:-4.500px;rotate:45deg;scale:0;background:var(--dourado);border:1px solid #FFE3A0;transition:scale .22s}
+.cs-barra [aria-selected=true]{color:#FFE3A0;font-weight:700}.cs-barra [aria-selected=true] .ic{color:var(--dourado)}
+/* marcador: um fio na borda de cima, longe do ícone e do nome */
+.cs-barra button::before{content:"";position:absolute;top:-2px;left:50%;width:42px;height:4px;margin-left:-21px;scale:0 1;background:linear-gradient(90deg,var(--dourado),#FFE3A0 50%,var(--dourado));clip-path:polygon(0 0,100% 0,calc(100% - 5px) 100%,5px 100%);transition:scale .22s}
 .cs-barra [aria-selected=true]::before{scale:1}
 .cs-falta{margin:auto;text-align:center}
 .m-topo.solta{margin:0;min-height:40px}
@@ -23,16 +24,20 @@
 .in-palco header p{margin-top:3px;font:italic 15px/1.25 var(--titulo);color:#F5E9C8;text-shadow:0 1px 4px var(--sombra)}
 .in-palco .t-mudo{position:absolute;top:calc(8px + var(--sa-t));right:8px}.in-palco .t-mudo::before{inset:6px;border-color:#E8B84B77;background:none;box-shadow:none}.in-palco .t-mudo .ic{width:18px;height:18px}
 .in-numeros{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.in-numeros li{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:6px;min-width:0;padding:8px 10px 9px;background:#1B1547;border-bottom:2px solid #E8B84B88}
+.in-numeros li{display:grid;grid-template-columns:auto 1fr;align-items:center;align-content:start;column-gap:6px;min-width:0;padding:8px 10px 9px;background:#1B1547;border-bottom:2px solid #E8B84B88}
 .in-numeros .ic{width:16px;height:16px;color:var(--dourado)}.in-numeros span{font-size:13px;line-height:1.2;color:var(--lilas)}
 .in-numeros b{grid-column:1/3;font:700 19px/1.2 var(--titulo);font-variant-numeric:lining-nums tabular-nums;color:var(--branco);white-space:nowrap}
 .in-obj{display:flex;align-items:center;gap:12px;padding:9px 12px 10px;background:linear-gradient(100deg,color-mix(in srgb,var(--cd) 42%,#171142),#171142 65%);border-left:4px solid var(--cdc)}
 .in-obj>div{flex:1;min-width:0}.in-obj small{display:block;font-size:13px;line-height:1.2;letter-spacing:0;color:var(--cdc)}.in-obj strong{display:block;font:700 17px/1.2 var(--titulo);color:#fff}.in-obj p{font-size:13px;line-height:1.3;color:#E6DFFA}
+.in-obj[data-acao]{width:100%;text-align:left}.in-obj[data-acao]:active{filter:brightness(1.25)}.in-vai{flex:none;scale:-1 1;color:#FFE3A0}
+.in-numeros em{grid-column:1/3;font:italic 13px/1.15 var(--titulo);color:#FFE3A0;text-wrap:balance}
 .in-barra{display:flex;align-items:center;gap:9px;margin-top:4px}.in-barra>div{flex:1;height:7px;background:#0B0820;outline:1px solid color-mix(in srgb,var(--cdc) 45%,transparent)}.in-barra i{display:block;height:100%;background:linear-gradient(90deg,var(--dourado),#FFE3A0);transform-origin:0 50%}.in-barra b{font-size:13px;line-height:1;color:#FFE3A0;font-variant-numeric:tabular-nums}
-.in-deuses{margin:0 -16px}
-.in-deuses .pager{-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
-.in-deus.pg-pagina{flex:0 0 88px;display:grid;justify-items:center;align-content:start;gap:4px;padding:6px 0 5px;opacity:.72;transition:opacity .2s}
-.in-deus .mini{width:58px;height:58px;transition:scale .2s}.in-deus strong{font-size:13px;line-height:1.15;font-weight:600;white-space:nowrap;color:var(--lilas)}
+/* Cabem sempre deuses inteiros (3 no celular, 5 em tela larga): nenhum nome ou retrato sai pela metade. */
+.in-deuses{margin:0 -16px;container-type:inline-size}
+.in-deus.pg-pagina{flex:0 0 33.3333%;display:grid;justify-items:center;align-content:start;gap:4px;padding:6px 0 5px;opacity:.72;transition:opacity .2s}
+.in-deuses .pg-pontos{gap:9px;height:16px}.in-deuses .pg-pontos i{width:5px;height:5px}
+@container (min-width:480px){.in-deus.pg-pagina{flex-basis:20%}}
+.in-deus .mini{width:62px;height:62px;transition:scale .2s}.in-deus strong{font-size:14px;line-height:1.15;font-weight:600;white-space:nowrap;color:var(--lilas)}
 .in-deus.at{opacity:1}.in-deus.at .mini{scale:1.1}.in-deus.at strong{color:#fff}.in-deus.at canvas{border-color:#FFE3A0}
 .in-deus:active{filter:brightness(1.25)}.in-deus:focus-visible{outline-offset:-3px}
 .in-favor{min-height:2.9em;padding:3px 24px 0;text-align:center;text-wrap:balance;font-size:13px;line-height:1.35;color:#E6DFFA}.in-favor b{color:var(--cdc)}
@@ -47,10 +52,5 @@
 @media (max-width:345px){.in-numeros{gap:6px}.in-numeros b{font-size:16px}.in-numeros li{padding-inline:7px}.cs-barra button{font-size:12px}}
 @media (prefers-reduced-motion:reduce){.cs-barra *,.in-deus,.in-deus .mini{transition:none}}
 /* Loja */
-.l-nota{margin:-3px 0 9px}.m-cheio .ic{width:16px;height:16px;margin:0 auto 1px}
-.l-grade{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.l-cosm{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 9px 11px;text-align:center;font-size:13px;line-height:1.3;color:#E6DFFA;background:radial-gradient(90% 60% at 50% 22%,color-mix(in srgb,var(--cd) 30%,#171142),#171142 75%);border-bottom:2px solid color-mix(in srgb,var(--cd) 65%,transparent)}
-.l-cosm canvas{width:96px;height:96px}.l-cosm strong{font:700 15px/1.2 var(--titulo);color:#fff}.l-cosm p{flex:1}.l-cosm.usa{box-shadow:0 0 0 1.5px var(--cd)}
-.l-cosm>button{width:100%;max-width:140px;margin-top:6px}
-.l-usar{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;font-size:15px;font-weight:600;color:#FFE3A0;border:1.5px solid #E8B84B99;background:#241C5C}.l-usar[aria-pressed=true]{color:#8FF5E6;border-color:#2EC4B6}.l-usar .ic{width:16px;height:16px}
+.m-cheio .ic{width:16px;height:16px;margin:0 auto 1px}
 @media (max-height:600px){.in-rola .in-palco{min-height:calc(222px + var(--sa-t))}.in-obj{padding-block:6px 7px}}
