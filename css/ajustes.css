@@ -1,29 +1,30 @@
-/* Ajustes: a torre em corte, um andar por assunto (js/ui/ajustes.js). --k = andares acima do chão: quanto mais alto, mais estreito. */
-.aj-torre{display:flex;flex-direction:column;align-items:center;padding-bottom:6px}
-.aj-ponta{display:block;width:150px;height:auto;flex:none;filter:drop-shadow(0 0 12px #E8B84B55)}
-.aj-torre .aj-andar{position:relative;width:calc(100% - var(--k)*12px);margin-top:8px;padding:0 14px 12px;border-inline:5px solid;border-image:linear-gradient(90deg,#8A6420,#E8B84B 50%,#8A6420) 1;background:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2264%22 height=%2236%22 viewBox=%220 0 64 36%22%3E%3Cpath d='M0 .5H64M0 18.5H64M16 0V18M48 18V36' stroke='%23ffffff' stroke-opacity='.045' fill='none'/%3E%3C/svg%3E"),linear-gradient(90deg,#2C2275 58%,#221A61 58%)}
-.aj-andar::before{content:"";position:absolute;left:-13px;right:-13px;top:-8px;height:10px;background:linear-gradient(#FFE9AE,var(--dourado) 45%,#8A6420);clip-path:polygon(5px 0,calc(100% - 5px) 0,100% 100%,0 100%)}
-.aj-andar:last-child::after{content:"";position:absolute;left:-13px;right:-13px;bottom:-9px;height:11px;background:linear-gradient(#FFE9AE,var(--dourado) 45%,#8A6420);clip-path:polygon(0 0,100% 0,calc(100% - 5px) 100%,5px 100%)}
-.aj-torre .aj-andar h3{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 auto 4px;padding:10px 0 7px;font:700 19px/1.2 var(--titulo);color:#FFE3A0;border-bottom:1px solid #E8B84B55}.aj-andar h3 .ic{color:var(--dourado)}
-/* Porta da ajuda, no alto: o primeiro lugar que se vê */
-.aj-ajuda{position:relative;display:flex;align-items:center;gap:12px;width:calc(100% - 48px);min-height:62px;padding:9px 12px 9px 14px;text-align:left;font:700 17px/1.2 var(--titulo);color:#1B1030;background:linear-gradient(#FFEDB8,var(--dourado) 55%,#C48D2C)}
-.aj-ajuda>.ic{width:30px;height:30px}.aj-ajuda span{flex:1;min-width:0}.aj-ajuda small{display:block;margin-top:2px;font:13px/1.25 var(--texto);letter-spacing:0;color:#3A2710}
-.aj-ajuda>i{flex:none;width:10px;height:10px;border:solid #1B1030;border-width:3px 3px 0 0;rotate:45deg;margin-right:4px}.aj-ajuda:active{filter:brightness(1.12)}
-/* Controles deslizantes: janelas que acendem, anéis que crescem, pedra que treme */
-.aj-torre .g-barra{padding-top:8px}.aj-torre .g-barra output{font-weight:700;color:#FFE3A0}
-.aj-torre .g-barra input{height:50px;--t:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2230%22 viewBox=%220 0 20 30%22%3E%3Cpath d='M3 29V13C3 6 7 4 10 1C13 4 17 6 17 13V29Z' fill='%23F6AE42' stroke='%238A6420' stroke-width='1.4'/%3E%3Cpath d='M6 28V14C6 10 8 8 10 6C12 8 14 10 14 14V28Z' fill='%23FFF0C0'/%3E%3Cpath d='M10 3V29M3 18H17' stroke='%238A6420' stroke-width='1.2'/%3E%3C/svg%3E");--tw:20px}.aj-torre .aj-tremor input{--t:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2230%22 viewBox=%220 0 20 30%22%3E%3Cpath d='M0 15L4 15L7 6L11 24L15 9L17 15L20 15' fill='none' stroke='%23FF8A5C' stroke-width='2.6' stroke-linejoin='round'/%3E%3Cpath d='M0 15L4 15L7 6L11 24L15 9L17 15L20 15' fill='none' stroke='%23FFE3A0' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")}.aj-torre .aj-joystick input{--t:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2226%22 height=%2230%22 viewBox=%220 0 26 30%22%3E%3Ccircle cx='13' cy='15' r='10' fill='%232A2163' stroke='%23E8B84B' stroke-width='2'/%3E%3Ccircle cx='13' cy='15' r='4.5' fill='%23A583FF'/%3E%3C/svg%3E");--tw:26px}
-.aj-torre .g-barra input::-webkit-slider-runnable-track{height:38px;border:1.5px solid #8A6420;padding:0;background:linear-gradient(90deg,transparent var(--p),#120C36D9 var(--p)),var(--t) 0 50%/var(--tw) 30px round no-repeat,#120C36}
-.aj-torre .g-barra input::-moz-range-track{height:36px;border:1.5px solid #8A6420;background:linear-gradient(90deg,transparent var(--p),#120C36D9 var(--p)),var(--t) 0 50%/var(--tw) 30px round no-repeat,#120C36}
-.aj-torre .g-barra input::-webkit-slider-thumb{width:26px;height:48px;margin-top:-6.5px;background:linear-gradient(#2EC4B6,#2EC4B6) 50% 50%/8px 8px no-repeat,linear-gradient(90deg,#FFF6DC,#E8B84B 60%,#8A6420);clip-path:polygon(50% 0,100% 18%,100% 82%,50% 100%,0 82%,0 18%)}
-.aj-torre .g-barra input::-moz-range-thumb{width:26px;height:48px;background:linear-gradient(#2EC4B6,#2EC4B6) 50% 50%/8px 8px no-repeat,linear-gradient(90deg,#FFF6DC,#E8B84B 60%,#8A6420);clip-path:polygon(50% 0,100% 18%,100% 82%,50% 100%,0 82%,0 18%)}
-.aj-torre .g-barra input:focus-visible{outline:2px solid var(--turquesa);outline-offset:-2px}
-/* Chaves: alavanca numa chapa de latão, com a lanterna acesa quando ligada */
-.aj-torre .g-chave{min-height:58px;border-top:1px solid #E8B84B33}.aj-torre .g-chave small{line-height:1.3}
-.aj-torre .g-chave i{width:62px;height:34px;clip-path:none;background:linear-gradient(#B58A3A,#6B4A18);border-radius:3px;box-shadow:0 2px 0 #0E0A28}
-.aj-torre .g-chave i::after{inset:10px 8px;clip-path:none;background:#0E0A28;border-radius:7px;box-shadow:inset 0 2px 3px #000}.aj-torre .g-chave[aria-checked=true] i::after{background:#2EC4B6;box-shadow:0 0 9px #2EC4B6}
-.aj-torre .g-chave i::before{left:5px;top:-3px;width:16px;height:40px;clip-path:polygon(0 14%,50% 0,100% 14%,100% 86%,50% 100%,0 86%);background:linear-gradient(90deg,#D9D3F0,#8A7FB8)}
-.aj-torre .g-chave[aria-checked=true] i{background:linear-gradient(#FFE3A0,#B9822B)}.aj-torre .g-chave[aria-checked=true] i::before{transform:translateX(36px);background:linear-gradient(90deg,#FFF6DC,#E8B84B)}
-.aj-torre .g-previa{margin-top:6px;padding:10px 0;background:#120C36;border:1.5px solid #8A6420}.aj-torre .g-aviso{max-width:min(400px,100%)}
-.aj-torre .g-save{padding-top:8px}.aj-torre .g-save .nota{color:#DCD3F3}
-@media (max-width:345px){.aj-torre .aj-andar{width:calc(100% - var(--k)*7px);padding-inline:10px}.aj-ajuda{width:calc(100% - 28px);font-size:15.5px;gap:9px}.aj-ponta{width:120px}.aj-torre .acoes{gap:7px}.aj-torre .acoes .botao{padding-inline:10px;font-size:16px}}
-@media (prefers-reduced-motion:reduce){.aj-torre .g-chave i::before{transition:none}}
+/* Ajustes: a torre como silhueta clara por trás, um andar por assunto (js/ui/ajustes.js). --k = andares acima do chão: quanto mais alto, mais estreito. */
+.aj-torre{display:flex;flex-direction:column;align-items:center;padding-bottom:10px}
+.aj-ponta{display:block;width:132px;height:auto;flex:none}
+.aj-torre .aj-andar{position:relative;width:calc(100% - var(--k)*12px);margin-top:10px;padding:0 18px 20px;background:linear-gradient(90deg,#211A58 58%,#1C1650 58%)}
+.aj-andar::before{content:"";position:absolute;left:-7px;right:-7px;top:-10px;height:10px;background:linear-gradient(90deg,#4A3AAE 58%,#3D3096 58%);clip-path:polygon(6px 0,calc(100% - 6px) 0,100% 100%,0 100%)}
+.aj-torre .aj-andar h3{display:flex;align-items:center;gap:10px;margin:0;padding:18px 0 6px;font:700 20px/1.2 var(--titulo);color:#fff}.aj-andar h3 .ic{width:22px;height:22px;color:#A583FF}
+/* A ajuda é o primeiro andar, no alto */
+.aj-ajuda{display:flex;align-items:center;gap:14px;width:calc(100% - 48px);min-height:68px;padding:10px 18px;text-align:left;font:700 18px/1.2 var(--titulo);color:#fff;background:linear-gradient(90deg,#2A2070 58%,#251C66 58%)}
+.aj-ajuda>.ic{width:28px;height:28px;color:#A583FF}.aj-ajuda span{flex:1;min-width:0}.aj-ajuda small{display:block;margin-top:3px;font:14px/1.25 var(--texto);letter-spacing:0;color:var(--lilas)}
+.aj-ajuda>i{flex:none;width:10px;height:10px;border:solid var(--lilas);border-width:2.5px 2.5px 0 0;rotate:45deg;margin-right:3px}.aj-ajuda:active{filter:brightness(1.2)}
+/* Deslizantes: trilho fino e polegar redondo; a faixa de toque tem 48 px */
+.aj-torre .g-barra{padding-top:8px}.aj-torre .g-barra span{font-size:16px}.aj-torre .g-barra output{font-weight:700;color:#fff}
+.aj-torre .g-barra input{height:48px;border-radius:0}
+.aj-torre .g-barra input::-webkit-slider-runnable-track{height:5px;border:0;border-radius:3px;background:linear-gradient(90deg,var(--turquesa) var(--p),#463A8E var(--p))}
+.aj-torre .g-barra input::-moz-range-track{height:5px;border:0;border-radius:3px;background:linear-gradient(90deg,var(--turquesa) var(--p),#463A8E var(--p))}
+.aj-torre .g-barra input::-webkit-slider-thumb{width:30px;height:30px;margin-top:-12.5px;border:0;border-radius:50%;clip-path:none;background:var(--branco);box-shadow:0 2px 5px #0B082099}
+.aj-torre .g-barra input::-moz-range-thumb{width:30px;height:30px;border:0;border-radius:50%;clip-path:none;background:var(--branco);box-shadow:0 2px 5px #0B082099}
+.aj-torre .g-barra input:focus-visible{outline:2px solid var(--turquesa);outline-offset:-4px}
+/* Chaves */
+.aj-torre .g-chave{min-height:56px;padding:6px 0;border:0;font-size:16px}.aj-torre .g-chave small{margin-top:2px;font-size:14px;line-height:1.3}
+.aj-torre .g-chave i{width:54px;height:32px;clip-path:none;border-radius:16px;background:#463A8E;box-shadow:none;transition:background-color .15s}.aj-torre .g-chave i::after{display:none}
+.aj-torre .g-chave i::before{left:3px;top:3px;width:26px;height:26px;clip-path:none;border-radius:50%;background:#CFC4EE}
+.aj-torre .g-chave[aria-checked=true] i{background:#1F9C90}.aj-torre .g-chave[aria-checked=true] i::before{transform:translateX(22px);background:#fff}
+.aj-torre .g-previa{padding:6px 0 0}.aj-torre .g-joy{border-color:#8C7BD8;background:#14103366}.aj-torre .g-aviso{max-width:min(400px,100%)}
+/* Progresso salvo */
+.aj-torre .g-save{padding-top:8px}.aj-torre .g-save .nota{margin-top:18px;font-size:15px;color:#DCD3F3}
+.aj-torre .g-save textarea{padding:12px;font-size:14px;border:0;background:#0F0A2E}.aj-torre .g-save textarea:focus-visible{outline:2px solid var(--turquesa)}
+.aj-torre .g-aviso-save{min-height:0;margin-top:14px;font-size:16px;line-height:1.5;color:#fff;text-wrap:pretty;white-space:pre-line}.aj-torre textarea+.g-aviso-save{margin:12px 0 16px;scroll-margin-bottom:92px}.aj-torre textarea+.g-aviso-save:empty{margin:0}.aj-torre .g-aviso-save:not(:empty){padding-left:14px;box-shadow:inset 3px 0 var(--turquesa)}.aj-torre .g-aviso-save.ruim{color:#FFD2C9}.aj-torre .g-aviso-save.ruim:not(:empty){box-shadow:inset 3px 0 #FF8A73}
+@media (max-width:345px){.aj-torre .aj-andar{width:calc(100% - var(--k)*7px);padding-inline:14px}.aj-ajuda{width:calc(100% - 28px);padding-inline:14px;gap:11px;font-size:16px}.aj-ponta{width:108px}.aj-torre .acoes{gap:8px}.aj-torre .acoes .botao{padding-inline:10px;font-size:16px}}
+@media (prefers-reduced-motion:reduce){.aj-torre .g-chave i,.aj-torre .g-chave i::before{transition:none}}
